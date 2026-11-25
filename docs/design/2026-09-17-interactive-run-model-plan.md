@@ -30,7 +30,7 @@
 | `docs/prototypes/certification-prototype.html` | The prototype. Single file by design — do not split it. |
 | `docs/prototypes/certification-prototype.test.mjs` | **New.** Test harness plus all tests. Run with `node --test docs/prototypes/certification-prototype.test.mjs`. |
 | `docs/prototypes/tools/build-collection-data.mjs` | **New.** Regenerates the `COLLECTION` literal from a local clone of `certification-testing`. Committed so the data can be rebuilt when the upstream collection changes or MTSS lands. |
-| `docs/PRD-Platform-Automation-MVP.md` | §8 mermaid diagram only — canonical in this repo. Prose lives in Confluence. |
+| `docs/certification/archive/PRD-Platform-Automation-MVP.md` | §8 mermaid diagram only — canonical in this repo. Prose lives in Confluence. |
 | `docs/design/2026-09-17-interactive-run-model-design.md` | The spec. Read-only for this plan. |
 
 ---
@@ -1992,7 +1992,7 @@ Extends the prototype's outcome selector so a check can be driven to each failur
 
 **Files:**
 - Modify: `docs/prototypes/certification-prototype.html` — `runCheck`, the new-run screen's help text
-- Modify: `docs/PRD-Platform-Automation-MVP.md` — the §8 mermaid block only
+- Modify: `docs/certification/archive/PRD-Platform-Automation-MVP.md` — the §8 mermaid block only
 - Test: `docs/prototypes/certification-prototype.test.mjs`
 
 **Interfaces:**
@@ -2081,7 +2081,7 @@ In the new-run screen, change the help under `#outcomeSel`:
 
 - [ ] **Step 6: Update the §8 diagram**
 
-In `docs/PRD-Platform-Automation-MVP.md`, replace the mermaid block with:
+In `docs/certification/archive/PRD-Platform-Automation-MVP.md`, replace the mermaid block with:
 
 ```mermaid
 flowchart TD
@@ -2118,7 +2118,7 @@ Expected: all tests pass.
 ```bash
 git add docs/prototypes/certification-prototype.html \
         docs/prototypes/certification-prototype.test.mjs \
-        docs/PRD-Platform-Automation-MVP.md
+        docs/certification/archive/PRD-Platform-Automation-MVP.md
 git commit -m "Drive a single check down each failure branch, and update the §8 diagram
 
 FR8 requires scenario, infrastructure and authentication failures to be told

@@ -1,5 +1,11 @@
 # Certification Automation Platform PRD
 
+> **Superseded (2026-11-24).** This parent PRD has been split into
+> [Admin App 4.2](../../PRD-AdminApp-v4.2.md),
+> [Automation Platform](../PRD-Automation-Platform.md) and
+> [Bruno Assertion Model Generator](../PRD-Bruno-Assertion-Model-Generator.md).
+> Kept for history; where they differ, the newer PRDs govern.
+
 **Owner:** Robert H on behalf of Nathan G
 **Status:** Draft — Revision 4
 **Last Updated:** August 13, 2026

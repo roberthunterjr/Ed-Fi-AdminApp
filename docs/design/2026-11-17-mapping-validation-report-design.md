@@ -4,7 +4,7 @@
 **Branch:** `certification-mapping-v2`, cut from `9a7b878`, before any mapping-tool work
 **Supersedes:** the in-platform mapping editor (v1), archived on `archive/mapping-tool-v1`. That branch
 holds `2026-11-16-assessment-mapping-tool-design.md` and `2026-11-17-assessment-run-scope-design.md`.
-**Prototype:** `docs/prototypes/certification-prototype.html`. **PRD:** `docs/PRD-Certification-v2.md`.
+**Prototype:** `docs/prototypes/certification-prototype.html`. **PRD:** `docs/certification/archive/PRD-Certification-v2.md`.
 
 ## 1. Intent
 

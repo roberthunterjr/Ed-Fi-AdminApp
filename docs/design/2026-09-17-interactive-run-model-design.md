@@ -1,7 +1,7 @@
 # Interactive Run Model for SIS and MTSS Certification
 
 **Status:** Design for review
-**Affects:** `docs/PRD-Platform-Automation-MVP.md` (§8, §8.1, §13, FR10, FR11, FR13, D22),
+**Affects:** `docs/certification/archive/PRD-Platform-Automation-MVP.md` (§8, §8.1, §13, FR10, FR11, FR13, D22),
 `docs/prototypes/certification-prototype.html`
 **Related:** `Ed-Fi-Alliance-OSS/certification-testing` at `bruno/SIS/v5`
 

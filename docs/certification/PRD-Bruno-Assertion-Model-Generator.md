@@ -4,10 +4,10 @@
 **Owner:** _TBD_ \
 **Primary audience:** The team building the generator, and the Admin App team
 that consumes its output. \
-**Companion PRDs:** [Admin App 4.2](./PRD-AdminApp-v4.2.md),
+**Companion PRDs:** [Admin App 4.2](../PRD-AdminApp-v4.2.md),
 [Automation Platform](./PRD-Automation-Platform.md) \
 **Design:**
-[`docs/design/2026-11-19-expected-response-generator-design.md`](./design/2026-11-19-expected-response-generator-design.md)
+[`docs/design/2026-11-19-expected-response-generator-design.md`](../design/2026-11-19-expected-response-generator-design.md)
 (cited as *Design §n*). This PRD sets the product requirements; the design holds
 the detail and worked examples (Vendors B, C and D). \
 **Supersedes:** In-platform Assessments validation (MVP PRD FR9, §9.1) and the

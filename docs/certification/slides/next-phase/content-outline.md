@@ -2,7 +2,7 @@
 
 What the deck (`certification-next-phase.pptx`) presents, slide by slide: the
 main message, the supporting points, and the talking points from the speaker
-notes. Sources: [Admin App 4.2](../../PRD-AdminApp-v4.2.md),
+notes. Sources: [Admin App 4.2](../../../PRD-AdminApp-v4.2.md),
 [Automation Platform](../../PRD-Automation-Platform.md),
 [Bruno Assertion Model Generator](../../PRD-Bruno-Assertion-Model-Generator.md).
 

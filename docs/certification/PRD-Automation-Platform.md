@@ -4,12 +4,12 @@
 **Owner:** _TBD_ \
 **Primary audience:** The team building and operating the hosted certification
 platform. \
-**Companion PRDs:** [Admin App 4.2](./PRD-AdminApp-v4.2.md),
+**Companion PRDs:** [Admin App 4.2](../PRD-AdminApp-v4.2.md),
 [Bruno Assertion Model Generator](./PRD-Bruno-Assertion-Model-Generator.md) \
 **Supersedes:** The hosting and infrastructure parts of the
-[Certification Automation Platform MVP PRD](./PRD-Platform-Automation-MVP.md)
+[Certification Automation Platform MVP PRD](./archive/PRD-Platform-Automation-MVP.md)
 (§3.1, §4, D3, D4, D6, FR1, FR4) and §7.1 FT1 of the
-[parent PRD](./PRD-Certification-v2.md).
+[parent PRD](./archive/PRD-Certification-v2.md).
 
 > Drafted with AI assistance. Review before relying on it, and disclose AI use
 > when sharing it.

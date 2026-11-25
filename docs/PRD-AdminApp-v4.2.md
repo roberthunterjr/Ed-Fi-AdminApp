@@ -5,9 +5,9 @@
 > **Jira Project:** AC \
 > **Repository:** `Ed-Fi-Alliance-OSS/Ed-Fi-AdminApp` \
 > **Baseline PRDs:** [v4.0](./PRD-AdminApp-v4.0.md), [v4.1](./PRD-AdminApp-v4.1.md),
-> [Certification Automation Platform MVP](./PRD-Platform-Automation-MVP.md) \
-> **Companion PRDs:** [Automation Platform](./PRD-Automation-Platform.md),
-> [Bruno Assertion Model Generator](./PRD-Bruno-Assertion-Model-Generator.md)
+> [Certification Automation Platform MVP](./certification/archive/PRD-Platform-Automation-MVP.md) \
+> **Companion PRDs:** [Automation Platform](./certification/PRD-Automation-Platform.md),
+> [Bruno Assertion Model Generator](./certification/PRD-Bruno-Assertion-Model-Generator.md)
 >
 > Drafted with AI assistance. Review before relying on it, and disclose AI use
 > when sharing it.
@@ -26,8 +26,8 @@ split into three PRDs:
 | PRD | Concern |
 | --- | --- |
 | **Admin App 4.2** (this document) | What vendors, reviewers and Ed-Fi staff do in Admin App. |
-| [Automation Platform](./PRD-Automation-Platform.md) | Hosting, deployment, identity, vendor environments, run execution infrastructure, artifact storage. |
-| [Bruno Assertion Model Generator](./PRD-Bruno-Assertion-Model-Generator.md) | The offline tool an Ed-Fi representative uses to turn a vendor's Assessments mapping and sample data into a Bruno collection. **Owns the collection contract** that Admin App runs. |
+| [Automation Platform](./certification/PRD-Automation-Platform.md) | Hosting, deployment, identity, vendor environments, run execution infrastructure, artifact storage. |
+| [Bruno Assertion Model Generator](./certification/PRD-Bruno-Assertion-Model-Generator.md) | The offline tool an Ed-Fi representative uses to turn a vendor's Assessments mapping and sample data into a Bruno collection. **Owns the collection contract** that Admin App runs. |
 
 Like v4.1, this is a release delta. It does not restate the v4.0 product
 overview, personas or enterprise architecture.
@@ -183,7 +183,7 @@ else worked on, \
 | D4.2-1 | **v4.2 is gated on MTSS.** Assessments and the generator are a parallel fast follow. The Automation Platform is a parallel effort; 4.2 ships on today's setup. |
 | D4.2-2 | **Artifact upload is Assessments-only.** SIS and MTSS have no artifacts in 4.2; their gate stays "every scenario passed". |
 | D4.2-3 | **Artifacts belong to the product (data store + model).** They persist across runs and are versioned. Each Assessments execution pins the artifact versions it used. |
-| D4.2-4 | **The generated collection is an artifact that only Ed-Fi staff can upload**, under its own privilege. Admin App runs it unchanged and does not re-derive or edit it. The [generator PRD](./PRD-Bruno-Assertion-Model-Generator.md) owns its format. |
+| D4.2-4 | **The generated collection is an artifact that only Ed-Fi staff can upload**, under its own privilege. Admin App runs it unchanged and does not re-derive or edit it. The [generator PRD](./certification/PRD-Bruno-Assertion-Model-Generator.md) owns its format. |
 | D4.2-5 | **An Assessments run executes the whole collection at once**, not step by step. It can be executed again while the run is `DRAFT` or `CHANGES_REQUESTED`, the same statuses in which SIS steps can run. The latest execution is what counts. |
 | D4.2-6 | **Assessments uses the same gate as SIS:** a run can be sent to review only when its latest execution passed every check against the product's **current collection version**. Replacing the workbook or samples doesn't make a run stale. It shows a fingerprint mismatch, because the collection needs regenerating (FR-CERT-ART-8). Replacing the score report affects neither. *Claude's call.* |
 | D4.2-7 | **The vendor can see the expected values before running.** They come from the vendor's own samples. |

@@ -1,5 +1,9 @@
 # Certification Automation Platform — MVP PRD
 
+> **Archived snapshot.** The MVP has shipped. Where the build differs from
+> this document, [Admin App 4.2 §2](../../PRD-AdminApp-v4.2.md#2-baseline-the-mvp-as-built)
+> records what is now the requirement. Confluence remains the official copy.
+
 > **Canonical location: Confluence.** This document is maintained at
 > [Certification Automation Platform — MVP PRD](https://edfi.atlassian.net/wiki/spaces/OTD/pages/2784460817/Certification+Automation+Platform+MVP+PRD).
 > Edit the prose there, not here — this copy is a snapshot and will go stale.
@@ -10,7 +14,7 @@
 > the Mermaid Diagrams macro renders from.
 
 **Status:** Draft for review
-**Parent document:** [Certification Automation Platform PRD](https://edfi.atlassian.net/wiki/spaces/OTD/pages/2660139020/Certification+Automation+Platform+PRD) (local copy: `docs/PRD-Certification-v2.md`)
+**Parent document:** [Certification Automation Platform PRD](https://edfi.atlassian.net/wiki/spaces/OTD/pages/2660139020/Certification+Automation+Platform+PRD) (local copy: `docs/certification/archive/PRD-Certification-v2.md`)
 **Primary audience:** The development team implementing this work.
 **Relationship to parent:** This document is self-contained. It narrows the parent PRD to the first shippable release and restates everything a reader needs, so no one has to open the parent to start building. Where the parent and this document disagree, **this document governs the MVP**; the parent governs the long-term platform.
 

@@ -1,11 +1,10 @@
 # Certification Automation, Next Phase: Slides
 
 The source of a 15-slide overview deck for the three next-phase PRDs:
-[Admin App 4.2](../../PRD-AdminApp-v4.2.md),
+[Admin App 4.2](../../../PRD-AdminApp-v4.2.md),
 [Automation Platform](../../PRD-Automation-Platform.md) and
 [Bruno Assertion Model Generator](../../PRD-Bruno-Assertion-Model-Generator.md).
-The outline it follows is
-[`certification-next-phase-slide-outline.md`](../../certification-next-phase-slide-outline.md).
+The slide-by-slide outline is [`content-outline.md`](./content-outline.md).
 
 Drafted with AI assistance. Review it before presenting, and say AI helped
 prepare it.

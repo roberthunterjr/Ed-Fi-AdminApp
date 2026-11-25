@@ -600,7 +600,7 @@ test('seeded Northwind and Acme submissions are ready with passed runs', () => {
 
 ### Task 10: PRD
 
-**Files:** Modify `docs/PRD-Certification-v2.md` per design §12.
+**Files:** Modify `docs/certification/archive/PRD-Certification-v2.md` per design §12.
 
 - [ ] **Step 1:**
   - Add the revision note.
@@ -611,6 +611,6 @@ test('seeded Northwind and Acme submissions are ready with passed runs', () => {
   - Mark OQ1 and OQ7 partly answered.
   - Add the new OQ on partial-assessment certification.
 - [ ] **Step 2: Verify.**
-  `grep -n "D27\|D28\|D29\|D30\|D31" docs/PRD-Certification-v2.md` returns nothing new.
+  `grep -n "D27\|D28\|D29\|D30\|D31" docs/certification/archive/PRD-Certification-v2.md` returns nothing new.
   Both test files pass.
 - [ ] **Step 3: Commit**: `docs: add assessments mapping validation report requirements to certification PRD`.
