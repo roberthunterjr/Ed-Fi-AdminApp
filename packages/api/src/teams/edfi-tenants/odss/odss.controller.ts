@@ -1,11 +1,10 @@
-import { GetSessionDataDto, Ids, PostOdsDto, PutOdsDto, toGetOdsDto, toOdsRowCountsDto } from '@edanalytics/models';
+import { GetSessionDataDto, Ids, PostOdsDto, PutOdsDto, toGetOdsDto, toOdsManageJobDto, toOdsRowCountsDto } from '@edanalytics/models';
 import { addUserCreating, addUserModifying, EdfiTenant, Ods, SbEnvironment } from '@edanalytics/models-server';
 import {
   Body,
   Controller,
   Delete,
   Get,
-  HttpCode,
   NotFoundException,
   Param,
   ParseIntPipe,
@@ -14,6 +13,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { AuditDelete } from '../../../audit/audit-delete.decorator';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -21,12 +21,12 @@ import {
   ReqSbEnvironment,
   SbEnvironmentEdfiTenantInterceptor,
 } from '../../../app/sb-environment-edfi-tenant.interceptor';
-import { Authorize, SbVersion } from '../../../auth/authorization';
+import { Authorize } from '../../../auth/authorization';
 import { InjectFilter } from '../../../auth/helpers/inject-filter';
 import { whereIds } from '../../../auth/helpers/where-ids';
 import { StartingBlocksServiceV2 } from '../starting-blocks';
 import { OdssService } from './odss.service';
-import { ReqUser } from 'packages/api/src/auth/helpers/user.decorator';
+import { ReqUser } from '../../../auth/helpers/user.decorator';
 
 @ApiTags('Ods')
 @UseInterceptors(SbEnvironmentEdfiTenantInterceptor)
@@ -61,6 +61,40 @@ export class OdssController {
     );
   }
 
+  @Get('jobs/create/:jobId')
+  @Authorize({
+    privilege: 'team.sb-environment.edfi-tenant:create-ods',
+    subject: {
+      teamId: 'teamId',
+      edfiTenantId: 'edfiTenantId',
+      id: '__filtered__',
+    },
+  })
+  async getCreateJob(
+    @Param('jobId') jobId: string,
+    @Param('teamId', new ParseIntPipe()) _teamId: number,
+    @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number
+  ) {
+    return toOdsManageJobDto(await this.odsService.findOdsManageJob(edfiTenantId, jobId, 'create'));
+  }
+
+  @Get('jobs/delete/:jobId')
+  @Authorize({
+    privilege: 'team.sb-environment.edfi-tenant:delete-ods',
+    subject: {
+      teamId: 'teamId',
+      edfiTenantId: 'edfiTenantId',
+      id: '__filtered__',
+    },
+  })
+  async getDeleteJob(
+    @Param('jobId') jobId: string,
+    @Param('teamId', new ParseIntPipe()) _teamId: number,
+    @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number
+  ) {
+    return toOdsManageJobDto(await this.odsService.findOdsManageJob(edfiTenantId, jobId, 'delete'));
+  }
+
   @Get(':odsId')
   @Authorize({
     privilege: 'team.sb-environment.edfi-tenant.ods:read',
@@ -72,8 +106,8 @@ export class OdssController {
   })
   async findOne(
     @Param('odsId', new ParseIntPipe()) odsId: number,
-    @Param('teamId', new ParseIntPipe()) teamId: number,
-    @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number
+    @Param('teamId', new ParseIntPipe()) _teamId: number,
+    @Param('edfiTenantId', new ParseIntPipe()) _edfiTenantId: number
   ) {
     return toGetOdsDto(await this.odsService.findOne(odsId));
   }
@@ -117,6 +151,7 @@ export class OdssController {
     return this.odsService.UpdateOdsInstanceId(odsId, addUserModifying(dto, user));
   }
   @Delete(':odsId')
+  @AuditDelete(Ods, 'odsId')
   @Authorize({
     privilege: 'team.sb-environment.edfi-tenant:delete-ods',
     subject: {
@@ -164,26 +199,5 @@ export class OdssController {
       return toOdsRowCountsDto(parsedResult);
     }
     return toOdsRowCountsDto(result);
-  }
-
-  @SbVersion('v2')
-  @Post(':odsId/sync-edorgs')
-  @HttpCode(204)
-  @Authorize({
-    privilege: 'team.sb-environment.edfi-tenant.ods:read',
-    subject: {
-      id: 'odsId',
-      edfiTenantId: 'edfiTenantId',
-      teamId: 'teamId',
-    },
-  })
-  async syncEdOrgs(
-    @Param('odsId', new ParseIntPipe()) odsId: number,
-    @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number,
-    @Param('teamId', new ParseIntPipe()) teamId: number,
-    @ReqSbEnvironment() sbEnvironment: SbEnvironment,
-    @ReqEdfiTenant() edfiTenant: EdfiTenant
-  ) {
-    await this.odsService.syncEdOrgs(sbEnvironment, edfiTenant, odsId);
   }
 }

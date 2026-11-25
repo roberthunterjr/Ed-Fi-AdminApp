@@ -12,6 +12,7 @@ module.exports = {
   USE_YOPASS: false,
   YOPASS_URL: 'http://localhost:8082',
   EDFI_URLS_TIMEOUT_MS: 5000, // 5 seconds
+  OIDC_DISCOVERY_TIMEOUT_MS: 10000, // 10 seconds
 
   DB_ENGINE: 'pgsql', // 'pgsql' or 'mssql'
   DB_TRUST_CERTIFICATE: true, // For MSSQL local development using self-signed certs, set to true
@@ -24,6 +25,7 @@ module.exports = {
     DB_PORT: 5432,
     DB_USERNAME: 'postgres',
     DB_DATABASE: 'sbaa',
+    // Must match POSTGRES_PASSWORD in compose/.env (the database volume is initialized with that value).
     DB_PASSWORD: 'postgres',
 
     // MSSQL overrides
@@ -38,12 +40,15 @@ module.exports = {
     KEY: 'bbeadc2d4d15f5c9cfc2239b682cca392b233ee6979b6b9578d256aa01a7c565',
     IV: '<ignore - this should be refactored out. See comments elsewhere>',
   },
+  // Array of session-signing secrets, newest first. Can replace with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+  SESSION_SECRET_VALUE: ['dev-only-session-secret-local'],
 
   // Optional (can delete): seed IdP configs for your local Keycloak. You'll need to use these values for the appropriate things in keycloak itself.
   SAMPLE_OIDC_CONFIG: {
     issuer: 'https://localhost/auth/realms/edfi',
     // use `-dev` for localhost development, leave off `-dev` when running the API in docker
     clientId: 'edfiadminapp-dev',
+    // Must match KEYCLOAK_EDFIADMINAPP_DEV_CLIENT_SECRET in compose/.env.
     clientSecret: 'big-secret-123',
     scope: '',
   },
@@ -57,11 +62,9 @@ module.exports = {
   AUTH0_CONFIG_SECRET_VALUE: {
     ISSUER: 'https://localhost/auth/realms/edfi',
     CLIENT_ID: 'edfiadminapp',
+    // Must match KEYCLOAK_EDFIADMINAPP_DEV_CLIENT_SECRET in compose/.env.
     CLIENT_SECRET: 'big-secret-123',
-    MACHINE_AUDIENCE: 'edfiadminapp-api',
-    MANAGEMENT_DOMAIN: 'localhost',
-    MANAGEMENT_CLIENT_ID: 'edfiadminapp-machine',
-    MANAGEMENT_CLIENT_SECRET: 'edfi-machine-secret-456'
+    MACHINE_AUDIENCE: 'edfiadminapp-api'
   },
 
   WHITELISTED_REDIRECTS: [FE_URL],
@@ -81,8 +84,9 @@ module.exports = {
   ADMINAPI_REFRESH_POLL_ATTEMPTS: 10,
   ADMINAPI_REFRESH_POLL_INTERVAL_MS: 5000,
   // Certification artifact configuration
+  CERT_ENABLED: false,
   CERT_BRUNO_SRC_REF: 'v2.1.0', // Tag name or commit ref
-  CERT_BRUNO_SRC_CHECKSUM: '71840f51f464c60d7b90c7bbf08d9be039df291d51dd69085ffc4703b98f11e6',
+  CERT_BRUNO_SRC_CHECKSUM: '72eaf14f4f95dc8088b04db79f46d693fb3a34356056c792100d014a374835d5',
   CERT_BRUNO_ON_DOWNLOAD_ERROR: 'error', // 'error' | 'warning' // Whether to error out or just warn if there's a problem downloading or initializing the certification artifact. Note that if set to 'warning' and there's a problem with the certification artifact, any API routes depending on it will fail at runtime when they attempt to use the artifact.
 
   // There are other defaults you can override if you want to. See default.js.

@@ -31,6 +31,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { AuditDelete } from '../audit/audit-delete.decorator';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -114,6 +115,7 @@ export class EdfiTenantsGlobalController {
   @SbVersion('v2')
   @Operation('Deleting tenants')
   @Delete(':edfiTenantId')
+  @AuditDelete(EdfiTenant, 'edfiTenantId')
   @Authorize({
     privilege: 'sb-environment.edfi-tenant:delete',
     subject: {
@@ -124,7 +126,7 @@ export class EdfiTenantsGlobalController {
     @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number,
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
     @ReqSbEnvironment() sbEnvironment: SbEnvironment,
-    @ReqUser() user: GetSessionDataDto
+    @ReqUser() _user: GetSessionDataDto
   ) {
     return this.edfiTenantService.delete(sbEnvironment, edfiTenant);
   }
@@ -205,8 +207,8 @@ export class EdfiTenantsGlobalController {
     @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number,
     @ReqSbEnvironment() sbEnvironment: SbEnvironment,
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
-    @Body() updateDto: Id,
-    @ReqUser() user: GetSessionDataDto
+    @Body() _updateDto: Id,
+    @ReqUser() _user: GetSessionDataDto
   ) {
     const result = await this.startingBlocksServiceV2.regenerateAdminApiCredentials(edfiTenant);
     switch (result.status) {

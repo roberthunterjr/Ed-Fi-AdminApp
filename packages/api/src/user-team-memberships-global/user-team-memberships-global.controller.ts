@@ -5,6 +5,7 @@ import {
   toGetUserTeamMembershipDto,
 } from '@edanalytics/models';
 import { UserTeamMembership, addUserCreating, addUserModifying } from '@edanalytics/models-server';
+import { AuditDelete } from '../audit/audit-delete.decorator';
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -50,7 +51,8 @@ export class UserTeamMembershipsGlobalController {
     }
     return toGetUserTeamMembershipDto(
       await this.userTeamMembershipService.create(
-        addUserCreating(createUserTeamMembershipDto, user)
+        addUserCreating(createUserTeamMembershipDto, user),
+        user.id
       )
     );
   }
@@ -98,12 +100,14 @@ export class UserTeamMembershipsGlobalController {
     return toGetUserTeamMembershipDto(
       await this.userTeamMembershipService.update(
         userTeamMembershipId,
-        addUserModifying(updateUserTeamMembershipDto, user)
+        addUserModifying(updateUserTeamMembershipDto, user),
+        user.id
       )
     );
   }
 
   @Delete(':userTeamMembershipId')
+  @AuditDelete(UserTeamMembership, 'userTeamMembershipId')
   @Authorize({
     privilege: 'user-team-membership:delete',
     subject: {

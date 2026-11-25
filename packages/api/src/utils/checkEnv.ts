@@ -1,4 +1,5 @@
 import * as config from 'config';
+import { asBool } from './config-bool';
 
 const errs = [];
 
@@ -11,8 +12,13 @@ if (
 if (config.DB_SECRET_VALUE === undefined && config.AWS_DB_SECRET === undefined) {
   errs.push('DB_SECRET not defined either locally or as AWS secret.');
 }
+if (config.SESSION_SECRET_VALUE === undefined && config.AWS_SESSION_SECRET === undefined) {
+  errs.push('SESSION_SECRET not defined either locally or as AWS secret.');
+}
 if (
-  (config.AWS_DB_SECRET !== undefined || config.AWS_DB_ENCRYPTION_SECRET !== undefined) &&
+  (config.AWS_DB_SECRET !== undefined ||
+    config.AWS_DB_ENCRYPTION_SECRET !== undefined ||
+    config.AWS_SESSION_SECRET !== undefined) &&
   config.AWS_REGION === undefined
 ) {
   errs.push('Configured to use AWS secrets, but AWS_REGION not defined.');
@@ -27,17 +33,18 @@ if (config.MY_URL === undefined) {
 if (config.USE_YOPASS === undefined) {
   errs.push('USE_YOPASS not defined.');
 }
-else if (config.USE_YOPASS) {
+else if (asBool(config.USE_YOPASS)) {
   if (config.YOPASS_URL === undefined) {
     errs.push('YOPASS_URL not defined.');
   }
 }
 
-if (config.RATE_LIMIT_TTL === undefined) {
-  errs.push('RATE_LIMIT_TTL not defined.');
-}
-if (config.RATE_LIMIT_LIMIT === undefined) {
-  errs.push('RATE_LIMIT_LIMIT not defined.');
+for (const name of ['RATE_LIMIT_TTL', 'RATE_LIMIT_LIMIT'] as const) {
+  if (config[name] === undefined) {
+    errs.push(`${name} not defined.`);
+  } else if (!Number.isInteger(config[name]) || config[name] <= 0) {
+    errs.push(`${name} must be a positive whole number.`);
+  }
 }
 
 if (config.USE_PKCE === undefined) {

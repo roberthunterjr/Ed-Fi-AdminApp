@@ -11,6 +11,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { AuditDelete } from '../../audit/audit-delete.decorator';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -73,7 +74,7 @@ export class EdfiTenantsController {
   async findOne(
     @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number,
     @Param('sbEnvironmentId', new ParseIntPipe()) sbEnvironmentId: number,
-    @Param('teamId', new ParseIntPipe()) teamId: number
+    @Param('teamId', new ParseIntPipe()) _teamId: number
   ) {
     return toGetEdfiTenantDto(
       await this.edfiTenantsRepository.findOneBy({
@@ -109,6 +110,7 @@ export class EdfiTenantsController {
   @SbVersion('v2')
   @Operation('Deleting tenants')
   @Delete(':edfiTenantId')
+  @AuditDelete(EdfiTenant, 'edfiTenantId')
   @Authorize({
     privilege: 'team.sb-environment:delete-tenant',
     subject: {

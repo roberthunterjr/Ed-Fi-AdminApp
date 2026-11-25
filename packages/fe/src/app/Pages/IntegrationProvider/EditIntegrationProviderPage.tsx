@@ -11,14 +11,13 @@ import {
 import {
   GetIntegrationProviderDto,
   PutIntegrationProviderDto,
-  PutTeamDto,
 } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
 
 import { useForm } from 'react-hook-form';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import { mutationErrCallback } from '../../helpers/mutationErrCallback';
 import { usePaths } from '../../routes/paths';
 import {
@@ -26,15 +25,17 @@ import {
   useGetOneIntegrationProvider,
   useUpdateIntegrationProvider,
 } from '../../api-v2';
+import { useNavContext } from '../../helpers';
 import { ContentSection, PageContentCard } from '@edanalytics/common-ui';
 
-const resolver = classValidatorResolver(PutTeamDto);
+const resolver = classValidatorResolver(PutIntegrationProviderDto);
 
 export const EditIntegrationProviderPage = () => {
   const paths = usePaths();
   const popGlobalBanner = usePopBanner();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { asId: teamId } = useNavContext();
 
   const { integrationProviderId } = useParams() as { integrationProviderId: string };
 
@@ -59,10 +60,14 @@ export const EditIntegrationProviderPage = () => {
     updateIntegrationProvider(data, {
       ...mutationErrCallback({ popGlobalBanner, setFormError }),
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: [QUERY_KEYS.integrationProviders] });
+        queryClient.invalidateQueries({
+          queryKey: teamId
+            ? [QUERY_KEYS.asTeam, teamId, QUERY_KEYS.integrationProviders]
+            : [QUERY_KEYS.integrationProviders],
+        });
         goToView();
       },
-    }).catch(() => {});
+    }).catch(() => undefined); // error already handled by mutationErrCallback's onError above
   };
 
   return (

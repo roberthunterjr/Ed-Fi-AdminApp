@@ -93,6 +93,10 @@ export const privileges = {
   'team.sb-environment.edfi-tenant.ods:read-row-counts': "Read row counts of your team's ODS's.",
   'team.sb-environment.edfi-tenant.ods:create-edorg': "Create edorgs in your team's ODS's.",
   'team.sb-environment.edfi-tenant.ods:delete-edorg': "Delete edorgs in your team's ODS's.",
+  'team.sb-environment.edfi-tenant.ods.certification:read':
+    "Read certifications for your team's data stores.",
+  'team.sb-environment.edfi-tenant.ods.certification:run':
+    "Run certifications for your team's data stores.",
   'team.sb-environment.edfi-tenant.ods.edorg:read': "Read your team's Ed-Orgs.",
   'team.sb-environment.edfi-tenant.ods.edorg.application:read': "Read your team's applications.",
   'team.sb-environment.edfi-tenant.ods.edorg.application:update':
@@ -105,6 +109,9 @@ export const privileges = {
     "Reset credentials for your team's applications.",
   'sb-sync-queue:read': 'Read SB sync queue in the global scope.',
   'sb-sync-queue:archive': 'Archive SB sync queue in the global scope.',
+  'certification:read': "Read the certification dashboard and every team's certification runs.",
+  'certification:review':
+    'Pick up certification runs and approve, reject or request changes on them.',
   ...integrationProviderPrivileges,
   ...integrationAppPrivileges,
 };

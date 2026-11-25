@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import {
   Button,
   ButtonGroup,
@@ -13,9 +12,9 @@ import { GetSbEnvironmentDto, PutSbEnvironmentDto } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
 
-import { noop } from '@tanstack/react-table';
+import noop from 'lodash/noop';
 import { useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { sbEnvironmentQueriesGlobal } from '../../api';
 import { mutationErrCallback } from '../../helpers/mutationErrCallback';
 

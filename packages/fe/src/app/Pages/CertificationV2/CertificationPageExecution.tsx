@@ -1,11 +1,15 @@
 import {
+  Alert,
+  AlertIcon,
   Box,
   Button,
   ButtonGroup,
   FormControl,
+  FormHelperText,
   FormLabel,
   HStack,
   Input,
+  SimpleGrid,
   Table,
   Tbody,
   Td,
@@ -16,149 +20,278 @@ import {
   chakra,
 } from '@chakra-ui/react';
 import { PageTemplate } from '@edanalytics/common-ui';
-import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import certificationScenarios from './certification-scenarios.json';
-import { useNavToParent } from '../../helpers';
-import { config } from '../../../config/config';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
+import {
+  CertificationStepDto,
+  CertificationStepRunDto,
+  CertificationStepRunsDto,
+} from '@edanalytics/models';
+import { certificationRunPath, myProductsPath } from '../../routes/paths';
+import {
+  RunCertificationStepVariables,
+  useRunCertificationStep,
+} from '../../api-v2/useRunCertificationStep';
+import { CertificationAuthenticateForm } from './CertificationAuthenticateForm';
+import { isAuthValidFor, useCertificationAuth } from './CertificationAuthContext';
+import { CertificationStepResponseDetails } from './CertificationStepResponseDetails';
+import { teamSnapshotSource } from './useCertificationStepSnapshot';
+import { CertificationStepResult } from './CertificationStepResult';
+import { CertificationStatusIndicator } from './CertificationStatusIndicator';
+import { useCertificationSelection } from './useCertificationSelection';
+import {
+  displayNameOf,
+  isUserInputParameter,
+  parameterFieldOf,
+  stepNameOf,
+} from './certificationCatalog';
+import {
+  classifyRunError,
+  STEP_STATUS_DISPLAY,
+  toDisplayStatus,
+  toParameterValues,
+  toRunInputs,
+} from './certificationStepResults';
+import {
+  certificationQueryKeys,
+  useCertificationCatalog,
+  useCertificationSteps,
+} from './useCertificationCatalog';
+import { toRunId, useCertificationRun } from './useCertificationRun';
+import { useCertificationScenarioStatuses } from './useCertificationScenarioStatuses';
+import { useCertificationStepRuns } from './useCertificationStepRuns';
 
-type CertificationParameter = {
-  name?: string;
-  description?: string;
-};
-
-type CertificationScenario = {
-  id: number;
-  scenariosVersion?: string;
-  scenariosGroup?: string;
-  scenariosName?: string;
-  scenarioStep?: string;
-  parameters?: CertificationParameter[];
-};
-
-type CertificationExecutionLocationState = {
-  scenario?: CertificationScenario;
-};
-
-type ValidationErrorResult = {
-  property: string;
-  validation: string;
-  error: string;
-};
-
-type ExecutionResult = {
-  scenarioStep: string;
-  lastModifiedDate: string;
-  isValid: boolean;
-  successful: number;
-  errors: number;
-  'validation-errors': ValidationErrorResult[];
-};
-
-type RowExecutionStatus = 'Not executed' | 'Successful' | 'Failed';
+const UNKNOWN_RESULT_MESSAGE =
+  "We couldn't confirm this run's result. It may still have been saved, so the step statuses have been refreshed.";
 
 export const CertificationPageExecution = () => {
   const navigate = useNavigate();
-  const navToParentOptions = useNavToParent();
-  const location = useLocation();
-  const selectedScenario = (location.state as CertificationExecutionLocationState | null)?.scenario;
-  const scenarios = certificationScenarios as CertificationScenario[];
-
-  useEffect(() => {
-    if (!selectedScenario) {
-      navigate(navToParentOptions, { replace: true });
+  const queryClient = useQueryClient();
+  const params = useParams();
+  const teamId = Number(params.asId);
+  const runId = toRunId(params.runId);
+  // The run in the address fixes the environment, tenant and data store (AC-651).
+  const { run: certificationRun } = useCertificationRun(teamId, runId);
+  const edfiTenantId = certificationRun?.edfiTenantId;
+  const odsId = certificationRun?.odsId;
+  const { scenarioId } = useCertificationSelection();
+  const { auth, clearAuth, clearReason } = useCertificationAuth();
+  const catalog = useCertificationCatalog({
+    teamId,
+    sbEnvironmentId: certificationRun?.sbEnvironmentId,
+    edfiTenantId,
+    runDataStandardVersion: certificationRun?.dataStandardVersion,
+  });
+  const selected = useMemo(() => {
+    for (const domain of catalog.domains) {
+      const scenario = domain.scenarios.find((item) => item.scenarioId === scenarioId);
+      if (scenario) return { domain, scenario };
     }
-  }, [selectedScenario, navigate, navToParentOptions]);
-
-  const scenarioRows = useMemo(
-    () =>
-      scenarios.filter(
-        (item) =>
-          item.scenariosVersion === selectedScenario?.scenariosVersion &&
-          item.scenariosGroup === selectedScenario?.scenariosGroup &&
-          item.scenariosName === selectedScenario?.scenariosName
-      ),
-    [scenarios, selectedScenario]
-  );
-
-  const [validatedScenario, setValidatedScenario] = useState<CertificationScenario | null>(null);
-
-  const parameterDefinitions = useMemo(
-    () =>
-      (validatedScenario?.parameters ?? []).filter(
-        (parameter): parameter is CertificationParameter & { name: string } =>
-          Boolean(parameter.name?.trim())
-      ),
-    [validatedScenario]
-  );
-
-  const [parameterValues, setParameterValues] = useState<Record<string, string>>({});
-  const [executionResult, setExecutionResult] = useState<ExecutionResult | null>(null);
-  const [nextExecutionIsSuccess, setNextExecutionIsSuccess] = useState(true);
-  const [rowExecutionStatusById, setRowExecutionStatusById] = useState<
-    Record<number, RowExecutionStatus>
-  >({});
-
-  useEffect(() => {
-    setRowExecutionStatusById((prev) => {
-      let hasChanges = false;
-      const next = { ...prev };
-
-      scenarioRows.forEach((row) => {
-        if (next[row.id] === undefined) {
-          next[row.id] = 'Not executed';
-          hasChanges = true;
-        }
+    return undefined;
+  }, [catalog.domains, scenarioId]);
+  const { steps: scenarioRows, isPending: isStepsPending } = useCertificationSteps({
+    teamId,
+    edfiTenantId,
+    scenarioId: selected?.scenario.scenarioId,
+  });
+  // The same query as the Scenarios page, so both pages agree on whether steps can run.
+  const scenarioStatuses = useCertificationScenarioStatuses({
+    teamId,
+    edfiTenantId,
+    runId,
+    enabled: edfiTenantId !== undefined,
+  });
+  // Saved results need no token; they are the run's own.
+  const stepRuns = useCertificationStepRuns({
+    teamId,
+    edfiTenantId,
+    runId,
+    scenarioId: selected?.scenario.scenarioId,
+  });
+  const refetchStepRuns = stepRuns.refetch;
+  const run = useRunCertificationStep({
+    onSuccess: (result: CertificationStepRunDto, variables: RunCertificationStepVariables) => {
+      // Another run may have been opened while this request was in flight.
+      const stepRunsQueryKey = certificationQueryKeys.stepRuns(
+        variables.teamId,
+        variables.runId,
+        variables.scenarioId,
+      );
+      // Show the new result right away; the API overwrote the saved one.
+      const saved = {
+        stepId: result.stepId,
+        status: result.status,
+        ranAt: result.ranAt,
+        inputs: variables.body.inputs,
+        responseStatus: result.responseStatus,
+        errors: result.errors,
+      };
+      queryClient.setQueryData(
+        stepRunsQueryKey,
+        (previous: CertificationStepRunsDto | undefined): CertificationStepRunsDto => {
+          const steps = previous?.steps ?? [];
+          return {
+            scenarioStatus: result.scenarioStatus,
+            steps: steps.some((item) => item.stepId === saved.stepId)
+              ? steps.map((item) => (item.stepId === saved.stepId ? saved : item))
+              : [...steps, saved],
+          };
+        },
+      );
+      queryClient.invalidateQueries({ queryKey: stepRunsQueryKey });
+      // The Scenarios page's statuses list is keyed separately; a step run can change the
+      // scenario's overall status, so that list needs its own invalidation too.
+      queryClient.invalidateQueries({
+        queryKey: certificationQueryKeys.scenarioStatuses(variables.teamId, variables.runId),
       });
+    },
+    onError: (error: unknown) => {
+      const kind = classifyRunError(error);
+      if (kind.kind === 'unknown') {
+        // A proxy timeout or dropped connection: the run may still have been saved.
+        refetchStepRuns();
+      }
+      if (kind.kind === 'unknown' || kind.statusCode === 409) {
+        queryClient.invalidateQueries({
+          queryKey: certificationQueryKeys.scenarioStatuses(teamId, runId),
+        });
+      } else if (kind.notFound) {
+        queryClient.invalidateQueries({ queryKey: certificationQueryKeys.all(teamId) });
+      }
+    },
+  });
+  const isAuthenticated = isAuthValidFor(auth, edfiTenantId, odsId);
+  // No step can run while the run is in or awaiting review, so there is nothing to sign in for.
+  const stepsBlocked = !scenarioStatuses.canExecuteSteps;
 
-      return hasChanges ? next : prev;
-    });
-  }, [scenarioRows]);
+  const scenariosLocation = runId === undefined ? undefined : certificationRunPath(teamId, runId);
 
+  const { unsupportedMessage } = catalog;
   useEffect(() => {
-    if (!validatedScenario) {
-      setParameterValues({});
+    // An address without a valid run ID has nothing to show.
+    if (scenariosLocation === undefined) {
+      navigate(myProductsPath(teamId), { replace: true });
       return;
     }
+    // An unsupported environment has no catalog; it gets a warning here, not a redirect.
+    if (unsupportedMessage) return;
+    // Wait for the catalog before deciding a scenario ID from the URL doesn't exist. The
+    // catalog stays pending until the run has loaded.
+    const scenarioMissing = scenarioId === undefined || (!catalog.isPending && !selected);
+    if (scenarioMissing) navigate(scenariosLocation, { replace: true });
+  }, [
+    unsupportedMessage,
+    scenarioId,
+    catalog.isPending,
+    selected,
+    navigate,
+    scenariosLocation,
+    teamId,
+  ]);
 
-    const initialValues = parameterDefinitions.reduce<Record<string, string>>((acc, parameter) => {
-      acc[parameter.name] = '';
-      return acc;
-    }, {});
+  const [validatedStep, setValidatedStep] = useState<CertificationStepDto | null>(null);
 
-    setParameterValues(initialValues);
-  }, [validatedScenario, parameterDefinitions]);
-
-  if (!config.showRequestCertification) {
-    return null;
-  }
-
-  if (!selectedScenario) {
-    return null;
-  }
-
-  const canExecuteScenario = parameterDefinitions.every((parameter) =>
-    Boolean(parameterValues[parameter.name]?.trim())
+  // Only `input` parameters are typed in; the app fills in `context` and `reference` ones.
+  const parameterDefinitions = useMemo(
+    () => (validatedStep?.parameters ?? []).filter(isUserInputParameter),
+    [validatedStep],
   );
 
-  const formattedLastExecution = (() => {
-    if (!executionResult) {
-      return '';
+  // What the vendor typed this visit, per step; it wins over the saved run's inputs.
+  const [typedValuesByStep, setTypedValuesByStep] = useState<
+    Record<number, Record<string, string>>
+  >({});
+  const previousRunId = useRef(runId);
+  useEffect(() => {
+    if (previousRunId.current !== undefined && previousRunId.current !== runId) {
+      setTypedValuesByStep({});
     }
+    previousRunId.current = runId;
+  }, [runId]);
+  const selectedRun = validatedStep ? stepRuns.runsByStepId[validatedStep.stepId] : undefined;
+  const parameterValues = useMemo(
+    () => ({
+      ...toParameterValues(parameterDefinitions, selectedRun?.inputs),
+      ...(validatedStep ? typedValuesByStep[validatedStep.stepId] : undefined),
+    }),
+    [parameterDefinitions, selectedRun, validatedStep, typedValuesByStep],
+  );
 
-    const executionDate = new Date(executionResult.lastModifiedDate);
-    if (Number.isNaN(executionDate.getTime())) {
-      return executionResult.lastModifiedDate;
-    }
+  // The API refuses these environments too. The Scenarios page would only repeat this
+  // warning, so Cancel goes back to My products.
+  if (unsupportedMessage) {
+    return (
+      <PageTemplate title="Certification">
+        <Alert status="warning">
+          <AlertIcon />
+          {unsupportedMessage}
+        </Alert>
+        <ButtonGroup mt={4} colorScheme="primary">
+          <Button
+            variant="ghost"
+            onClick={() => {
+              clearAuth();
+              navigate(myProductsPath(teamId));
+            }}
+          >
+            Cancel
+          </Button>
+        </ButtonGroup>
+      </PageTemplate>
+    );
+  }
 
-    return new Intl.DateTimeFormat(undefined, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(executionDate);
-  })();
+  if (!selected || edfiTenantId === undefined || runId === undefined) {
+    return null;
+  }
+
+  // A step run started on another run's page doesn't belong to this one.
+  const mutationMatchesRun = run.variables === undefined || run.variables.runId === runId;
+  const isRunningStep = (stepId: number) =>
+    run.isPending && mutationMatchesRun && run.variables?.stepId === stepId;
+  const canExecuteStep = parameterDefinitions.every((parameter) =>
+    Boolean(parameterValues[parameter.parameterId]?.trim()),
+  );
+  // A run's error belongs to the step it ran, not to whichever step is open now.
+  const runError =
+    run.error && mutationMatchesRun && run.variables?.stepId === validatedStep?.stepId
+      ? classifyRunError(run.error)
+      : undefined;
+
+  const executeStep = (step: CertificationStepDto) => {
+    if (!isAuthenticated) return;
+    run.reset();
+    run.mutate({
+      teamId,
+      edfiTenantId,
+      runId,
+      stepId: step.stepId,
+      scenarioId: step.scenarioId,
+      body: {
+        token: auth.token,
+        inputs: toRunInputs(parameterDefinitions, parameterValues),
+      },
+    });
+  };
 
   return (
     <PageTemplate title="Certification">
+      {!stepsBlocked && (
+        <Box mb={4} w="30em" maxW="100%">
+          {!isAuthenticated && clearReason !== 'user' && (
+            <Alert status="info" mb={3}>
+              <AlertIcon />
+              Your session has expired. Please validate your credentials again to continue.
+            </Alert>
+          )}
+          <CertificationAuthenticateForm
+            teamId={teamId}
+            edfiTenantId={edfiTenantId}
+            odsId={odsId}
+          />
+        </Box>
+      )}
       <chakra.form w="full">
         <Box w="full">
           <Box
@@ -174,10 +307,10 @@ export const CertificationPageExecution = () => {
             <HStack spacing={8} alignItems="flex-start" flexWrap="wrap">
               <Box>
                 <Text fontSize="xs" color="gray.600" textTransform="uppercase" letterSpacing="wide">
-                  Group or Area
+                  Domain
                 </Text>
                 <Text fontSize="lg" fontWeight="bold" color="blue.800">
-                  {selectedScenario.scenariosGroup ?? 'N/A'}
+                  {displayNameOf(selected.domain)}
                 </Text>
               </Box>
               <Box>
@@ -185,7 +318,7 @@ export const CertificationPageExecution = () => {
                   Scenario
                 </Text>
                 <Text fontSize="lg" fontWeight="bold" color="blue.800">
-                  {selectedScenario.scenariosName ?? 'N/A'}
+                  {displayNameOf(selected.scenario)}
                 </Text>
               </Box>
             </HStack>
@@ -200,148 +333,186 @@ export const CertificationPageExecution = () => {
               </Tr>
             </Thead>
             <Tbody>
-              {scenarioRows.map((row) => (
-                <Tr key={row.id}>
-                  <Td>{row.scenarioStep ?? 'N/A'}</Td>
-                  <Td>
-                    {(() => {
-                      const status = rowExecutionStatusById[row.id] ?? 'Not executed';
-                      const statusColor =
-                        status === 'Successful'
-                          ? 'green.600'
-                          : status === 'Failed'
-                            ? 'red.600'
-                            : 'gray.600';
-                      const dotColor =
-                        status === 'Successful'
-                          ? 'green.500'
-                          : status === 'Failed'
-                            ? 'red.500'
-                            : 'gray.400';
-
-                      return (
-                        <HStack spacing={2}>
-                          <Box w="8px" h="8px" borderRadius="full" bg={dotColor} />
-                          <Text color={statusColor} fontWeight={status === 'Not executed' ? 'normal' : 'medium'}>
-                            {status}
-                          </Text>
-                        </HStack>
-                      );
-                    })()}
-                  </Td>
-                  <Td>
-                    <Button
-                      size="sm"
-                      colorScheme="primary"
-                      type="button"
-                      onClick={() => {
-                        setValidatedScenario(row);
-                        setExecutionResult(null);
-                      }}
-                    >
-                      Validate
-                    </Button>
-                  </Td>
-                </Tr>
-              ))}
+              {scenarioRows.map((row) => {
+                const status = toDisplayStatus(
+                  stepRuns.runsByStepId[row.stepId]?.status,
+                  isRunningStep(row.stepId),
+                );
+                const display = STEP_STATUS_DISPLAY[status];
+                return (
+                  <Tr key={row.stepId}>
+                    <Td>{stepNameOf(row)}</Td>
+                    <Td>
+                      <CertificationStatusIndicator
+                        display={display}
+                        fontWeight={status === 'notExecuted' ? 'normal' : 'medium'}
+                      />
+                    </Td>
+                    <Td>
+                      <Button
+                        size="sm"
+                        colorScheme="primary"
+                        type="button"
+                        onClick={() => setValidatedStep(row)}
+                      >
+                        Open
+                      </Button>
+                    </Td>
+                  </Tr>
+                );
+              })}
               {scenarioRows.length === 0 && (
                 <Tr>
                   <Td colSpan={3}>
-                    <Text color="gray.600">No scenarios found for the selected filters.</Text>
+                    <Text color="gray.600">
+                      {isStepsPending ? 'Loading steps...' : 'No steps found for this scenario.'}
+                    </Text>
                   </Td>
                 </Tr>
               )}
             </Tbody>
           </Table>
 
-          {validatedScenario && (
-            <Box
-              w="full"
-              maxW="42em"
-              mt={6}
-              p={5}
-              border="1px solid"
-              borderColor="gray.200"
-              borderRadius="md"
-              bg="gray.50"
-            >
+          {validatedStep && (
+            // Parameters and their result side by side on wide screens; stacked otherwise.
+            <SimpleGrid columns={{ base: 1, xl: 2 }} spacing={6} mt={6} alignItems="start">
               <Box
-                mb={4}
-                p={3}
+                w="full"
+                p={5}
                 border="1px solid"
-                borderColor="orange.200"
-                bg="orange.50"
+                borderColor="gray.200"
+                borderRadius="md"
+                bg="gray.50"
+              >
+                {/* Orange asks for input; a step with nothing to fill in gets a neutral blue note. */}
+                {parameterDefinitions.length > 0 ? (
+                  <Box
+                    mb={4}
+                    p={3}
+                    border="1px solid"
+                    borderColor="orange.200"
+                    bg="orange.50"
+                    borderRadius="md"
+                  >
+                    <Text fontSize="md" fontWeight="semibold" color="orange.800" mb={1}>
+                      Enter Validation Parameters
+                    </Text>
+                    <Text fontSize="sm" color="orange.900">
+                      Complete the fields below, then click Execute step to run validation for the
+                      selected step.
+                    </Text>
+                  </Box>
+                ) : (
+                  <Box
+                    mb={4}
+                    p={3}
+                    border="1px solid"
+                    borderColor="blue.200"
+                    bg="blue.50"
+                    borderRadius="md"
+                  >
+                    <Text fontSize="md" fontWeight="semibold" color="blue.800" mb={1}>
+                      Ready to execute
+                    </Text>
+                    <Text fontSize="sm" color="blue.900">
+                      This step doesn't need any parameters. Click Execute step when you're ready.
+                    </Text>
+                  </Box>
+                )}
+
+                {parameterDefinitions.map((parameter) => {
+                  const { label, hint } = parameterFieldOf(parameter);
+                  return (
+                    <FormControl key={parameter.parameterId} mb={4}>
+                      <FormLabel>{label}</FormLabel>
+                      <Input
+                        placeholder={hint ?? `Enter ${label.toLowerCase()}`}
+                        value={parameterValues[parameter.parameterId] ?? ''}
+                        onChange={(event) => {
+                          const { stepId } = validatedStep;
+                          const { value } = event.target;
+                          setTypedValuesByStep((prev) => ({
+                            ...prev,
+                            [stepId]: { ...prev[stepId], [parameter.parameterId]: value },
+                          }));
+                        }}
+                      />
+                      {hint && <FormHelperText>Format: {hint}</FormHelperText>}
+                    </FormControl>
+                  );
+                })}
+
+                {runError?.kind === 'api' && (
+                  <Alert status="error" mb={3}>
+                    <AlertIcon />
+                    {runError.message}
+                  </Alert>
+                )}
+                {runError?.kind === 'unknown' && (
+                  <Alert status="warning" mb={3}>
+                    <AlertIcon />
+                    {UNKNOWN_RESULT_MESSAGE}
+                  </Alert>
+                )}
+
+                <HStack spacing={3} alignItems="center">
+                  <Button
+                    colorScheme="primary"
+                    type="button"
+                    isDisabled={
+                      !isAuthenticated ||
+                      !canExecuteStep ||
+                      !scenarioStatuses.canExecuteSteps ||
+                      run.isPending
+                    }
+                    onClick={() => executeStep(validatedStep)}
+                  >
+                    Execute step
+                  </Button>
+                  {!stepsBlocked && !isAuthenticated && (
+                    <Text fontSize="sm" color="gray.600">
+                      Validate your credentials above to execute this step.
+                    </Text>
+                  )}
+                </HStack>
+                {stepsBlocked && (
+                  <Text mt={2} fontSize="sm" color="gray.600">
+                    Steps can't be executed once the run was sent to review.
+                  </Text>
+                )}
+              </Box>
+              <Box
+                w="full"
+                minW={0}
+                p={5}
+                border="1px solid"
+                borderColor="gray.200"
                 borderRadius="md"
               >
-                <Text fontSize="md" fontWeight="semibold" color="orange.800" mb={1}>
-                  Enter Validation Parameters
-                </Text>
-                <Text fontSize="sm" color="orange.900">
-                  Complete the fields below, then click Execute Scenario to run validation for the selected step.
-                </Text>
+                <CertificationStepResult
+                  run={selectedRun}
+                  isRunning={isRunningStep(validatedStep.stepId)}
+                />
               </Box>
+            </SimpleGrid>
+          )}
 
-              {parameterDefinitions.map((parameter) => (
-                <FormControl key={parameter.name} mb={4}>
-                  <FormLabel>{parameter.description?.trim() || parameter.name}</FormLabel>
-                  <Input
-                    placeholder={`Enter ${parameter.name}`}
-                    value={parameterValues[parameter.name] ?? ''}
-                    onChange={(event) => {
-                      setParameterValues((prev) => ({
-                        ...prev,
-                        [parameter.name]: event.target.value,
-                      }));
-                    }}
-                  />
-                </FormControl>
-              ))}
-
-              <Button
-                colorScheme="primary"
-                type="button"
-                isDisabled={!canExecuteScenario}
-                onClick={() => {
-                  const hasErrors = !nextExecutionIsSuccess;
-
-                  setExecutionResult({
-                    scenarioStep: validatedScenario.scenarioStep ?? '',
-                    lastModifiedDate: new Date().toISOString(),
-                    isValid: !hasErrors,
-                    successful: 15,
-                    errors: hasErrors ? 2 : 0,
-                    'validation-errors': hasErrors
-                      ? [
-                          {
-                            property: 'alternateDayName',
-                            validation: 'isString',
-                            error: 'expected undefined to be a string',
-                          },
-                          {
-                            property: 'alternateDayName',
-                            validation: 'isNotEmpty',
-                            error: '.empty was passed non-string primitive undefined',
-                          },
-                        ]
-                      : [],
-                  });
-
-                  setRowExecutionStatusById((prev) => ({
-                    ...prev,
-                    [validatedScenario.id]: hasErrors ? 'Failed' : 'Successful',
-                  }));
-
-                  setNextExecutionIsSuccess((prev) => !prev);
-                }}
-              >
-                Execute Scenario
-              </Button>
+          {validatedStep && (
+            // Full width below both columns: long values such as descriptor URIs fit on one line.
+            <Box mt={6}>
+              <CertificationStepResponseDetails
+                // A new run or step starts closed, so its snapshot loads only when opened.
+                key={`${runId}:${validatedStep.stepId}`}
+                run={selectedRun}
+                isRunning={isRunningStep(validatedStep.stepId)}
+                snapshotSource={teamSnapshotSource(teamId, edfiTenantId, runId)}
+              />
             </Box>
           )}
 
-          {!validatedScenario && (
+          {!validatedStep && (
             <Text color="gray.600" mb={2}>
-              Select Validate on a row to load its dynamic parameters.
+              Select Open on a row to load its dynamic parameters.
             </Text>
           )}
 
@@ -350,7 +521,7 @@ export const CertificationPageExecution = () => {
               variant="ghost"
               type="button"
               onClick={() => {
-                navigate(navToParentOptions);
+                navigate(certificationRunPath(teamId, runId));
               }}
             >
               Back
@@ -358,74 +529,6 @@ export const CertificationPageExecution = () => {
           </ButtonGroup>
         </Box>
       </chakra.form>
-
-      <Box mt={8} w="30em" borderTop="1px solid" borderColor="gray.200" pt={6}>
-        <HStack mb={3} justify="space-between" alignItems="center">
-          <Text fontWeight="semibold">Execution result</Text>
-          {executionResult ? (
-            <HStack spacing={2}>
-              <Box
-                w="10px"
-                h="10px"
-                borderRadius="full"
-                bg={executionResult.isValid ? 'green.500' : 'red.500'}
-              />
-              <Text
-                fontSize="sm"
-                fontWeight="medium"
-                color={executionResult.isValid ? 'green.600' : 'red.600'}
-              >
-                {executionResult.isValid ? 'Successful' : 'Errors found'}
-              </Text>
-            </HStack>
-          ) : (
-            <Text fontSize="sm" color="gray.500">
-              Not executed
-            </Text>
-          )}
-        </HStack>
-
-        {executionResult && (
-          <>
-            <Text mb={1}>Last execution: {formattedLastExecution}</Text>
-            
-            {executionResult.errors > 0 && executionResult['validation-errors'].length > 0 && (
-              <>
-                <Text mb={3}>Errors: {executionResult.errors}</Text>
-                <Text mb={2} fontWeight="medium">
-                  Validation errors:
-                </Text>
-                {executionResult['validation-errors'].map((item, index) => (
-                  <Box
-                    key={`${item.property}-${item.validation}-${index}`}
-                    mb={3}
-                    p={3}
-                    border="1px solid"
-                    borderColor="red.200"
-                    bg="red.50"
-                    borderLeftWidth="4px"
-                    borderLeftColor="red.500"
-                    borderRadius="md"
-                  >
-                    <HStack mb={2} spacing={2}>
-                      <Box w="8px" h="8px" borderRadius="full" bg="red.500" />
-                      <Text fontSize="sm" fontWeight="semibold" color="red.700">
-                        Error
-                      </Text>
-                    </HStack>
-                    <Text mb={1}>Property: {item.property}</Text>
-                    <Text mb={1}>Validation: {item.validation}</Text>
-                    <Text>Error: {item.error}</Text>
-                  </Box>
-                ))}
-              </>
-            )}
-          </>
-        )}
-        {executionResult === null && (
-          <Text color="gray.600">Run the scenario to see the simulated response.</Text>
-        )}
-      </Box>
     </PageTemplate>
   );
 };

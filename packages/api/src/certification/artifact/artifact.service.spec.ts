@@ -1,9 +1,13 @@
-import { Test } from '@nestjs/testing';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import childProcess from 'child_process';
 import { createHash } from 'crypto';
 import { ArtifactService } from './artifact.service';
+import { resolveNpmCommand } from './npm-command';
+
+jest.mock('./npm-command');
+const mockResolveNpmCommand = jest.mocked(resolveNpmCommand);
 
 jest.mock('config', () => ({
   __esModule: true,
@@ -32,11 +36,23 @@ function sha256(buf: Buffer): string {
   return createHash('sha256').update(buf).digest('hex');
 }
 
-function buildService(envOverrides: NodeJS.ProcessEnv = {}): ArtifactService {
-  // Apply env overrides before constructing
-  Object.assign(process.env, envOverrides);
-  return new ArtifactService();
-}
+// Mirrors the private surface of ArtifactService that these tests exercise
+// directly. Kept structurally compatible so we can access private members
+// without resorting to `any`.
+type ArtifactServiceInternal = {
+  targetDownloadRef: string | undefined;
+  expectedChecksum: string | undefined;
+  onDownloadError: string;
+  runtimeRoot: string;
+  isRuntimeReady: boolean;
+  handleDownloadError(message: string): void;
+  downloadArtifact(): Promise<Buffer | null>;
+  ensureRuntime(): Promise<void>;
+  installRuntimeDependencies(): void;
+};
+
+const asInternal = (svc: ArtifactService): ArtifactServiceInternal =>
+  svc as unknown as ArtifactServiceInternal;
 
 const VALID_ENV: NodeJS.ProcessEnv = {
   CERT_BRUNO_SRC_REF: 'v2.1.0',
@@ -99,14 +115,14 @@ describe('ArtifactService: constructor validation', () => {
   it('uses CERT_BRUNO_SRC_REF as targetDownloadRef', () => {
     Object.assign(process.env, VALID_ENV);
     const svc = new ArtifactService();
-    expect((svc as any).targetDownloadRef).toBe('v2.1.0');
+    expect(asInternal(svc).targetDownloadRef).toBe('v2.1.0');
   });
 
   it('defaults onDownloadError to "error" when not set', () => {
     Object.assign(process.env, VALID_ENV);
     delete process.env.CERT_BRUNO_ON_DOWNLOAD_ERROR;
     const svc = new ArtifactService();
-    expect((svc as any).onDownloadError).toBe('error');
+    expect(asInternal(svc).onDownloadError).toBe('error');
   });
 });
 
@@ -118,13 +134,13 @@ describe('ArtifactService: handleDownloadError', () => {
   it('throws in error mode', () => {
     Object.assign(process.env, VALID_ENV);
     const svc = new ArtifactService();
-    expect(() => (svc as any).handleDownloadError('boom')).toThrow('boom');
+    expect(() => asInternal(svc).handleDownloadError('boom')).toThrow('boom');
   });
 
   it('does not throw in warning mode', () => {
     Object.assign(process.env, { ...VALID_ENV, CERT_BRUNO_ON_DOWNLOAD_ERROR: 'warning' });
     const svc = new ArtifactService();
-    expect(() => (svc as any).handleDownloadError('soft fail')).not.toThrow();
+    expect(() => asInternal(svc).handleDownloadError('soft fail')).not.toThrow();
   });
 });
 
@@ -152,7 +168,7 @@ describe('ArtifactService: downloadArtifact', () => {
       .mockResolvedValueOnce({ ok: true, json: async () => metadata })
       .mockResolvedValueOnce({ ok: true, arrayBuffer: async () => new Uint8Array(fakeZip).buffer });
 
-    const result = await (svc as any).downloadArtifact();
+    const result = await asInternal(svc).downloadArtifact();
     expect(result).toBeInstanceOf(Buffer);
     expect((result as Buffer).equals(fakeZip)).toBe(true);
   });
@@ -160,7 +176,7 @@ describe('ArtifactService: downloadArtifact', () => {
   it('throws when metadata fetch returns a non-OK status (error mode)', async () => {
     global.fetch = jest.fn().mockResolvedValueOnce({ ok: false, status: 404 });
 
-    await expect((svc as any).downloadArtifact()).rejects.toThrow(/HTTP 404/);
+    await expect(asInternal(svc).downloadArtifact()).rejects.toThrow(/HTTP 404/);
   });
 
   it('throws when ZIP fetch returns a non-OK status (error mode)', async () => {
@@ -170,7 +186,7 @@ describe('ArtifactService: downloadArtifact', () => {
       .mockResolvedValueOnce({ ok: true, json: async () => metadata })
       .mockResolvedValueOnce({ ok: false, status: 500 });
 
-    await expect((svc as any).downloadArtifact()).rejects.toThrow(/HTTP 500/);
+    await expect(asInternal(svc).downloadArtifact()).rejects.toThrow(/HTTP 500/);
   });
 
   it('throws when metadata sha256 does not match downloaded buffer (error mode)', async () => {
@@ -180,20 +196,22 @@ describe('ArtifactService: downloadArtifact', () => {
       .mockResolvedValueOnce({ ok: true, json: async () => metadata })
       .mockResolvedValueOnce({ ok: true, arrayBuffer: async () => new Uint8Array(fakeZip).buffer });
 
-    await expect((svc as any).downloadArtifact()).rejects.toThrow(/checksum mismatch.*metadata/i);
+    await expect(asInternal(svc).downloadArtifact()).rejects.toThrow(
+      /checksum mismatch.*metadata/i
+    );
   });
 
   it('throws when CERT_BRUNO_SRC_CHECKSUM does not match downloaded buffer (error mode)', async () => {
     // metadata hash matches buffer, but the env var checksum doesn't
     const metadata = { zipFileName: 'sis-v2.1.0.zip', sha256: correctHash };
-    (svc as any).expectedChecksum = 'deadbeef';
+    asInternal(svc).expectedChecksum = 'deadbeef';
 
     global.fetch = jest
       .fn()
       .mockResolvedValueOnce({ ok: true, json: async () => metadata })
       .mockResolvedValueOnce({ ok: true, arrayBuffer: async () => new Uint8Array(fakeZip).buffer });
 
-    await expect((svc as any).downloadArtifact()).rejects.toThrow(/CERT_BRUNO_SRC_CHECKSUM/);
+    await expect(asInternal(svc).downloadArtifact()).rejects.toThrow(/CERT_BRUNO_SRC_CHECKSUM/);
   });
 
   it('returns null (no throw) in warning mode when fetch fails', async () => {
@@ -202,7 +220,7 @@ describe('ArtifactService: downloadArtifact', () => {
     const warnSvc = new ArtifactService();
     global.fetch = jest.fn().mockResolvedValueOnce({ ok: false, status: 503 });
 
-    const result = await (warnSvc as any).downloadArtifact();
+    const result = await asInternal(warnSvc).downloadArtifact();
     expect(result).toBeNull();
   });
 });
@@ -220,7 +238,7 @@ describe('ArtifactService: ensureRuntimeReady ref-check', () => {
       ...VALID_ENV,
     });
     svc = new ArtifactService();
-    (svc as any).runtimeRoot = runtimeRoot;
+    asInternal(svc).runtimeRoot = runtimeRoot;
   });
 
   afterEach(() => {
@@ -237,19 +255,21 @@ describe('ArtifactService: ensureRuntimeReady ref-check', () => {
     fs.writeFileSync(path.join(runtimeRoot, '.ref'), 'v2.1.0', 'utf8');
     // targetDownloadRef is 'v2.1.0' (tag, no commit set)
 
-    const ensureRuntime = jest.spyOn(svc as any, 'ensureRuntime');
+    const ensureRuntime = jest.spyOn(asInternal(svc), 'ensureRuntime');
 
     await svc.ensureRuntimeReady();
 
     expect(ensureRuntime).not.toHaveBeenCalled();
-    expect((svc as any).isRuntimeReady).toBe(true);
+    expect(asInternal(svc).isRuntimeReady).toBe(true);
   });
 
   it('triggers download when persisted ref differs from target download ref', async () => {
     fs.mkdirSync(path.join(runtimeRoot, 'node_modules'), { recursive: true });
     fs.writeFileSync(path.join(runtimeRoot, '.ref'), 'v1.0.0', 'utf8'); // stale ref
 
-    const ensureRuntime = jest.spyOn(svc as any, 'ensureRuntime').mockResolvedValue(undefined);
+    const ensureRuntime = jest
+      .spyOn(asInternal(svc), 'ensureRuntime')
+      .mockResolvedValue(undefined);
 
     await svc.ensureRuntimeReady();
 
@@ -260,7 +280,9 @@ describe('ArtifactService: ensureRuntimeReady ref-check', () => {
     fs.mkdirSync(path.join(runtimeRoot, 'node_modules'), { recursive: true });
     // No .ref file
 
-    const ensureRuntime = jest.spyOn(svc as any, 'ensureRuntime').mockResolvedValue(undefined);
+    const ensureRuntime = jest
+      .spyOn(asInternal(svc), 'ensureRuntime')
+      .mockResolvedValue(undefined);
 
     await svc.ensureRuntimeReady();
 
@@ -272,10 +294,103 @@ describe('ArtifactService: ensureRuntimeReady ref-check', () => {
     fs.writeFileSync(path.join(runtimeRoot, '.ref'), 'v2.1.0', 'utf8');
     // No node_modules
 
-    const ensureRuntime = jest.spyOn(svc as any, 'ensureRuntime').mockResolvedValue(undefined);
+    const ensureRuntime = jest
+      .spyOn(asInternal(svc), 'ensureRuntime')
+      .mockResolvedValue(undefined);
 
     await svc.ensureRuntimeReady();
 
     expect(ensureRuntime).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// installRuntimeDependencies / brunoCliPath (AC-466)
+// ---------------------------------------------------------------------------
+
+describe('ArtifactService: installRuntimeDependencies', () => {
+  const savedEnv = { ...process.env };
+  let tmpRoot: string;
+  let service: ArtifactService;
+
+  beforeEach(() => {
+    Object.assign(process.env, VALID_ENV);
+    service = new ArtifactService();
+    tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'artifact-install-'));
+    asInternal(service).runtimeRoot = tmpRoot;
+    fs.writeFileSync(path.join(tmpRoot, 'package.json'), '{}');
+    mockResolveNpmCommand.mockReturnValue({
+      command: process.execPath,
+      prefixArgs: [path.join('fake', 'npm', 'bin', 'npm-cli.js')],
+    });
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
+    process.env = { ...savedEnv };
+    jest.restoreAllMocks();
+  });
+
+  it('refuses to install without a lockfile (fails closed)', () => {
+    const spawn = jest.spyOn(childProcess, 'spawnSync');
+    expect(() => asInternal(service).installRuntimeDependencies()).toThrow(
+      'refusing to install unpinned dependencies'
+    );
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it('runs npm ci only and throws when it fails (no npm install fallback)', () => {
+    fs.writeFileSync(path.join(tmpRoot, 'package-lock.json'), '{}');
+    const spawn = jest
+      .spyOn(childProcess, 'spawnSync')
+      .mockReturnValue({ status: 1, stdout: '', stderr: 'boom' } as never);
+
+    expect(() => asInternal(service).installRuntimeDependencies()).toThrow(
+      'Bruno runtime dependencies could not be installed'
+    );
+    expect(spawn).toHaveBeenCalledTimes(1);
+    const args = JSON.stringify(spawn.mock.calls[0][1]);
+    expect(args).toContain('ci');
+    expect(args).not.toContain('install');
+  });
+
+  it('runs npm ci without a shell, as an argument array', () => {
+    fs.writeFileSync(path.join(tmpRoot, 'package-lock.json'), '{}');
+    const spawn = jest
+      .spyOn(childProcess, 'spawnSync')
+      .mockReturnValue({ status: 0, stdout: '', stderr: '' } as never);
+
+    asInternal(service).installRuntimeDependencies();
+
+    const [command, args, options] = spawn.mock.calls[0];
+    expect(command).toBe(process.execPath);
+    expect((args as string[])[0]).toMatch(/npm-cli\.js$/);
+    expect(args).toEqual(expect.arrayContaining(['ci', '--ignore-scripts']));
+    expect(options).toMatchObject({ shell: false, cwd: tmpRoot });
+  });
+
+  it('propagates the Windows error when npm-cli.js is missing, without spawning', () => {
+    fs.writeFileSync(path.join(tmpRoot, 'package-lock.json'), '{}');
+    mockResolveNpmCommand.mockImplementation(() => {
+      throw new Error('npm-cli.js not found next to node.exe; cannot run npm without a shell');
+    });
+    const spawn = jest.spyOn(childProcess, 'spawnSync');
+
+    expect(() => asInternal(service).installRuntimeDependencies()).toThrow('npm-cli.js not found');
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it('succeeds when npm ci succeeds', () => {
+    fs.writeFileSync(path.join(tmpRoot, 'package-lock.json'), '{}');
+    jest
+      .spyOn(childProcess, 'spawnSync')
+      .mockReturnValue({ status: 0, stdout: '', stderr: '' } as never);
+    expect(() => asInternal(service).installRuntimeDependencies()).not.toThrow();
+  });
+
+  it('points brunoCliPath at the CLI installed from the artifact lockfile', () => {
+    expect(service.brunoCliPath).toBe(
+      path.join(tmpRoot, 'node_modules', '@usebruno', 'cli', 'bin', 'bru.js')
+    );
   });
 });

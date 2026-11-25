@@ -6,10 +6,10 @@ import {
   PageTemplate,
   TableRowActions,
   ValueAsDate,
+  SbaaCellContext,
 } from '@edanalytics/common-ui';
 import { GetRoleDto, RoleType } from '@edanalytics/models';
-import { CellContext } from '@tanstack/react-table';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 import { roleQueries, useMyTeams, userQueries } from '../../api';
 import { getRelationDisplayName } from '../../helpers/getRelationDisplayName';
 import { UserGlobalLink } from '../../routes';
@@ -18,7 +18,7 @@ import { useMultipleRoleGlobalActions } from './useMultipleRoleGlobalActions';
 import { useRoleGlobalActions } from './useRoleGlobalActions';
 import { useAuthorize } from '../../helpers';
 
-const NameCell = (info: CellContext<GetRoleDto, unknown>) => {
+const NameCell = (info: SbaaCellContext<GetRoleDto>) => {
   const params = useParams() as { asId: string };
   const entities = useQuery(
     roleQueries.getAll({

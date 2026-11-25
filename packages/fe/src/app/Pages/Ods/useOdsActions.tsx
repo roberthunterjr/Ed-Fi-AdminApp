@@ -1,14 +1,16 @@
 import { ActionsType, Icons } from '@edanalytics/common-ui';
-import { GetOdsDto } from '@edanalytics/models';
-import { useNavigate, useParams } from 'react-router-dom';
+import { DeleteInstanceResponseDto, GetOdsDto } from '@edanalytics/models';
+import { useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
 import { instancesV2, odsQueries } from '../../api';
 import {
   teamEdfiTenantAuthConfig,
   useAuthorize,
+  useOdsTerminology,
   useTeamEdfiTenantNavContextLoaded,
 } from '../../helpers';
+import { popSyncBanner } from '../../helpers/popSyncBanner';
 import { mutationErrCallback } from '../../helpers/mutationErrCallback';
 
 const withPendingDeleteStatus = <T extends { status: string | null }>(value: T): T =>
@@ -20,6 +22,7 @@ export const useOdsActions = (ods: Pick<GetOdsDto, 'id' | 'instanceManageId' | '
   const popBanner = usePopBanner();
   const { odsId } = useParams();
   const queryClient = useQueryClient();
+  const terminology = useOdsTerminology();
 
   const canDelete = useAuthorize(
     teamEdfiTenantAuthConfig(
@@ -60,19 +63,32 @@ export const useOdsActions = (ods: Pick<GetOdsDto, 'id' | 'instanceManageId' | '
             icon: Icons.Delete,
             isPending: deleteMutation.isPending,
             text: 'Delete',
-            title: 'Delete ODS',
-            confirmBody: 'This will permanently delete the ODS.',
+            title: `Delete ${terminology.singular}`,
+            confirmBody: `This will permanently delete the ${terminology.singular}.`,
             onClick: () => {
               if (!isStartingBlocks) applyPendingDeleteOptimistic();
               return deleteMutation.mutateAsync(
                 { id: deleteId },
                 {
                   ...mutationErrCallback({ popGlobalBanner: popBanner }),
-                  onSuccess: () =>
-                    odsId &&
-                    navigate(
-                      `/as/${teamId}/sb-environments/${sbEnvironmentId}/edfi-tenants/${edfiTenantId}/odss`
-                    ),
+                  onSuccess: (data: unknown) => {
+                    const syncQueue = isStartingBlocks
+                      ? undefined
+                      : (data as DeleteInstanceResponseDto | undefined)?.syncQueue;
+                    if (syncQueue) {
+                      popSyncBanner({
+                        popBanner,
+                        syncQueue,
+                        linkTo: `/as/${teamId}/sb-environments/${sbEnvironmentId}/edfi-tenants/${edfiTenantId}/odss/jobs/delete/${syncQueue.id}`,
+                        subject: `${terminology.singular} deletion`,
+                      });
+                    }
+                    if (odsId) {
+                      navigate(
+                        `/as/${teamId}/sb-environments/${sbEnvironmentId}/edfi-tenants/${edfiTenantId}/odss`
+                      );
+                    }
+                  },
                 }
               );
             },

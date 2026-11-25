@@ -29,6 +29,7 @@ Once you have the services running, the Keycloak client `edfiadminapp-dev` will 
 In `packages/api/config`, copy `local.js-edfi` to create `local.js`.
 
 - If you changed anything in your `.env` or `realm-config.json`, then be sure to update those values in this file as well.
+- In `local.js`, `DB_SECRET_VALUE.DB_PASSWORD` must equal `POSTGRES_PASSWORD` and `SAMPLE_OIDC_CONFIG.clientSecret` must equal `KEYCLOAK_EDFIADMINAPP_DEV_CLIENT_SECRET` from `compose/.env`. The sample values in `local.js-edfi` only work with compose files that still use those values.
 - Ensure that `ADMIN_USERNAME` matches the email address you used when creating a new user in Keycloak (above).
 
 > [!NOTE]
@@ -65,6 +66,16 @@ To verify the API service is running, call the [Healthcheck endpoint](http://loc
 GET http://localhost:3333/api/healthcheck
 ```
 
+The endpoint returns HTTP 200 when the API and configured database are healthy,
+or HTTP 503 with an unhealthy JSON body when the database probe fails, times out,
+or the healthcheck encounters an unexpected error. This applies to both PostgreSQL
+and SQL Server. See the [healthcheck operator guidance](../compose/readme.md#admin-app-healthcheck)
+for response examples, timeout/recovery limits, and troubleshooting.
+
+If the health service throws, the fallback database message includes only an
+allowlisted error description (for example, `Database login failed`) or
+`Unknown error`, never the raw driver message.
+
 If all went well, you can open [http://localhost:4200](http://localhost:4200) with your bootstrapped initial user. This will start you in "Global scope" mode for initial configuration.
 
 If you have any issue, See [section](../docs/ed-fi-development.md#troubleshooting) for troublshooting tips.
@@ -83,6 +94,13 @@ It is also easy to test / fix a specific file, for example:
 npx prettier compose/readme.md
 npx prettier --write compose/readme.md
 ```
+
+### Pre-commit ESLint hook (Husky)
+
+This repo uses `husky` to run a pre-commit hook (`.husky/pre-commit`) that invokes `lint-staged`. `lint-staged` runs `eslint --max-warnings 0` against staged `.ts`/`.tsx`/`.js`/`.jsx` files (config in `package.json`'s `lint-staged` field), so a commit is blocked if any staged file has ESLint errors or warnings.
+
+- Run `npm run lint:check` locally before committing to catch issues early.
+- Fix the reported lint errors/warnings rather than bypassing the hook with `git commit --no-verify`.
 
 ## Troubleshooting
 
@@ -142,7 +160,7 @@ missing or incorrect, authentication will fail.
     ```shell
      id |               issuer               |     clientId     |  clientSecret  | scope
     ----+------------------------------------+------------------+----------------+-------
-      1 | https://localhost/auth/realms/edfi | edfiadminapp-dev | big-secret-123 |
+      1 | https://localhost/auth/realms/edfi | edfiadminapp-dev | <dev client secret> |
     ```
 
    - For main services (`edfiadminapp` client):
@@ -151,19 +169,21 @@ missing or incorrect, authentication will fail.
 
      id |               issuer               |     clientId     |  clientSecret  | scope
     ----+------------------------------------+------------------+----------------+-------
-      1 | https://localhost/auth/realms/edfi | edfiadminapp     | big-secret-123 |
+      1 | https://localhost/auth/realms/edfi | edfiadminapp     | <client secret>     |
     ```
+
+   The `clientSecret` column must equal the value of `KEYCLOAK_EDFIADMINAPP_CLIENT_SECRET` (container client `edfiadminapp`) or `KEYCLOAK_EDFIADMINAPP_DEV_CLIENT_SECRET` (hot-reload client `edfiadminapp-dev`) from `compose/.env`.
 
 2. If the required OIDC record is missing, you can manually insert it, or run the helper script:  
 
    - Run `./settings/populate-oidc.ps1` with parameters to add a oidc:
 
      ```powershell
-     ./settings/populate-oidc.ps1 -ClientId "edfiadminapp" -ClientSecret "big-secret-123" -Issuer "https://localhost/auth/realms/edfi"
+     ./settings/populate-oidc.ps1 -ClientId "edfiadminapp" -ClientSecret "<value from compose/.env>" -Issuer "https://localhost/auth/realms/edfi"
 
      OR
 
-     ./settings/populate-oidc.ps1 -ClientId "edfiadminapp-dev" -ClientSecret "big-secret-123" -Issuer "https://localhost/auth/realms/edfi"
+     ./settings/populate-oidc.ps1 -ClientId "edfiadminapp-dev" -ClientSecret "<value from compose/.env>" -Issuer "https://localhost/auth/realms/edfi"
      
       ```
 

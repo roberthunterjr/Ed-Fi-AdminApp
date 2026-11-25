@@ -10,10 +10,10 @@ import {
   chakra,
 } from '@chakra-ui/react';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { noop } from '@tanstack/react-table';
+import noop from 'lodash/noop';
 import { useMemo } from 'react';
 import { DefaultValues, Path, useForm } from 'react-hook-form';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
 import { useTeamEdfiTenantNavContextLoaded } from '../../helpers';
 import { mutationErrCallback } from '../../helpers/mutationErrCallback';
@@ -33,7 +33,10 @@ export const EditVendor = (props: { vendor: VendorEntity }) =>
   });
 
 function EditVendorForm<D extends PutVendorDtoV2 | PutVendorDtoV3>(props: {
-  config: { queries: { put: typeof vendorQueriesV2.put }; PutDto: new () => D };
+  config: {
+    queries: { put: typeof vendorQueriesV2.put };
+    PutDto: new () => D;
+  };
   vendor: VendorEntity;
 }) {
   const popBanner = usePopBanner();

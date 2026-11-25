@@ -8,12 +8,12 @@ import {
 } from '@chakra-ui/react';
 import { PutUserTeamMembershipDto, RoleType } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { noop } from '@tanstack/react-table';
+import { useQuery } from '@tanstack/react-query';
+import noop from 'lodash/noop';
 import { useForm } from 'react-hook-form';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
-import { roleQueries, teamQueries, userQueries, userTeamMembershipQueries } from '../../api';
+import { teamQueries, userQueries, userTeamMembershipQueries } from '../../api';
 import { getRelationDisplayName } from '../../helpers';
 import { SelectRole } from '../../helpers';
 import { mutationErrCallback } from '../../helpers/mutationErrCallback';
@@ -23,7 +23,6 @@ const resolver = classValidatorResolver(PutUserTeamMembershipDto);
 export const EditUtmGlobal = () => {
   const popBanner = usePopBanner();
 
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const params = useParams() as { userTeamMembershipId: string };
   const goToView = () => navigate(`/user-team-memberships/${params.userTeamMembershipId}`);
@@ -38,7 +37,6 @@ export const EditUtmGlobal = () => {
   const users = useQuery(userQueries.getAll({}));
 
   const {
-    register,
     handleSubmit,
     control,
     setError,
@@ -53,10 +51,7 @@ export const EditUtmGlobal = () => {
             { entity: data },
             {
               ...mutationErrCallback({ popGlobalBanner: popBanner, setFormError: setError }),
-              onSuccess: () => {
-                queryClient.invalidateQueries({ queryKey: ['me', 'userTeamMemberships'] });
-                goToView();
-              },
+              onSuccess: goToView,
             }
           )
           .catch(noop)

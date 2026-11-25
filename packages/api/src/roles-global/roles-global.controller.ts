@@ -19,6 +19,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { AuditDelete } from '../audit/audit-delete.decorator';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Authorize, CheckAbility, CheckAbilityType } from '../auth/authorization';
@@ -53,7 +54,9 @@ export class RolesGlobalController {
         message: 'Minimum privileges not present (me:read).',
       });
     }
-    return toGetRoleDto(await this.roleService.create(addUserCreating(createRoleDto, user)));
+    return toGetRoleDto(
+      await this.roleService.create(addUserCreating(createRoleDto, user), user.id)
+    );
   }
 
   @Get()
@@ -101,11 +104,12 @@ export class RolesGlobalController {
     }
 
     return toGetRoleDto(
-      await this.roleService.update(roleId, addUserModifying(updateRoleDto, user))
+      await this.roleService.update(roleId, addUserModifying(updateRoleDto, user), user.id)
     );
   }
 
   @Delete(':roleId')
+  @AuditDelete(Role, 'roleId')
   @Authorize({
     privilege: 'role:delete',
     subject: {

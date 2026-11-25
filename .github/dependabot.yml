@@ -12,6 +12,20 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # All nx/@nx/* packages must share one version, so bump them together in a
+      # single PR (any update type). Must stay above the catch-all groups, because
+      # Dependabot puts a dependency in the first group that matches it.
+      # Major bumps still need `npx nx migrate` (see AC-707).
+      nx:
+        applies-to: version-updates
+        patterns:
+          - 'nx'
+          - '@nx/*'
+      nx-security:
+        applies-to: security-updates
+        patterns:
+          - 'nx'
+          - '@nx/*'
       minor-patches:
         applies-to: version-updates
         patterns:
@@ -26,3 +40,9 @@ updates:
         update-types:
           - 'minor'
           - 'patch'
+    ignore:
+      # Nx's babel tooling (@nx/react, @nx/js) hard-requires Babel 7.x;
+      # Babel 8 breaks `nx run fe:test` until Nx adds support.
+      - dependency-name: '@babel/*'
+        update-types:
+          - 'version-update:semver-major'

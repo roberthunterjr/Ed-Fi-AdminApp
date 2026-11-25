@@ -17,7 +17,8 @@ on:
       - package.json
       - package-lock.json
       - compose/**
-      - eng/github-actions/**
+      - eng/helpers/**
+      - eng/testing/**
       - packages/api/**
       - packages/fe/**
 
@@ -31,19 +32,34 @@ permissions:
 jobs:
   playwright-e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        db-engine: [pgsql, mssql]
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node (from .nvmrc)
-        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: '.nvmrc'
           cache: npm
+
+      # Authenticated pulls avoid Docker Hub anonymous rate limits. The token is passed only to
+      # this step (not job-wide) so later steps and PR-controlled code never see it. The step is
+      # non-fatal because credentials are unavailable for PRs from forks.
+      - name: Log in to Docker Hub
+        continue-on-error: true
+        uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          username: ${{ vars.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_HUB_TOKEN }}
 
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
@@ -55,122 +71,18 @@ jobs:
         working-directory: ./compose/ssl
         run: bash ./generate-certificate.sh
 
-      - name: Download ODS Minimal Template backup
-        run: |
-          set -euo pipefail
-
-          PACKAGE_NAME="EdFi.Suite3.Ods.Minimal.Template.PostgreSQL.Standard.4.0.0"
-          PACKAGE_VERSION="7.3.20068"
-          FEED_URL="https://pkgs.dev.azure.com/ed-fi-alliance/Ed-Fi-Alliance-OSS/_packaging/EdFi/nuget/v3/flat2/${PACKAGE_NAME}/${PACKAGE_VERSION}/${PACKAGE_NAME}.${PACKAGE_VERSION}.nupkg"
-          BACKUP_DIR="compose/db-backup"
-          SQL_FILE="EdFi.Ods.Minimal.Template.sql"
-
-          mkdir -p "$BACKUP_DIR"
-
-          echo "Downloading ${PACKAGE_NAME} v${PACKAGE_VERSION}..."
-          curl -fsSL "$FEED_URL" -o "${BACKUP_DIR}/package.nupkg"
-
-          echo "Extracting package..."
-          cp "${BACKUP_DIR}/package.nupkg" "${BACKUP_DIR}/package.zip"
-          unzip -q "${BACKUP_DIR}/package.zip" -d "${BACKUP_DIR}/pkg"
-
-          echo "Locating SQL backup file inside package..."
-          SRC_SQL=$(find "${BACKUP_DIR}/pkg" -name "*.sql" | head -n 1)
-          if [ -z "$SRC_SQL" ]; then
-            echo "ERROR: No .sql file found inside the NuGet package"
-            exit 1
-          fi
-          echo "Found: $SRC_SQL"
-
-          cp "$SRC_SQL" "${BACKUP_DIR}/${SQL_FILE}"
-          cp "${BACKUP_DIR}/${SQL_FILE}" "${BACKUP_DIR}/EdFi.Ods.Populated.Template.sql"
-
-          rm -rf "${BACKUP_DIR}/package.nupkg" "${BACKUP_DIR}/package.zip" "${BACKUP_DIR}/pkg"
-          echo "Backup files ready in ${BACKUP_DIR}:"
-          ls -lh "${BACKUP_DIR}"
-
-      - name: Start Docker Compose services
-        working-directory: ./compose
+      - name: Run E2E UI tests
+        timeout-minutes: 40
         shell: pwsh
-        run: |
-          cp .env.example .env
-          ../eng/github-actions/start-services-target.ps1 -V6 -OdsV7AdminV2 -IncludeAdminApp -Rebuild
-
-      - name: Wait for Admin App API and FE
-        run: |
-          set -euo pipefail
-
-          api_url="https://localhost/adminapp-api/api/healthcheck"
-          fe_url="https://localhost/adminapp/"
-          keycloak_url="https://localhost/auth/realms/edfi/.well-known/openid-configuration"
-          keycloak_login_url="https://localhost/auth/realms/edfi/protocol/openid-connect/auth?client_id=edfiadminapp&redirect_uri=https%3A%2F%2Flocalhost%2Fadminapp-api%2Fapi%2Fauth%2Fcallback%2F1&response_type=code&scope=openid%20profile%20email"
-
-          # Require consecutive successful checks to avoid transient "ready" states.
-          required_stable_checks=3
-          stable_checks=0
-
-          for i in {1..20}; do
-            api_ok=0
-            fe_ok=0
-            keycloak_ok=0
-            keycloak_login_ok=0
-
-            if curl -ksSf "$api_url" > /dev/null; then
-              api_ok=1
-            fi
-
-            if curl -ksSf "$fe_url" > /dev/null; then
-              fe_ok=1
-            fi
-
-            if curl -ksSf "$keycloak_url" > /dev/null; then
-              keycloak_ok=1
-            fi
-
-            if curl -ksSL "$keycloak_login_url" | grep -q 'kc-form-login'; then
-              keycloak_login_ok=1
-            fi
-
-            if [ "$api_ok" -eq 1 ] && [ "$fe_ok" -eq 1 ] && [ "$keycloak_ok" -eq 1 ] && [ "$keycloak_login_ok" -eq 1 ]; then
-              stable_checks=$((stable_checks + 1))
-              echo "Readiness OK ($stable_checks/$required_stable_checks)"
-            else
-              stable_checks=0
-              echo "Waiting... API=$api_ok FE=$fe_ok KEYCLOAK_META=$keycloak_ok KEYCLOAK_LOGIN=$keycloak_login_ok ($i/90)"
-            fi
-
-            if [ "$stable_checks" -ge "$required_stable_checks" ]; then
-              echo "Admin App API, FE, and Keycloak metadata/login are stable"
-              exit 0
-            fi
-
-            sleep 3
-          done
-
-          echo "Timed out waiting for stable Admin App services"
-          exit 1
-
-      - name: Create Local User Keycloak
-        working-directory: ./eng/helpers
-        shell: pwsh
-        run: |
-          pwsh create-local-user-keycloak.ps1
-
-      - name: Run Playwright BDD E2E tests
         env:
           CI: true
           PLAYWRIGHT_CHROMIUM_ARGS: --ignore-certificate-errors
-        run: npm run test:e2e:bdd
+        run: ./eng/testing/run-e2e-ui.ps1 -DbEngine ${{ matrix.db-engine }} -Rebuild -StopServices -SkipV1
 
       - name: Upload Allure and JUnit results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: e2e-allure-results
+          name: e2e-allure-results-${{ matrix.db-engine }}
           path: test-results
           retention-days: 5
-
-      - name: Stop services
-        if: always()
-        shell: pwsh
-        run: ./compose/stop.ps1

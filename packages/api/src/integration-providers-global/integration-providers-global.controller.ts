@@ -19,9 +19,10 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { AuditDelete } from '../audit/audit-delete.decorator';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, IsNull, Not, Repository } from 'typeorm';
-import { ValidationHttpException, throwNotFound } from '../utils';
+import { ValidationHttpException, throwNotFound, withoutId } from '../utils';
 import { Authorize } from '../auth/authorization';
 import { ReqUser } from '../auth/helpers/user.decorator';
 
@@ -68,7 +69,7 @@ export class IntegrationProvidersGlobalController {
     try {
       return toGetIntegrationProviderDto(
         await this.integrationProvidersRepository.save(
-          this.integrationProvidersRepository.create(addUserCreating(createIntegrationProviderDto, user))
+          this.integrationProvidersRepository.create(addUserCreating(withoutId(createIntegrationProviderDto), user))
         )
       );
     } catch (error) {
@@ -141,6 +142,7 @@ export class IntegrationProvidersGlobalController {
   }
 
   @Delete(':id')
+  @AuditDelete(IntegrationProvider, 'id')
   @Authorize({
     privilege: 'integration-provider:delete',
     subject: { id: '__filtered__' },

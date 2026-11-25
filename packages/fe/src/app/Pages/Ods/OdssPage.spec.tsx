@@ -2,14 +2,11 @@ import 'reflect-metadata';
 import { OdssTable } from './OdssPage';
 import { instancesV2, odsQueries } from '../../api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  teamEdfiTenantAuthConfig,
-  useAuthorize,
-  useTeamEdfiTenantNavContextLoaded,
-} from '../../helpers';
+import { useAuthorize, useTeamEdfiTenantNavContextLoaded } from '../../helpers';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
 import { mutationErrCallback } from '../../helpers/mutationErrCallback';
 import { GetOdsDto } from '@edanalytics/models';
+import { popSyncBanner } from '../../helpers/popSyncBanner';
 
 jest.mock('@edanalytics/common-ui', () => ({
   Icons: { View: 'ViewIcon', Delete: 'DeleteIcon' },
@@ -25,7 +22,7 @@ jest.mock('@chakra-ui/react', () => ({
   Link: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-jest.mock('react-router-dom', () => ({
+jest.mock('react-router', () => ({
   Link: () => null,
   useNavigate: jest.fn(),
 }));
@@ -42,6 +39,14 @@ jest.mock('../../helpers', () => ({
     privilege,
     subject: { id, edfiTenantId, teamId },
   })),
+  // This spec never varies sbEnvironment.version or asserts on terminology text,
+  // so a static (v2) stub is sufficient — see the real hook in helpers/useOdsTerminology.ts.
+  useOdsTerminology: jest.fn(() => ({
+    singular: 'ODS',
+    plural: "ODS's",
+    listTitle: 'Operational Data Stores',
+    createTitle: 'Create new ODS',
+  })),
 }));
 
 jest.mock('../../api', () => ({
@@ -57,6 +62,8 @@ jest.mock('../../Layout/FeedbackBanner', () => ({
   usePopBanner: jest.fn(),
 }));
 
+jest.mock('../../helpers/popSyncBanner', () => ({ popSyncBanner: jest.fn() }));
+
 jest.mock('../../helpers/mutationErrCallback', () => ({
   mutationErrCallback: jest.fn(() => ({})),
 }));
@@ -66,7 +73,6 @@ const mockUseQueryClient = useQueryClient as jest.Mock;
 const mockOdsGetAll = odsQueries.getAll as jest.Mock;
 const mockOdsDelete = odsQueries.delete as jest.Mock;
 const mockUseAuthorize = useAuthorize as jest.Mock;
-const mockTeamEdfiTenantAuthConfig = teamEdfiTenantAuthConfig as jest.Mock;
 const mockUseTeamEdfiTenantNavContextLoaded = useTeamEdfiTenantNavContextLoaded as jest.Mock;
 const mockInstancesDelete = instancesV2.delete as jest.Mock;
 const mockUsePopBanner = usePopBanner as jest.Mock;
@@ -195,9 +201,35 @@ describe('OdssTable', () => {
 
     expect(instancesMutateAsync).toHaveBeenCalledWith(
       { id: 88 },
-      mutationOptions
+      expect.objectContaining({ ...mutationOptions, onSuccess: expect.any(Function) })
     );
     expect(odsMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('delete action shows "ODS deletion queued" banner linking to odss/jobs/delete/<id>', () => {
+    getDeleteAction().onClick();
+    const { onSuccess } = instancesMutateAsync.mock.calls[0][1] as {
+      onSuccess: (data: unknown) => void;
+    };
+    onSuccess({ syncQueue: { id: 'job-4', state: 'created' } });
+
+    expect(popSyncBanner).toHaveBeenCalledWith(
+      expect.objectContaining({
+        syncQueue: { id: 'job-4', state: 'created' },
+        linkTo: '/as/1/sb-environments/2/edfi-tenants/3/odss/jobs/delete/job-4',
+        subject: 'ODS deletion',
+      })
+    );
+  });
+
+  it('shows no banner when the row delete response has no syncQueue', () => {
+    getDeleteAction().onClick();
+    const { onSuccess } = instancesMutateAsync.mock.calls[0][1] as {
+      onSuccess: (data: unknown) => void;
+    };
+    onSuccess(undefined);
+
+    expect(popSyncBanner).not.toHaveBeenCalled();
   });
 
   it('hides row Delete action when delete authorization is denied', () => {

@@ -1,13 +1,13 @@
 import { ChakraProvider } from '@chakra-ui/react';
 import { globalTheme } from '@edanalytics/common-ui';
 import { memo, useEffect } from 'react';
-import { Outlet, RouteObject, RouterProvider, createBrowserRouter } from 'react-router-dom';
+import { Outlet, RouteObject, RouterProvider, createBrowserRouter } from 'react-router';
 import { ErrorFallback } from '../Layout/Fallback404';
 import { PublicAppLayout } from '../Layout/PublicAppLayout';
 import { StandardLayout } from '../Layout/StandardLayout';
 import { TeamHome } from '../Pages/Home/TeamHome';
 import { useSearchParamsObject } from '../helpers/useSearch';
-import { config } from '../../config/config'
+import { config } from '../../config/config';
 
 import { accountRouteGlobal } from './account.routes';
 import {
@@ -33,7 +33,6 @@ import {
   claimsetsIndexRoute,
   claimsetsRoute,
 } from './claimset.routes';
-import { sbEnvironmentGlobalCertExecutionRoute, sbEnvironmentGlobalCertRoute } from './certification.routes';
 import {
   edfiTenantCreateRoute,
   edfiTenantIndexRoute,
@@ -55,12 +54,21 @@ import {
   edorgsIndexRoute,
   edorgsRoute,
 } from './edorg.routes';
+import { certificationTeamRoutes } from './certification-team.routes';
+import { getCertificationDashboardRoutes } from './certification-dashboard.routes';
 import { integrationAppsTeamRoutes } from './integration-apps-team.routes';
 import {
   integrationProvidersGlobalRoutes,
   integrationProvidersTeamRoutes,
 } from './integration-providers-global.routes';
-import { odsCreateRoute, odsIndexRoute, odsRoute, odssIndexRoute, odssRoute } from './ods.routes';
+import {
+  odsCreateRoute,
+  odsIndexRoute,
+  odsManageJobRoute,
+  odsRoute,
+  odssIndexRoute,
+  odssRoute,
+} from './ods.routes';
 import {
   ownershipGlobalCreateRoute,
   ownershipGlobalIndexRoute,
@@ -149,7 +157,6 @@ import { LandingLayoutRouteElement } from '../Layout/LandingLayout';
 export * from './account.routes';
 export * from './application.routes';
 export * from './claimset.routes';
-export * from './certification.routes';
 export * from './edorg.routes';
 export * from './ods.routes';
 export * from './ownership.routes';
@@ -188,6 +195,11 @@ const Login = memo(() => {
     window.location.href = `${API_URL}/auth/login/${config.oidcId}${
       redirect ? `?redirect=${redirect}` : ''
     }`;
+    // redirect intentionally omitted: this should navigate away exactly once
+    // on mount using whatever redirect value was present in the initial URL.
+    // useSearchParamsObject() returns a new object each render, so including
+    // it would re-run this navigation on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return null;
 });
@@ -218,7 +230,7 @@ const AuthenticatedRoute = () => {
     return null;
   } else if (me.data === null) {
     window.location.href = `${window.location.origin}/login?redirect=${encodeURIComponent(
-      window.location.href.replace(window.location.origin, '')
+      window.location.href.replace(window.location.origin, ''),
     )}`;
     return null;
   }
@@ -304,6 +316,7 @@ export const authenticatedRoutes: RouteObject = {
     odsRoute,
     odsIndexRoute,
     odsCreateRoute,
+    odsManageJobRoute,
 
     rolesRoute,
     rolesIndexRoute,
@@ -345,9 +358,7 @@ export const authenticatedRoutes: RouteObject = {
     apiClientCreateRoute,
     apiClientsIndexRoute,
     apiClientsRoute,
-    sbEnvironmentGlobalCertRoute,
-    sbEnvironmentGlobalCertExecutionRoute,
-    
+
     vendorsRoute,
     vendorsIndexRoute,
     vendorRoute,
@@ -364,6 +375,8 @@ export const authenticatedRoutes: RouteObject = {
 
     ...integrationAppsTeamRoutes,
     ...integrationProvidersTeamRoutes,
+    ...certificationTeamRoutes,
+    ...getCertificationDashboardRoutes(),
 
     asRoute,
     adminRoutes,
@@ -388,7 +401,7 @@ routes.forEach(addPathToHandle);
 const flattenRoute = (r: RouteObject): RouteObject[] =>
   [r, ...(r.children ?? []).map((route) => flattenRoute(route))].flat();
 const router = createBrowserRouter(routes, {
-  basename: config.basePath
+  basename: config.basePath,
 });
 export const flatRoutes = routes.flatMap(flattenRoute);
 export const Routes = () => {

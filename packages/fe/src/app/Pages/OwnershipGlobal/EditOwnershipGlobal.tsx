@@ -9,9 +9,9 @@ import {
 } from '@chakra-ui/react';
 import { GetOwnershipDto, PutOwnershipDto, RoleType } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { noop } from '@tanstack/react-table';
+import noop from 'lodash/noop';
 import { useForm } from 'react-hook-form';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
 import { ownershipQueries, teamQueries } from '../../api';
 import { getRelationDisplayName } from '../../helpers';
@@ -40,7 +40,7 @@ export const EditOwnershipGlobal = (props: { ownership: GetOwnershipDto }) => {
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm({
+  } = useForm<PutOwnershipDto>({
     resolver,
     defaultValues: ownershipFormDefaults,
   });

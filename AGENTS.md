@@ -43,6 +43,7 @@ packages/
 - **Prettier** for code formatting
 - **Jest** for testing
 - **Storybook** for component development
+- **Node.js >=24.0.0** required (see `.nvmrc` for the exact pinned version)
 
 ### Key Commands
 
@@ -50,8 +51,12 @@ packages/
 - `npm run build:api` - Build API
 - `npm run migrations:generate -- MigrationName` - Generate database migration
 - `npm run migrations:run` - Run pending migrations
-- `npm run test:api` - Run API tests
+- `npm run migrations:run:mssql` - Run pending migrations against MSSQL
+- `npm run test:api` - Run API tests. **REQUIRED**: always use this script, never `npx nx run api:test` directly. The script sets `NODE_OPTIONS=--experimental-vm-modules`; without it the specs fail with `Must use import to load ES Module … @nestjs/common`. To run a subset, pass the pattern through the script: `npm run test:api -- --testPathPatterns=<pattern>`
 - `npm run test:fe` - Run frontend tests
+- `npx nx run fe:test -- --testPathPatterns=<pattern>` - Run only the test files matching a pattern (works for any project except `api`, which must go through `npm run test:api`; `--testFile` is no longer supported)
+- `npm run start:api:dev` - Run the API in watch mode (webpack rebuilds incrementally and restarts the API on each change)
+- `npm run test:e2e:bdd` - Run the Playwright BDD E2E suite (requires the stack already running — see below for the full provisioning runner)
 - `npm run lint:check` - Check linting
 - `npm run storybook` - Start Storybook
 
@@ -80,7 +85,7 @@ packages/
 ### Testing Strategy
 
 - **Unit Tests**: Jest for both frontend and backend
-- **E2E Tests**: Cypress for integration testing
+- **E2E Tests**: Playwright (with `playwright-bdd`) for browser UI integration testing; see [Running Playwright E2E Tests](#running-playwright-e2e-tests) below
 - **Storybook**: Component testing and documentation
 - **Test Coverage**: Maintain good coverage across packages
 
@@ -88,12 +93,13 @@ packages/
 
 - **REQUIRED**: Obey the `.editorconfig` file settings at all times. The project uses:
   - UTF-8 character encoding
-  - LF line endings
   - 2-space indentation
   - Spaces for indentation style
   - Final newlines required
   - Trailing whitespace must be trimmed
+- **REQUIRED**: LF line endings are enforced repo-wide via `.gitattributes` (`* text=auto eol=lf`)
 - **ESLint**: Enforce coding standards with TypeScript rules
+- **Husky pre-commit hook**: A `husky` pre-commit hook runs `lint-staged`, which runs `eslint --max-warnings 0` on staged `.ts`/`.tsx`/`.js`/`.jsx` files. Commits with lint errors or warnings are blocked — fix them instead of bypassing the hook (`git commit --no-verify`).
 - **Prettier**: Consistent code formatting
 - **Semantic Release**: Automated versioning based on commit messages
 - **PR Guidelines**: Use semantic commit messages (feat:, fix:, docs:, etc.)
@@ -134,18 +140,49 @@ npm run storybook
 npm run build-storybook:common-ui
 ```
 
+### Running Playwright E2E Tests
+
+The full Playwright BDD suite (`npm run test:e2e:bdd`) needs the whole stack running against it — Docker Compose services, the Admin App API/frontend, and Keycloak. Use `eng/testing/run-e2e-ui.ps1` to provision everything and run the suite in one step:
+
+```bash
+# Provision the stack (PostgreSQL for the Admin App database) and run the suite
+pwsh ./eng/testing/run-e2e-ui.ps1
+
+# Same, but against SQL Server for the Admin App database
+pwsh ./eng/testing/run-e2e-ui.ps1 -DbEngine mssql
+
+# Rebuild Admin App images first, then stop all services after the run
+pwsh ./eng/testing/run-e2e-ui.ps1 -Rebuild -StopServices
+
+# Skip the Ed-Fi v6 topology and @v1 scenarios, and keep an existing compose/.env
+# (by default the script regenerates compose/.env from compose/.env.example)
+pwsh ./eng/testing/run-e2e-ui.ps1 -SkipV1 -KeepEnvFile
+```
+
+The script checks prerequisites (Node dependencies, Playwright Chromium, TLS certificate) up front and tells you exactly what's missing. See [UI Playwright E2E Tests](eng/testing/README.md#ui-playwright-e2e-tests) for full options, what each step does, and troubleshooting. CI runs this same script against both `pgsql` and `mssql` via a matrix in `.github/workflows/run-e2e-ui.yml`.
+
+If the stack is already running (e.g. via `eng/helpers/start-services-target.ps1`), you can run the suite directly:
+
+```bash
+npm run test:e2e:bdd
+```
+
+The suite runs 4 workers from one IP, so the API must have a raised `RATE_LIMIT_LIMIT` (the default of 100 requests per minute gives 429s). `run-e2e-ui.ps1` sets it to `100000` for its own run. When you start the stack yourself, set `RATE_LIMIT_LIMIT=100000` first (for example `$env:RATE_LIMIT_LIMIT = '100000'` before `start-services-target.ps1`). See [UI Playwright E2E Tests](eng/testing/README.md#ui-playwright-e2e-tests).
+
 ## Contributing
 
 ### Commit Message Format
 
-Use semantic commit messages for automated versioning:
+Use semantic commit messages for automated versioning (see `release.config.mjs`):
 
-- `feature:` - New features (minor version bump)
+- `feat:` / `feature:` - New features (minor version bump)
 - `fix:` - Bug fixes (patch version bump)
 - `docs:` - Documentation updates (no version bump)
 - `refactor:` - Code improvements (patch version bump)
+- `perf:` / `performance:` - Performance improvements (patch version bump)
 - `test:` - Test updates (no version bump)
 - `chore:` - Maintenance tasks (no version bump)
+- `build:` / `ci:` - Build system or CI changes (no version bump)
 
 ### Pull Request Process
 

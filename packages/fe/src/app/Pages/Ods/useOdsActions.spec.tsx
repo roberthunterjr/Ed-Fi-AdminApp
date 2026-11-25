@@ -1,19 +1,16 @@
 import 'reflect-metadata';
 import { useOdsActions } from './useOdsActions';
 import { ActionProps, ActionsType } from '@edanalytics/common-ui';
-import { useNavigate, useParams } from 'react-router-dom';
-import {
-  teamEdfiTenantAuthConfig,
-  useAuthorize,
-  useTeamEdfiTenantNavContextLoaded,
-} from '../../helpers';
+import { useNavigate, useParams } from 'react-router';
+import { useAuthorize, useTeamEdfiTenantNavContextLoaded } from '../../helpers';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
 import { instancesV2, odsQueries } from '../../api';
 import { mutationErrCallback } from '../../helpers/mutationErrCallback';
 import { useQueryClient } from '@tanstack/react-query';
 import { GetOdsDto } from '@edanalytics/models';
+import { popSyncBanner } from '../../helpers/popSyncBanner';
 
-jest.mock('react-router-dom', () => ({
+jest.mock('react-router', () => ({
   useNavigate: jest.fn(),
   useParams: jest.fn(),
 }));
@@ -29,11 +26,21 @@ jest.mock('../../helpers', () => ({
     privilege,
     subject: { id, edfiTenantId, teamId },
   })),
+  // This spec never varies sbEnvironment.version or asserts on terminology text,
+  // so a static (v2) stub is sufficient — see the real hook in helpers/useOdsTerminology.ts.
+  useOdsTerminology: jest.fn(() => ({
+    singular: 'ODS',
+    plural: "ODS's",
+    listTitle: 'Operational Data Stores',
+    createTitle: 'Create new ODS',
+  })),
 }));
 
 jest.mock('../../Layout/FeedbackBanner', () => ({
   usePopBanner: jest.fn(),
 }));
+
+jest.mock('../../helpers/popSyncBanner', () => ({ popSyncBanner: jest.fn() }));
 
 jest.mock('../../helpers/mutationErrCallback', () => ({
   mutationErrCallback: jest.fn(() => ({})),
@@ -56,7 +63,6 @@ const mockUseNavContext = useTeamEdfiTenantNavContextLoaded as jest.Mock;
 const mockOdsDelete = odsQueries.delete as jest.Mock;
 const mockInstancesDelete = instancesV2.delete as jest.Mock;
 const mockMutationErrCallback = mutationErrCallback as jest.Mock;
-const mockTeamEdfiTenantAuthConfig = teamEdfiTenantAuthConfig as jest.Mock;
 const mockUseQueryClient = useQueryClient as jest.Mock;
 
 describe('useOdsActions', () => {
@@ -91,7 +97,7 @@ describe('useOdsActions', () => {
   it('uses instancesV2 delete mutation for non-startingBlocks ODSs with instanceManageId > 0', () => {
     setup(false);
 
-    const result = useOdsActions({ id: 5, instanceManageId: 77, status: 'Created' } as any);
+    const result = useOdsActions({ id: 5, instanceManageId: 77, status: 'Created' });
     (result as ActionsType & { Delete: ActionProps }).Delete.onClick();
 
     expect(mockInstancesDelete).toHaveBeenCalledWith({ edfiTenant: { id: 3 }, teamId: 1 });
@@ -105,7 +111,7 @@ describe('useOdsActions', () => {
   it('does not expose Delete action for non-startingBlocks ODSs without instanceManageId', () => {
     setup(false);
 
-    const result = useOdsActions({ id: 5, instanceManageId: null, status: 'Created' } as any);
+    const result = useOdsActions({ id: 5, instanceManageId: null, status: 'Created' });
 
     expect(result).not.toHaveProperty('Delete');
   });
@@ -113,7 +119,7 @@ describe('useOdsActions', () => {
   it('does not expose Delete action for non-startingBlocks ODSs unless status is Created', () => {
     setup(false);
 
-    const result = useOdsActions({ id: 5, instanceManageId: 77, status: 'PendingDelete' } as any);
+    const result = useOdsActions({ id: 5, instanceManageId: 77, status: 'PendingDelete' });
 
     expect(result).not.toHaveProperty('Delete');
   });
@@ -121,7 +127,7 @@ describe('useOdsActions', () => {
   it('uses odsQueries.delete for startingBlocks with id=ods.id', () => {
     setup(true);
 
-    const result = useOdsActions({ id: 5, instanceManageId: null } as any);
+    const result = useOdsActions({ id: 5, instanceManageId: null, status: null });
     (result as ActionsType & { Delete: ActionProps }).Delete.onClick();
 
     expect(mockOdsDelete).toHaveBeenCalledWith({ edfiTenant: { id: 3 }, teamId: 1 });
@@ -135,7 +141,7 @@ describe('useOdsActions', () => {
   it('immediately sets status to PendingDelete in query cache on non-startingBlocks delete', () => {
     setup(false);
 
-    const result = useOdsActions({ id: 5, instanceManageId: 77, status: 'Created' } as any);
+    const result = useOdsActions({ id: 5, instanceManageId: 77, status: 'Created' });
     (result as ActionsType & { Delete: ActionProps }).Delete.onClick();
 
     expect(setQueryDataSpy).toHaveBeenCalledWith(['odss-list-key'], expect.any(Function));
@@ -172,9 +178,52 @@ describe('useOdsActions', () => {
   it('does not touch query cache for startingBlocks delete', () => {
     setup(true);
 
-    const result = useOdsActions({ id: 5, instanceManageId: null } as any);
+    const result = useOdsActions({ id: 5, instanceManageId: null, status: null });
     (result as ActionsType & { Delete: ActionProps }).Delete.onClick();
 
     expect(setQueryDataSpy).not.toHaveBeenCalled();
+  });
+
+  it('shows "ODS deletion queued" banner linking to odss/jobs/delete/<id> for a datastore delete', () => {
+    setup(false);
+
+    const result = useOdsActions({ id: 5, instanceManageId: 77, status: 'Created' });
+    (result as ActionsType & { Delete: ActionProps }).Delete.onClick();
+    const { onSuccess } = instancesMutateAsync.mock.calls[0][1] as {
+      onSuccess: (data: unknown) => void;
+    };
+    onSuccess({ syncQueue: { id: 'job-4', state: 'created' } });
+
+    expect(popSyncBanner).toHaveBeenCalledWith(
+      expect.objectContaining({
+        syncQueue: { id: 'job-4', state: 'created' },
+        linkTo: '/as/1/sb-environments/2/edfi-tenants/3/odss/jobs/delete/job-4',
+        subject: 'ODS deletion',
+      })
+    );
+  });
+
+  it('shows no banner when the delete response has no syncQueue', () => {
+    setup(false);
+
+    const result = useOdsActions({ id: 5, instanceManageId: 77, status: 'Created' });
+    (result as ActionsType & { Delete: ActionProps }).Delete.onClick();
+    const { onSuccess } = instancesMutateAsync.mock.calls[0][1] as {
+      onSuccess: (data: unknown) => void;
+    };
+    onSuccess(undefined);
+
+    expect(popSyncBanner).not.toHaveBeenCalled();
+  });
+
+  it('does not show a job banner for startingBlocks delete', () => {
+    setup(true);
+
+    const result = useOdsActions({ id: 5, instanceManageId: null, status: null });
+    (result as ActionsType & { Delete: ActionProps }).Delete.onClick();
+    const { onSuccess } = odsMutateAsync.mock.calls[0][1] as { onSuccess: (data: unknown) => void };
+    onSuccess({ syncQueue: { id: 'x', state: 'created' } });
+
+    expect(popSyncBanner).not.toHaveBeenCalled();
   });
 });

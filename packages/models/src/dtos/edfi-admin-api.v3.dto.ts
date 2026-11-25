@@ -6,14 +6,22 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   MinLength,
   ValidateNested,
 } from 'class-validator';
 import { sanitizeForUrl, trimTrailingSlashes } from '@edanalytics/utils';
-import { TrimWhitespace } from '../utils';
+import {
+  MAX_ODS_NAME_LENGTH,
+  MAX_ODS_NAME_LENGTH_MESSAGE,
+  ODS_NAME_PATTERN,
+  ODS_NAME_PATTERN_MESSAGE,
+  TrimWhitespace,
+} from '../utils';
 import { makeSerializer } from '../utils/make-serializer';
 import {
+  PostApiClientFormBase,
   PostApiClientResponseDtoBase,
   PostApplicationDtoBase,
   PostApplicationFormBase,
@@ -87,7 +95,22 @@ export class GetApiClientDtoV3 {
   id: number;
   @Expose()
   name: string;
-  @Expose()
+  // Wire field is `clientId` on GET/list responses (verified live against a
+  // V3-enabled Admin API) — inconsistent with the same Admin API's own POST
+  // /v3/apiClients response, which uses `key` for the identical value (see
+  // ApiClientResult vs ApiClient in its own OpenAPI schema). Mapping both onto
+  // `key` here means every consumer (the Credentials table's Key column,
+  // ViewApiClient) reads the same property name regardless of which endpoint
+  // populated it.
+  //
+  // Deliberately NOT `toClassOnly`: the rename has to stay bidirectional. The
+  // API's global ClassSerializerInterceptor re-emits this as `clientId` on the
+  // wire to the FE, and the FE deserializes that response through this very
+  // same DTO (`ResDto: GetApiClientDtoV3` in queries.v7.ts), mapping it back to
+  // `key` for the Credentials table. Adding `toClassOnly` makes the API emit
+  // `key`, which the FE's own plain→class pass then ignores — reproducing the
+  // empty Key column exactly. Verified live in the browser, both ways.
+  @Expose({ name: 'clientId' })
   key: string;
   @Expose()
   isApproved: boolean;
@@ -172,51 +195,33 @@ export class PostApiClientResponseDtoV3 extends PostApiClientResponseDtoBase {
   id: number;
 }
 
-export class PostApiClientFormDtoV3 {
-  @Expose()
-  @IsString()
-  @MinLength(3)
-  @MaxLength(50)
-  name: string;
-
-  @Expose()
-  @IsBoolean()
-  isApproved: boolean;
-
-  @Expose()
-  @IsNumber()
-  applicationId: number;
-
+export class PostApiClientFormDtoV3 extends PostApiClientFormBase {
   @Expose()
   @IsNumber()
   dataStoreId: number;
 }
 
-export class PutApiClientFormDtoV3 {
-  @Expose()
-  @IsString()
-  @MinLength(3)
-  @MaxLength(50)
-  name: string;
-
-  @Expose()
-  @IsBoolean()
-  isApproved: boolean;
-
-  @Expose()
-  @IsNumber()
-  dataStoreId: number;
-
+export class PutApiClientFormDtoV3 extends PostApiClientFormDtoV3 {
   @Expose()
   @IsNumber()
   id: number;
-
-  @Expose()
-  @IsNumber()
-  applicationId: number;
 }
 
-export const toGetApiClientDtoV3 = makeSerializer(GetApiClientDtoV3);
+// makeSerializer's default InputType is derived from the class shape itself
+// (key: string), which no longer matches the wire shape now that `key` is
+// populated from `clientId` via @Expose({ name: ... }). Overriding InputType
+// explicitly keeps the runtime rename working while the input type reflects
+// what Admin API V3 actually sends. Exported so callers building the raw HTTP
+// request (e.g. axios generics in AdminApiServiceV3) can type the pre-transform
+// response as what the wire actually sends, rather than incorrectly reusing
+// the post-transform DTO.
+export type ApiClientWireDtoV3 = Omit<GetApiClientDtoV3, 'key' | 'displayName'> & {
+  clientId: string;
+};
+
+export const toGetApiClientDtoV3 = makeSerializer<GetApiClientDtoV3, ApiClientWireDtoV3>(
+  GetApiClientDtoV3
+);
 
 export const toPostApiClientResponseDtoV3 = makeSerializer(PostApiClientResponseDtoV3);
 
@@ -274,7 +279,32 @@ export class PostApplicationDtoV3 extends PostApplicationDtoBase {
   @IsNumber()
   integrationProviderId: number;
 }
-export class PutApplicationDtoV3 extends PostApplicationDtoV3 {}
+// Explicit shape (not `extends PostApplicationDtoV3`) so it does NOT inherit
+// `dataStoreIds` — AC-630: ADMINAPI-1484 removes dataStoreIds from the
+// Application-level write schema (data-store assignment is now an apiClient
+// concern, via PUT /v3/apiClients/{id}).
+export class PutApplicationDtoV3 extends PostApplicationDtoBase {
+  // Admin API's EditApplicationRequest guards that this matches the route id.
+  // Must be @Expose()'d explicitly: the controller builds this DTO with
+  // plainToInstance(..., { excludeExtraneousValues: true }), which drops any
+  // source field not declared+exposed here.
+  @Expose()
+  @IsNumber()
+  id: number;
+
+  @Expose()
+  @IsOptional()
+  @IsNumber(undefined, { each: true })
+  profileIds: number[];
+
+  @Expose()
+  @IsNumber(undefined, { each: true })
+  educationOrganizationIds: number[];
+
+  @Expose()
+  @IsNumber()
+  integrationProviderId: number;
+}
 
 export class PostApplicationFormDtoV3 extends PostApplicationFormBase {
   @Expose()
@@ -297,8 +327,25 @@ export class PostApplicationFormDtoV3 extends PostApplicationFormBase {
   integrationProviderId?: number;
 }
 
-export class PutApplicationFormDtoV3 extends PostApplicationFormDtoV3 {
+// Explicit shape (not `extends PostApplicationFormDtoV3`) so it does NOT
+// inherit `dataStoreId` — see PutApplicationDtoV3 above.
+export class PutApplicationFormDtoV3 extends PostApplicationFormBase {
   id: number;
+
+  @Expose()
+  @IsOptional()
+  @IsNumber(undefined, { each: true })
+  profileIds?: number[];
+
+  @Expose()
+  @IsNumber(undefined, { each: true })
+  @ArrayNotEmpty()
+  educationOrganizationIds: number[];
+
+  @Expose()
+  @IsNumber()
+  @IsOptional()
+  integrationProviderId?: number;
 }
 
 export class PostApplicationResponseDtoV3 extends PostApplicationResponseDtoBase {
@@ -321,18 +368,28 @@ export class GetAuthStrategyDtoV3 {
 
 export const toGetAuthStrategyDtoV3 = makeSerializer(GetAuthStrategyDtoV3);
 
+export class GetClaimsetApplicationDtoV3 {
+  @Expose()
+  applicationName: string;
+}
+
 export class GetClaimsetMultipleDtoV3 {
   @Expose()
   id: number;
 
-  @Expose()
+  // Wire field is `claimSetName` in V3 (verified live against a V3-enabled
+  // Admin API — see 530-design.md); mapping it onto `name` here means every
+  // consumer (displayName getter, CopyClaimset, NameCell) reads the same
+  // property name regardless of version.
+  @Expose({ name: 'claimSetName' })
   name: string;
 
   @Expose()
   _isSystemReserved: boolean;
 
   @Expose()
-  _applications: GetApplicationDtoV3[];
+  @Type(() => GetClaimsetApplicationDtoV3)
+  _applications: GetClaimsetApplicationDtoV3[];
 
   get applicationsCount() {
     return this._applications.length;
@@ -343,7 +400,26 @@ export class GetClaimsetMultipleDtoV3 {
   }
 }
 
-export const toGetClaimsetMultipleDtoV3 = makeSerializer(GetClaimsetMultipleDtoV3);
+// makeSerializer's default InputType is derived from the class shape itself
+// (name: string), which no longer matches the wire shape now that `name` is
+// populated from `claimSetName` via @Expose({ name: ... }). applicationsCount
+// and displayName are getters computed from other fields and were never part
+// of the wire payload either. Overriding InputType explicitly keeps the
+// runtime rename working while the input type reflects what Admin API V3
+// actually sends.
+//
+// Exported so callers building the raw HTTP request (e.g. axios generics in
+// AdminApiServiceV3) can type the pre-transform response as what the wire
+// actually sends, rather than incorrectly reusing the post-transform DTO.
+export type ClaimsetMultipleWireDtoV3 = Omit<
+  GetClaimsetMultipleDtoV3,
+  'name' | 'applicationsCount' | 'displayName'
+> & { claimSetName: string };
+
+export const toGetClaimsetMultipleDtoV3 = makeSerializer<
+  GetClaimsetMultipleDtoV3,
+  ClaimsetMultipleWireDtoV3
+>(GetClaimsetMultipleDtoV3);
 
 export class GetClaimsetSingleDtoV3 extends GetClaimsetMultipleDtoV3 {
   @Expose()
@@ -351,11 +427,27 @@ export class GetClaimsetSingleDtoV3 extends GetClaimsetMultipleDtoV3 {
   resourceClaims: GetResourceClaimDtoV3[];
 }
 
-export const toGetClaimsetSingleDtoV3 = makeSerializer(GetClaimsetSingleDtoV3);
+export type ClaimsetSingleWireDtoV3 = Omit<
+  GetClaimsetSingleDtoV3,
+  'name' | 'applicationsCount' | 'displayName'
+> & { claimSetName: string };
+
+export const toGetClaimsetSingleDtoV3 = makeSerializer<
+  GetClaimsetSingleDtoV3,
+  ClaimsetSingleWireDtoV3
+>(GetClaimsetSingleDtoV3);
 
 export class ImportClaimsetSingleDtoV3 {
   @Expose()
   @TrimWhitespace()
+  // Admin API V3 rejects any whitespace character in a claim set name (verified
+  // live: inner space and inner tab both return 400 "Claim set name must not
+  // contain white spaces."). Neither this nor the length cap is declared in
+  // swagger, so both are mirrored here to fail before the API round-trip.
+  // V2 has no whitespace rule — do not copy this to the V2 DTO.
+  @IsNotEmpty()
+  @Matches(/^\S*$/, { message: 'Name must not contain white spaces.' })
+  @MaxLength(254)
   name: string;
 
   @Expose()
@@ -366,11 +458,19 @@ export const toImportClaimsetSingleDtoV3 = makeSerializer(ImportClaimsetSingleDt
 
 export class ResourceClaimDtoV3 {
   @Expose()
-  id: string;
-
-  @Expose()
   @TrimWhitespace()
   name: string;
+
+  // Full claim URI (e.g. "http://ed-fi.org/identity/claims/ed-fi/school") —
+  // V2 only ever put the short name in `name`. Resource claims are
+  // identified by name/claimName in V3; there is no `id` field on the wire.
+  @Expose()
+  claimName: string;
+
+  // V3 sends a flat resourceClaims list joined by parentClaimName instead of
+  // V2's nested `children` array — null means a root/domain-level entry.
+  @Expose()
+  parentClaimName: string | null;
 
   @Expose()
   @Type(() => ClaimsetResourceClaimActionDtoV3)
@@ -378,17 +478,13 @@ export class ResourceClaimDtoV3 {
 
   @Expose()
   @Type(() => ClaimsetActionAuthStrategyDtoV3)
-  authorizationStrategyOverridesForCRUD: ClaimsetActionAuthStrategyDtoV3[];
-
-  @Expose()
-  @Type(() => GetResourceClaimDtoV3)
-  children: GetResourceClaimDtoV3[];
+  authorizationStrategyOverrides: ClaimsetActionAuthStrategyDtoV3[];
 }
 
 export class GetResourceClaimDtoV3 extends ResourceClaimDtoV3 {
   @Expose()
   @Type(() => ClaimsetActionAuthStrategyDtoV3)
-  _defaultAuthorizationStrategiesForCRUD: ClaimsetActionAuthStrategyDtoV3[];
+  _defaultAuthorizationStrategies: ClaimsetActionAuthStrategyDtoV3[];
 }
 export class ClaimsetResourceClaimActionDtoV3 {
   @Expose()
@@ -400,9 +496,6 @@ export class ClaimsetResourceClaimActionDtoV3 {
 
 export class ClaimsetActionAuthStrategyDtoV3 {
   @Expose()
-  actionId: number;
-
-  @Expose()
   actionName: string;
 
   @Expose()
@@ -412,13 +505,7 @@ export class ClaimsetActionAuthStrategyDtoV3 {
 
 export class ClaimsetAuthStrategyDtoV3 {
   @Expose()
-  authStrategyId: number;
-
-  @Expose()
   authStrategyName: string;
-
-  @Expose()
-  isInheritedFromParent: boolean;
 }
 
 export class PutClaimsetDtoV3 {
@@ -465,6 +552,10 @@ export class CopyClaimsetDtoV3 {
   @Expose()
   @IsString()
   @TrimWhitespace()
+  // See ImportClaimsetSingleDtoV3.name — same V3-only rules.
+  @IsNotEmpty()
+  @Matches(/^\S*$/, { message: 'Name must not contain white spaces.' })
+  @MaxLength(254)
   name: string;
 }
 
@@ -483,6 +574,22 @@ export class GetDataStoreSummaryDtoV3 {
 }
 
 export const toGetDataStoreSummaryDtoV3 = makeSerializer(GetDataStoreSummaryDtoV3);
+
+export class PostInstanceDtoV3 {
+  @Expose()
+  @IsString()
+  @MaxLength(MAX_ODS_NAME_LENGTH, { message: MAX_ODS_NAME_LENGTH_MESSAGE })
+  // Mirrors ODS-Admin-API's own name pattern. Also what makes the character-based
+  // MaxLength above a real byte-length guarantee rather than an ASCII-only one.
+  @Matches(ODS_NAME_PATTERN, { message: ODS_NAME_PATTERN_MESSAGE })
+  @TrimWhitespace()
+  name: string;
+
+  @Expose()
+  @IsString()
+  @TrimWhitespace()
+  databaseTemplate: string;
+}
 
 export class PostCreateDataStoreDtoV3 {
   @Expose()

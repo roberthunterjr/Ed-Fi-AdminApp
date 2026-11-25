@@ -1,5 +1,5 @@
 import { GetSbEnvironmentDto, OWNERSHIP_RESOURCE_TYPE } from '@edanalytics/models';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
 import { sbEnvironmentQueriesGlobal } from '../../api';
 import {
@@ -11,7 +11,6 @@ import {
 import { mutationErrCallback } from '../../helpers/mutationErrCallback';
 import { useSearchParamsObject } from '../../helpers/useSearch';
 import { Icons } from '@edanalytics/common-ui';
-import { config } from '../../../config/config';
 
 export const useSbEnvironmentGlobalActions = (sbEnvironment: GetSbEnvironmentDto | undefined) => {
   const refreshResources = sbEnvironmentQueriesGlobal.refreshResources({});
@@ -27,16 +26,16 @@ export const useSbEnvironmentGlobalActions = (sbEnvironment: GetSbEnvironmentDto
 
   const canGrantOwnership = useAuthorize(globalOwnershipAuthConfig('ownership:create'));
   const canView = useAuthorize(
-    globalSbEnvironmentAuthConfig(sbEnvironment?.id, 'sb-environment:read')
+    globalSbEnvironmentAuthConfig(sbEnvironment?.id, 'sb-environment:read'),
   );
   const canUpdate = useAuthorize(
-    globalSbEnvironmentAuthConfig(sbEnvironment?.id, 'sb-environment:update')
+    globalSbEnvironmentAuthConfig(sbEnvironment?.id, 'sb-environment:update'),
   );
   const canDelete = useAuthorize(
-    globalSbEnvironmentAuthConfig(sbEnvironment?.id, 'sb-environment:delete')
+    globalSbEnvironmentAuthConfig(sbEnvironment?.id, 'sb-environment:delete'),
   );
   const canRefreshResources = useAuthorize(
-    globalSbEnvironmentAuthConfig(sbEnvironment?.id, 'sb-environment:refresh-resources')
+    globalSbEnvironmentAuthConfig(sbEnvironment?.id, 'sb-environment:refresh-resources'),
   );
 
   return sbEnvironment === undefined
@@ -51,7 +50,7 @@ export const useSbEnvironmentGlobalActions = (sbEnvironment: GetSbEnvironmentDto
                 to: `/ownerships/create?sbEnvironmentId=${sbEnvironment.id}&type=${OWNERSHIP_RESOURCE_TYPE.sbEnvironment}`,
                 onClick: () =>
                   navigate(
-                    `/ownerships/create?sbEnvironmentId=${sbEnvironment.id}&type=${OWNERSHIP_RESOURCE_TYPE.sbEnvironment}`
+                    `/ownerships/create?sbEnvironmentId=${sbEnvironment.id}&type=${OWNERSHIP_RESOURCE_TYPE.sbEnvironment}`,
                   ),
               },
             }
@@ -64,18 +63,6 @@ export const useSbEnvironmentGlobalActions = (sbEnvironment: GetSbEnvironmentDto
                 title: 'View ' + sbEnvironment.displayName,
                 to: `/sb-environments/${sbEnvironment.id}`,
                 onClick: () => navigate(`/sb-environments/${sbEnvironment.id}`),
-              },
-            }
-          : {}),
-        ...(config.showRequestCertification && sbEnvironment.version === 'v1'
-          ? {
-              RequestCert: {
-                icon: Icons.Data,
-                text: 'Request certification',
-                title: 'Request certification for ' + sbEnvironment.displayName,
-                to: `/sb-environments/${sbEnvironment.id}/request-certification`,
-                onClick: () =>
-                  navigate(`/sb-environments/${sbEnvironment.id}/request-certification`),
               },
             }
           : {}),
@@ -130,7 +117,7 @@ export const useSbEnvironmentGlobalActions = (sbEnvironment: GetSbEnvironmentDto
                     {
                       ...mutationErrCallback({ popGlobalBanner: popBanner }),
                       onSuccess: () => navigate(`/sb-environments`),
-                    }
+                    },
                   ),
                 confirm: true,
               },
@@ -148,13 +135,13 @@ export const useSbEnvironmentGlobalActions = (sbEnvironment: GetSbEnvironmentDto
                     { entity: sbEnvironment, pathParams: null },
                     {
                       ...mutationErrCallback({ popGlobalBanner: popBanner }),
-                      onSuccess(result, variables, context) {
+                      onSuccess(result, _variables, _context) {
                         popSyncBanner({
                           popBanner,
                           syncQueue: result,
                         });
                       },
-                    }
+                    },
                   );
                 },
               },
@@ -172,10 +159,10 @@ export const useSbEnvironmentGlobalActions = (sbEnvironment: GetSbEnvironmentDto
                     { entity: sbEnvironment, pathParams: null },
                     {
                       ...mutationErrCallback({ popGlobalBanner: popBanner }),
-                      onSuccess(result, variables, context) {
+                      onSuccess(result, _variables, _context) {
                         popBanner(result);
                       },
-                    }
+                    },
                   );
                 },
               },

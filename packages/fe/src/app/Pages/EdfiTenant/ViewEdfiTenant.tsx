@@ -5,9 +5,9 @@ import {
   ContentSection,
 } from '@edanalytics/common-ui';
 import { GetEdfiTenantDto } from '@edanalytics/models';
-import { AuthorizeComponent, useTeamSbEnvironmentNavContext } from '../../helpers';
+import { AuthorizeComponent, getOdsTerminology, useTeamSbEnvironmentNavContext } from '../../helpers';
 import { Link } from '@chakra-ui/react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink } from 'react-router';
 import { SbEnvironmentLink } from '../../routes';
 import { queryFromEntity } from '../../api/queries/builder';
 
@@ -40,7 +40,7 @@ export const ViewEdfiTenant = ({ edfiTenant }: { edfiTenant: GetEdfiTenantDto })
               as={RouterLink}
               to={`/as/${teamId}/sb-environments/${sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/odss`}
             >
-              ODS's &rarr;
+              {getOdsTerminology(sbEnvironment?.version).plural} &rarr;
             </Link>
           </AuthorizeComponent>
           <AuthorizeComponent
@@ -99,7 +99,7 @@ export const ViewEdfiTenant = ({ edfiTenant }: { edfiTenant: GetEdfiTenantDto })
               Claimsets &rarr;
             </Link>
           </AuthorizeComponent>
-          {sbEnvironment?.version === 'v2' && (
+          {sbEnvironment?.version !== 'v1' && (
             <AuthorizeComponent
               config={{
                 privilege: 'team.sb-environment.edfi-tenant.profile:read',

@@ -1,9 +1,9 @@
-/* eslint-disable */
-export default {
+// CommonJS export: this package's package.json sets "type": "commonjs", so Node won't load `export default` here.
+module.exports = {
   displayName: 'utils',
   preset: '../../jest.preset.js',
   transform: {
-    '^.+\\.[tj]s$': ['ts-jest', { tsconfig: '<rootDir>/tsconfig.spec.json' }],
+    '^.+\\.tsx?$': ['ts-jest', { tsconfig: '<rootDir>/tsconfig.spec.json' }],
   },
   moduleFileExtensions: ['ts', 'js', 'html'],
   coverageDirectory: '../../coverage/packages/utils',
@@ -12,7 +12,7 @@ export default {
      [
        'jest-junit',
        {
-         outputDirectory: './test-results',
+         outputDirectory: '<rootDir>/../../test-results',
          outputName: 'junit-utils.xml',
        },
      ],

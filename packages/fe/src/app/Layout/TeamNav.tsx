@@ -6,12 +6,13 @@ import set from 'lodash/set';
 import sortBy from 'lodash/sortBy';
 import uniq from 'lodash/uniq';
 import { useEffect, useMemo, useState } from 'react';
-import { useMatches, useParams } from 'react-router-dom';
+import { useMatches, useParams } from 'react-router';
 import { sbEnvironmentQueries, teamQueries } from '../api';
 import {
   AuthorizeConfig,
   arrayElemIf,
   authorize,
+  getOdsTerminology,
   useAuthorize,
   usePrivilegeCacheForConfig,
 } from '../helpers';
@@ -22,6 +23,7 @@ import { UniversalNavLinks } from './UniversalNavLinks';
 import { usePaths } from '../routes/paths';
 import { useGetManyIntegrationProviders } from '../api-v2';
 import { Icons } from '@edanalytics/common-ui';
+import { useCanSeeCertification } from '../Pages/MyProducts/useCanSeeCertification';
 
 type OpenNavs = Record<number, number[]>;
 const mergeOpenNavs = (objectOne: OpenNavs, objectTwo: OpenNavs) => {
@@ -86,7 +88,9 @@ export const TeamNav = (props: { teamId: string }) => {
     edfiTenantId ? { [sbEnvironmentId!]: [Number(edfiTenantId)] } : {}
   );
   useEffect(() => {
-    edfiTenantId && setLastTenantFromNav({ [sbEnvironmentId!]: [Number(edfiTenantId)] });
+    if (edfiTenantId) {
+      setLastTenantFromNav({ [sbEnvironmentId!]: [Number(edfiTenantId)] });
+    }
   }, [edfiTenantId, sbEnvironmentId]);
   useEffect(() => {
     setLastTenantFromNav({});
@@ -179,7 +183,7 @@ export const TeamNav = (props: { teamId: string }) => {
 
   const envNavTenantNams = useMemo(() => {
     const items: Record<number, Record<number, string>> = {};
-    Object.entries(envNavList.data || {}).forEach(([key, value]) => {
+    Object.entries(envNavList.data || {}).forEach(([_key, value]) => {
       set(items, `${value.sbEnvironmentId}.${value.edfiTenantId}`, value.edfiTenantName);
     });
     return items;
@@ -279,7 +283,13 @@ export const TeamNav = (props: { teamId: string }) => {
                           {
                             route: `${tenantRootUrl}/odss`,
                             icon: Icons.ODS,
-                            text: 'ODSs',
+                            // Reuses the shared v3 term from getOdsTerminology; the v1/v2 label
+                            // stays the pre-existing 'ODSs' literal (not useOdsTerminology's
+                            // 'ODS's', which is a different string used for list/page titles).
+                            text:
+                              sbEnvironment.version === 'v3'
+                                ? getOdsTerminology(sbEnvironment.version).plural
+                                : 'ODSs',
                           }
                         ),
                         ...arrayElemIf(
@@ -364,6 +374,8 @@ export const TeamNav = (props: { teamId: string }) => {
     })
     .flat();
 
+  const { canSee: canSeeCertification } = useCanSeeCertification(teamId);
+
   const integrationProviderCount = integrationProviders?.length ?? 0;
 
   const mainItems: INavButtonProps[] = [
@@ -398,11 +410,24 @@ export const TeamNav = (props: { teamId: string }) => {
     ),
   ];
 
+  // Later stories append more items under the Certification heading.
+  const certificationItems: INavButtonProps[] = canSeeCertification
+    ? [
+        {
+          route: paths.myProducts.index(),
+          icon: Icons.MyProducts,
+          text: 'My products',
+        },
+      ]
+    : [];
+
   const flatten = (item: INavButtonProps): INavButtonProps[] => [
     item,
     ...(item.childItems ?? []).flatMap((ci) => flatten(ci)),
   ];
-  const allItemsFlat = [...mainItems, ...sbEnvironmentItems].flatMap((item) => flatten(item));
+  const allItemsFlat = [...mainItems, ...certificationItems, ...sbEnvironmentItems].flatMap(
+    (item) => flatten(item)
+  );
 
   const deepestMatch: string | null = findDeepestMatch(useMatches(), allItemsFlat);
 
@@ -412,6 +437,16 @@ export const TeamNav = (props: { teamId: string }) => {
       {tagMatch(mainItems, deepestMatch).map((item) => (
         <NavButton key={item.text + item.route} {...item} />
       ))}
+      {certificationItems.length ? (
+        <>
+          <Text px={3} mt={4} as="h3" color="gray.600" mb={2} fontWeight="600">
+            Certification
+          </Text>
+          {tagMatch(certificationItems, deepestMatch).map((item) => (
+            <NavButton key={item.text + item.route} {...item} />
+          ))}
+        </>
+      ) : null}
       {sbEnvironmentItems.length ? (
         <>
           <Text px={3} mt={4} as="h3" color="gray.600" mb={2} fontWeight="600">

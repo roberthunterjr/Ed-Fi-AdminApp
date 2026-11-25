@@ -9,10 +9,10 @@ import {
 } from '@chakra-ui/react';
 import { PutProfileDtoV2, PutProfileDtoV3 } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { noop } from '@tanstack/react-table';
-import { useMemo, useState } from 'react';
+import noop from 'lodash/noop';
+import { ChangeEvent, useMemo, useState } from 'react';
 import { DefaultValues, Path, PathValue, useForm } from 'react-hook-form';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
 import { profileQueriesV2 } from '../../api';
 import { useTeamEdfiTenantNavContextLoaded } from '../../helpers';
@@ -72,12 +72,17 @@ function EditProfileForm<D extends PutProfileDtoV2 | PutProfileDtoV3>(props: {
       | string
       | undefined;
 
-  const handleFileChange = (e: any) => {
-    const file = e.target.files[0];
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
       reader.onload = (event) => {
-        const text = event.target?.result || '';
+        // Some profile-export XML files escape attribute-value quotes as \"
+        // instead of plain ", which DOMParser can't read as a valid
+        // attribute delimiter. CreateProfilePage.tsx already strips these
+        // (SBAA-93 / PR #133); that fix was never ported here.
+        //@ts-expect-error result is always string
+        const text = event.target?.result?.replace(/\\"/g, '"') || '';
         const parser = new DOMParser();
         const xmlDoc = parser.parseFromString(text as string, 'application/xml');
         const profileElement = xmlDoc.querySelector('Profile');

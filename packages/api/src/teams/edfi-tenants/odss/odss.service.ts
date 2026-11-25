@@ -1,11 +1,13 @@
-import { EducationOrganizationDto, PostOdsDto, PutOdsDto, SbV1MetaEdorg, toGetOdsDto } from '@edanalytics/models';
-import { EdfiTenant, Edorg, Ods, SbEnvironment, regarding } from '@edanalytics/models-server';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { PostOdsDto, PutOdsDto, safeJsonParse, toGetOdsDto } from '@edanalytics/models';
+import { EdfiTenant, Edorg, Ods, SbEnvironment, SbSyncQueue, regarding } from '@edanalytics/models-server';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { CustomHttpException, ValidationHttpException, buildEdOrgTree } from '../../../utils';
+import { CustomHttpException, ValidationHttpException } from '../../../utils';
 import { Repository } from 'typeorm';
-import { persistSyncOds, SyncableOds } from '../../../sb-sync/sync-ods';
-import { AdminApiServiceV2, StartingBlocksServiceV2 } from '../starting-blocks';
+import { StartingBlocksServiceV2 } from '../starting-blocks';
+
+// Job ids are UUIDs on both queue backends (pg-boss and the MSSQL job_queue).
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 @Injectable()
 export class OdssService {
@@ -15,8 +17,34 @@ export class OdssService {
     @InjectRepository(Edorg)
     private edorgsRepository: Repository<Edorg>,
     private readonly startingBlocksServiceV2: StartingBlocksServiceV2,
-    private readonly adminApiServiceV2: AdminApiServiceV2
+    @InjectRepository(SbSyncQueue)
+    private syncQueueRepository: Repository<SbSyncQueue>
   ) {}
+
+  /** Finds an ods-manage job, scoped to the tenant and operation; 404 otherwise. */
+  async findOdsManageJob(
+    edfiTenantId: number,
+    jobId: string,
+    operation: 'create' | 'delete'
+  ): Promise<SbSyncQueue> {
+    // A non-UUID id can't match a job, and on PostgreSQL would fail the uuid column cast.
+    if (!UUID_PATTERN.test(jobId)) {
+      throw new NotFoundException('Job not found');
+    }
+    const job = await this.syncQueueRepository.findOneBy({ id: jobId });
+    // data may arrive as JSON text on MSSQL
+    const data: unknown = typeof job?.data === 'string' ? safeJsonParse(job.data) : job?.data;
+    const jobOperation = (data as { operation?: string } | null | undefined)?.operation;
+    if (
+      !job ||
+      job.type !== 'OdsManage' ||
+      job.edfiTenantId !== edfiTenantId ||
+      jobOperation !== operation
+    ) {
+      throw new NotFoundException('Job not found');
+    }
+    return job;
+  }
 
   async findAll(edfiTenantId: number) {
     return this.odssRepository.findBy({ edfiTenantId });
@@ -126,41 +154,5 @@ export class OdssService {
     } else {
       throw new NotFoundException('Only v2 environments support row counting.');
     }
-  }
-
-  async syncEdOrgs(
-    sbEnvironment: SbEnvironment,
-    edfiTenant: EdfiTenant,
-    odsId: number
-  ): Promise<void> {
-    if (sbEnvironment.version !== 'v2') {
-      throw new NotFoundException('Only v2 environments support Ed-Org sync.');
-    }
-    const ods = await this.odssRepository.findOneBy({ id: odsId });
-    if (!ods) {
-      throw new NotFoundException('ODS not found');
-    }
-    if (ods.odsInstanceId === null) {
-      throw new BadRequestException('ODS does not have an Admin API instance ID');
-    }
-
-    const rawEdOrgs = await this.adminApiServiceV2.getEdOrgsForOdsInstance(
-      edfiTenant,
-      ods.odsInstanceId
-    );
-
-    // Build EdOrg tree from flat API response
-    const edorgRoots = buildEdOrgTree(rawEdOrgs);
-
-    const syncableOds: SyncableOds = {
-      id: ods.odsInstanceId,
-      name: ods.odsInstanceName,
-      dbName: ods.dbName,
-      edorgs: edorgRoots,
-    };
-
-    await this.odssRepository.manager.transaction(async (em) => {
-      await persistSyncOds({ em, edfiTenant, ods: syncableOds });
-    });
   }
 }

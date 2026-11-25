@@ -12,6 +12,9 @@ export class EnvNavDto implements IEnvNav {
   edfiTenantId: null | number;
   @Expose()
   edfiTenantName: null | string;
+  /** Ed-Fi API version of the environment; not part of the env-nav view, added by the API. */
+  @Expose()
+  version?: 'v1' | 'v2' | 'v3';
 
   @Expose()
   odss: boolean;
@@ -25,6 +28,12 @@ export class EnvNavDto implements IEnvNav {
   applications: boolean;
   @Expose()
   profiles: boolean;
+  /** The user holds certification read on at least one of this tenant's data stores. */
+  @Expose()
+  certifications: boolean;
+  /** The user holds certification run on at least one of this tenant's data stores. */
+  @Expose()
+  certificationRuns: boolean;
 
   get displayName() {
     return this.sbEnvironmentName;
@@ -36,5 +45,5 @@ export class EnvNavDto implements IEnvNav {
 }
 
 export const toEnvNavDto = makeSerializer<EnvNavDto, Omit<EnvNavDto, 'displayName' | 'id'>>(
-  EnvNavDto
+  EnvNavDto,
 );

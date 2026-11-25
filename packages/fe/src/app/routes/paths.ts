@@ -4,6 +4,13 @@ type Id = string | number;
 
 const pathPartials = {
   asTeam: 'as/:asId',
+  certification: {
+    dashboard: 'certification/dashboard',
+    run: 'certification/runs/:runId',
+    review: 'certification/runs/:runId/review',
+    reviewSteps: 'certification/runs/:runId/review/steps',
+    runExecution: 'certification/runs/:runId/execution',
+  },
   create: 'create',
   edit: 'edit=true',
   integrationApp: {
@@ -14,9 +21,21 @@ const pathPartials = {
     index: 'integration-providers',
     id: 'integration-providers/:integrationProviderId',
   },
+  myProducts: {
+    index: 'my-products',
+  },
 };
 
 const globalPaths = {
+  certificationDashboard: {
+    index: `/${pathPartials.certification.dashboard}`,
+  },
+  certificationReview: {
+    index: `/${pathPartials.certification.review}`,
+  },
+  certificationReviewSteps: {
+    index: `/${pathPartials.certification.reviewSteps}`,
+  },
   integrationProvider: {
     index: `/${pathPartials.integrationProvider.index}`,
     create: `/${pathPartials.integrationProvider.index}/${pathPartials.create}`,
@@ -26,6 +45,13 @@ const globalPaths = {
 };
 
 const asTeamPaths = {
+  myProducts: {
+    index: `/${pathPartials.asTeam}/${pathPartials.myProducts.index}`,
+  },
+  certification: {
+    run: `/${pathPartials.asTeam}/${pathPartials.certification.run}`,
+    runExecution: `/${pathPartials.asTeam}/${pathPartials.certification.runExecution}`,
+  },
   integrationApp: {
     view: `/${pathPartials.asTeam}/${pathPartials.integrationProvider.id}/${pathPartials.integrationApp.id}`,
   },
@@ -54,7 +80,52 @@ function replaceKeyIds(path: string, ids: Record<string, Id>) {
   }, path);
 }
 
+/** The team's My products page. */
+export const myProductsPath = (asId: Id) => replaceKeyIds(asTeamPaths.myProducts.index, { asId });
+
+/** The Scenarios page of one certification run. Team-only: a run always belongs to a team. */
+export const certificationRunPath = (asId: Id, runId: Id) =>
+  replaceKeyIds(asTeamPaths.certification.run, { asId, runId });
+
+/** The steps page of one certification run; the scenario goes in the query string. */
+export const certificationRunExecutionPath = (asId: Id, runId: Id) =>
+  replaceKeyIds(asTeamPaths.certification.runExecution, { asId, runId });
+
+/** The review pages' query string; `domain` is the scenarios page's filter, carried to and from the steps page. */
+const reviewQuery = (params: Record<string, string | undefined>) => {
+  const query = new URLSearchParams(
+    Object.entries(params).filter((entry): entry is [string, string] => Boolean(entry[1])),
+  )
+    .toString()
+    .replace(/\+/g, '%20');
+  return query ? `?${query}` : '';
+};
+
+/** The global admin's review page of one certification run, filtered to `domain` when given. */
+export const certificationReviewPath = (runId: Id, domain?: string) =>
+  `${replaceKeyIds(globalPaths.certificationReview.index, { runId })}${reviewQuery({ domain })}`;
+
+/**
+ * The global admin's steps page of one scenario of a run; the scenario goes in the query string,
+ * with the scenarios page's domain filter so Back returns to it.
+ */
+export const certificationReviewStepsPath = (runId: Id, scenarioId: Id, domain?: string) =>
+  `${replaceKeyIds(globalPaths.certificationReviewSteps.index, { runId })}${reviewQuery({
+    scenarioId: String(scenarioId),
+    domain,
+  })}`;
+
 const dynamicGlobalPaths = {
+  certificationDashboard: {
+    index: () => globalPaths.certificationDashboard.index,
+  },
+  certificationReview: {
+    index: (ids: { runId: Id }) => certificationReviewPath(ids.runId),
+  },
+  certificationReviewSteps: {
+    index: (ids: { runId: Id; scenarioId: Id }) =>
+      certificationReviewStepsPath(ids.runId, ids.scenarioId),
+  },
   integrationProvider: {
     index: () => globalPaths.integrationProvider.index,
     create: () => globalPaths.integrationProvider.create,
@@ -67,9 +138,28 @@ const dynamicGlobalPaths = {
     // dummy function for TypeScript satisfaction
     view: (_: { integrationProviderId: Id; integrationAppId: Id }) => '',
   },
+  myProducts: {
+    // team-only page; dummy function for TypeScript satisfaction
+    index: () => '',
+  },
 };
 
 const dynamicTeamPaths = (asId: Id = 'no-team-given') => ({
+  certificationDashboard: {
+    // global-only page; dummy function for TypeScript satisfaction
+    index: () => '',
+  },
+  certificationReview: {
+    // global-only page; dummy function for TypeScript satisfaction
+    index: (_: { runId: Id }) => '',
+  },
+  certificationReviewSteps: {
+    // global-only page; dummy function for TypeScript satisfaction
+    index: (_: { runId: Id; scenarioId: Id }) => '',
+  },
+  myProducts: {
+    index: () => replaceKeyIds(asTeamPaths.myProducts.index, { asId }),
+  },
   integrationProvider: {
     index: () => replaceKeyIds(asTeamPaths.integrationProvider.index, { asId }),
     create: () => replaceKeyIds(asTeamPaths.integrationProvider.create, { asId }),

@@ -7,13 +7,58 @@ import { transformTenantData } from '../../utils/admin-api-data-adapter-utils';
 import { persistSyncTenant } from '../sync-ods';
 import { CacheService } from '../../app/cache.module';
 import { AdminApiVersionStrategyFactory } from '../../admin-api-version-strategy';
-import config from 'config';
+import { AdminApiTenancyError, describeTenancyFailure } from '../../utils/admin-api-tenancy';
+import { ValidationHttpException } from '../../utils/customExceptions';
 
 export interface SyncResult {
-  status: 'SUCCESS' | 'ERROR' | 'NO_ADMIN_API_CONFIG' | 'INVALID_VERSION';
+  status:
+    | 'SUCCESS'
+    | 'ERROR'
+    | 'NO_ADMIN_API_CONFIG'
+    | 'INVALID_VERSION'
+    | 'ADMIN_API_MISCONFIGURED'
+    | 'TENANCY_UNAVAILABLE';
   message?: string;
   tenantsProcessed?: number;
   error?: Error;
+}
+
+/** Shape of the `response` payload on a CustomHttpException / HttpException-like error. */
+interface AdminApiErrorResponseBody {
+  message?: string | string[];
+  title?: string;
+  type?: string;
+}
+
+/** Raw education organization shape as returned by the Admin API (v2/v3). */
+interface RawAdminApiEducationOrganization {
+  educationOrganizationId: number;
+  nameOfInstitution: string;
+  shortNameOfInstitution?: string;
+  discriminator: string;
+  parentId?: number;
+}
+
+/** Raw ODS instance / data store shape as returned by the Admin API (v2/v3). */
+interface RawAdminApiOdsInstance {
+  id?: number | null;
+  odsInstanceManageId?: number | null;
+  dataStoreManageId?: number | null;
+  name?: string;
+  instanceType?: string;
+  dataStoreType?: string;
+  status?: string | null;
+  databaseTemplate?: string | null;
+  databaseName?: string | null;
+  educationOrganizations?: RawAdminApiEducationOrganization[];
+}
+
+/** Raw tenant details response as returned by the versioned Admin API client. */
+interface RawAdminApiTenantDetails {
+  id?: string;
+  name?: string;
+  odsInstances?: RawAdminApiOdsInstance[];
+  dataStores?: RawAdminApiOdsInstance[];
 }
 
 @Injectable()
@@ -73,7 +118,7 @@ export class AdminApiSyncService {
         name: transformedData.name,
         sbEnvironmentId: sbEnvironment.id,
       },
-      relations: ['odss', 'odss.edorgs'],
+      relations: { odss: { edorgs: true } },
     });
 
     if (!edfiTenant) {
@@ -157,7 +202,7 @@ export class AdminApiSyncService {
         this.logger.error(`Environment ${sbEnvironment.name} has invalid or missing version: ${sbEnvironment.version}`);
         return {
           status: 'INVALID_VERSION',
-          message: (error as Error).message,
+          message: error instanceof Error ? error.message : String(error),
         };
       }
 
@@ -165,14 +210,40 @@ export class AdminApiSyncService {
 
       // For brand-new environments (no stored credentials yet), register credentials
       // first so getTenants() can authenticate successfully.
-      await strategy.bootstrapCredentials(sbEnvironment);
-      const reloaded = await this.sbEnvironmentsRepository.findOne({ where: { id: sbEnvironment.id } });
-      if (reloaded) sbEnvironment = reloaded;
-
-      // Discover tenants from the Admin API
-      this.logger.log(`Discovering tenants for environment: ${sbEnvironment.name}`);
+      let tenants: TenantDto[];
       const adminApiService = strategy.getAdminApiService();
-      let tenants: TenantDto[] = await adminApiService.getTenants(sbEnvironment);
+      try {
+        await strategy.bootstrapCredentials(sbEnvironment);
+        const reloaded = await this.sbEnvironmentsRepository.findOne({ where: { id: sbEnvironment.id } });
+        if (reloaded) sbEnvironment = reloaded;
+
+        // Discover tenants from the Admin API
+        this.logger.log(`Discovering tenants for environment: ${sbEnvironment.name}`);
+        tenants = await adminApiService.getTenants(sbEnvironment);
+      } catch (error) {
+        if (error instanceof AdminApiTenancyError) {
+          this.logger.error(
+            `Environment ${sbEnvironment.name}: tenancy could not be determined (${error.kind}): ${error.message}`
+          );
+          const { isMisconfigured, detail } = describeTenancyFailure(error);
+          return {
+            status: isMisconfigured ? 'ADMIN_API_MISCONFIGURED' : 'TENANCY_UNAVAILABLE',
+            message: isMisconfigured ? detail : error.message,
+          };
+        }
+        if (error instanceof ValidationHttpException) {
+          this.logger.error(
+            `Environment ${sbEnvironment.name}: could not reach Admin API to determine tenancy: ${JSON.stringify(
+              error.getResponse()
+            )}`
+          );
+          return {
+            status: 'TENANCY_UNAVAILABLE',
+            message: 'Could not reach the Management API to determine tenancy for this environment.',
+          };
+        }
+        throw error;
+      }
 
       if (!tenants || tenants.length === 0) {
         this.logger.warn(`No tenants found for environment: ${sbEnvironment.name}`);
@@ -351,10 +422,10 @@ export class AdminApiSyncService {
         
         // Check if it's a CustomHttpException with additional details
         if ('response' in error && typeof error.response === 'object' && error.response !== null) {
-          const response = error.response as any;
+          const response = error.response as AdminApiErrorResponseBody;
           if (response.message) {
-            errorDetails = Array.isArray(response.message) 
-              ? response.message.join(', ') 
+            errorDetails = Array.isArray(response.message)
+              ? response.message.join(', ')
               : response.message;
           }
           if (response.title) {
@@ -393,7 +464,7 @@ export class AdminApiSyncService {
       // Load the tenant with its parent environment
       const tenantWithEnvironment = await this.edfiTenantsRepository.findOne({
         where: { id: edfiTenant.id },
-        relations: ['sbEnvironment'],
+        relations: { sbEnvironment: true },
       });
 
       if (!tenantWithEnvironment || !tenantWithEnvironment.sbEnvironment) {
@@ -423,7 +494,7 @@ export class AdminApiSyncService {
         this.logger.error(`Environment for tenant ${edfiTenant.name} has invalid version: ${sbEnvironment.version}`);
         return {
           status: 'INVALID_VERSION',
-          message: (error as Error).message,
+          message: error instanceof Error ? error.message : String(error),
         };
       }
 
@@ -502,8 +573,7 @@ export class AdminApiSyncService {
 
       this.logger.log(`Fetching tenant details from Admin API: ${endpoint}`);
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      let tenantDetails: any;
+      let tenantDetails: RawAdminApiTenantDetails;
       try {
         // Use getAdminApiClient with tenantWithEnvironment to ensure tenant-specific authentication
         tenantDetails = await versionedApiService.getAdminApiClient(tenantWithEnvironment)
@@ -539,7 +609,7 @@ export class AdminApiSyncService {
       const tenantDto: TenantDto = {
         id: tenantDetails.id || edfiTenant.name,
         name: tenantDetails.name || edfiTenant.name,
-        odsInstances: (rawInstances || []).map((instance: any) => ({
+        odsInstances: (rawInstances || []).map((instance: RawAdminApiOdsInstance) => ({
           id: instance.id ?? null,
           instanceManageId: instance.odsInstanceManageId ?? instance.dataStoreManageId ?? null,
           name: instance.name || 'Unknown ODS Instance',
@@ -547,7 +617,7 @@ export class AdminApiSyncService {
           status: instance.status ?? null,
           databaseTemplate: instance.databaseTemplate ?? null,
           databaseName: instance.databaseName ?? null,
-          edOrgs: (instance.educationOrganizations || []).map((edOrg: any) => ({
+          edOrgs: (instance.educationOrganizations || []).map((edOrg: RawAdminApiEducationOrganization) => ({
             instanceId: instance.id,
             instanceName: instance.name,
             educationOrganizationId: edOrg.educationOrganizationId,
@@ -579,8 +649,8 @@ export class AdminApiSyncService {
         
         // Check if it's a CustomHttpException or HttpException with additional details
         if ('response' in error && typeof error.response === 'object' && error.response !== null) {
-          const response = error.response as any;
-          
+          const response = error.response as AdminApiErrorResponseBody;
+
           // Extract message details
           if (response.message) {
             if (typeof response.message === 'string') {

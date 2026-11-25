@@ -25,10 +25,11 @@ import {
   toApiClientYopassResponseDto,
   toApplicationYopassResponseDto,
   toPostApiClientResponseDtoV2,
-  toPostApplicationResponseDto,
   toPostApplicationResponseDtoV2,
+  OdsManageJobData,
+  toSbSyncQueueDto,
 } from '@edanalytics/models';
-import { EdfiTenant, Edorg, Ods, SbEnvironment } from '@edanalytics/models-server';
+import { EdfiTenant, Edorg, Ods, SbEnvironment, SbSyncQueue } from '@edanalytics/models-server';
 import {
   BadRequestException,
   Body,
@@ -66,12 +67,16 @@ import {
   ReqSbEnvironment,
   SbEnvironmentEdfiTenantInterceptor,
 } from '../../../../app/sb-environment-edfi-tenant.interceptor';
+import { adminApiDeleteSnapshots } from '../../../../audit/admin-api-delete.snapshots';
+import { AuditAdminApiDelete } from '../../../../audit/audit-admin-api-delete.decorator';
+import { AuditAdminApiDeleteInterceptor } from '../../../../audit/audit-admin-api-delete.interceptor';
 import { Authorize } from '../../../../auth/authorization';
 import { InjectFilter } from '../../../../auth/helpers/inject-filter';
 import { checkId } from '../../../../auth/helpers/where-ids';
 import {
   CustomHttpException,
   ValidationHttpException,
+  asBool,
   isIAdminApiValidationError,
   postYopassSecret,
 } from '../../../../utils';
@@ -80,6 +85,7 @@ import { AdminApiServiceV2 } from './admin-api.v2.service';
 import { IntegrationAppsTeamService } from '../../../../integration-apps-team/integration-apps-team.service';
 import { ENV_SYNC_CHNL } from '../../../../sb-sync/sb-sync.module';
 import { IJobQueueService } from '../../../../sb-sync/job-queue/job-queue.interface';
+import { queueOdsManageJob } from '../../../../sb-sync/queue-ods-manage-job';
 import config from 'config';
 
 @Injectable()
@@ -97,7 +103,11 @@ class AdminApiV2Interceptor implements NestInterceptor {
 }
 
 @UseFilters(new AdminApiV1xExceptionFilter())
-@UseInterceptors(SbEnvironmentEdfiTenantInterceptor, AdminApiV2Interceptor)
+@UseInterceptors(
+  SbEnvironmentEdfiTenantInterceptor,
+  AdminApiV2Interceptor,
+  AuditAdminApiDeleteInterceptor,
+)
 @ApiTags('Admin API Resources - v2.x')
 @Controller()
 export class AdminApiControllerV2 {
@@ -107,8 +117,25 @@ export class AdminApiControllerV2 {
     private readonly sbService: AdminApiServiceV2,
     @InjectRepository(Edorg) private readonly edorgRepository: Repository<Edorg>,
     @InjectRepository(Ods) private readonly odsRepository: Repository<Ods>,
-    @Inject('IJobQueueService') private readonly jobQueue: IJobQueueService
+    @Inject('IJobQueueService') private readonly jobQueue: IJobQueueService,
+    @InjectRepository(SbSyncQueue) private readonly queueRepository: Repository<SbSyncQueue>
   ) {}
+
+  /**
+   * Queues the `ods-manage` tracking job. The Admin API operation has already succeeded by the
+   * time this runs, so a queueing failure must not fail the request; it only costs the outcome banner.
+   */
+  private async tryQueueOdsManageJob(data: OdsManageJobData) {
+    try {
+      const queueItem = await queueOdsManageJob(this.jobQueue, this.queueRepository, data);
+      return queueItem ? toSbSyncQueueDto(queueItem) : undefined;
+    } catch (err) {
+      Logger.warn(
+        `Could not queue ods-manage job for Admin API job ${data.adminApiJobId}: ${String(err)}`
+      );
+      return undefined;
+    }
+  }
 
   /** Check application edorg IDs against auth cache for _safe_ operations (GET). Requires `some` ID to be authorized. */
   private checkApplicationEdorgsForSafeOperations(
@@ -230,6 +257,7 @@ export class AdminApiControllerV2 {
   }
 
   @Delete('vendors/:vendorId')
+  @AuditAdminApiDelete('vendorId', adminApiDeleteSnapshots.v2.vendor)
   @Authorize({
     privilege: 'team.sb-environment.edfi-tenant.vendor:delete',
     subject: {
@@ -316,7 +344,7 @@ export class AdminApiControllerV2 {
           ...application,
           id: application.id,
         };
-      } catch (error) {
+      } catch (_error) {
         return application;
       }
     } else {
@@ -344,8 +372,8 @@ export class AdminApiControllerV2 {
   ) {
     let claimset: GetClaimsetSingleDtoV2;
     try {
-      claimset = await this.sbService.getClaimset(edfiTenant, application.claimsetId);
-    } catch (claimsetNotFound) {
+      claimset = await this.sbService.getClaimsetBasic(edfiTenant, application.claimsetId);
+    } catch (_claimsetNotFound) {
       throw new ValidationHttpException({
         field: 'claimsetId',
         message: 'Cannot retrieve claimset for validation',
@@ -490,7 +518,7 @@ export class AdminApiControllerV2 {
   ) {
     let claimset: GetClaimsetSingleDtoV2;
     try {
-      claimset = await this.sbService.getClaimset(edfiTenant, application.claimsetId);
+      claimset = await this.sbService.getClaimsetBasic(edfiTenant, application.claimsetId);
     } catch (claimsetNotFound) {
       Logger.error(claimsetNotFound);
       throw new BadRequestException('Error trying to use claimset');
@@ -545,7 +573,7 @@ export class AdminApiControllerV2 {
           sbEnvironmentId: sbEnvironment.id,
         });
       }
-      if (config.USE_YOPASS === true || config.USE_YOPASS === 'true') {
+      if (asBool(config.USE_YOPASS)) {
         try {
           const yopassResult = await postYopassSecret({
             ...adminApiResponse,
@@ -581,6 +609,7 @@ export class AdminApiControllerV2 {
   }
 
   @Delete('applications/:applicationId')
+  @AuditAdminApiDelete('applicationId', adminApiDeleteSnapshots.v2.application)
   @Authorize({
     privilege: 'team.sb-environment.edfi-tenant.ods.edorg.application:delete',
     subject: {
@@ -718,7 +747,7 @@ export class AdminApiControllerV2 {
 
     const adminApiResponse = await this.sbService.postApiClient(edfiTenant, apiClient);
 
-    if (config.USE_YOPASS === true || config.USE_YOPASS === 'true') {
+    if (asBool(config.USE_YOPASS)) {
       try {
         const yopassResult = await postYopassSecret({
           ...adminApiResponse,
@@ -777,7 +806,7 @@ export class AdminApiControllerV2 {
       apiClientId
     );
 
-    if (config.USE_YOPASS === true || config.USE_YOPASS === 'true') {
+    if (asBool(config.USE_YOPASS)) {
       try {
         const yopassResult = await postYopassSecret({
           ...adminApiResponse,
@@ -807,6 +836,7 @@ export class AdminApiControllerV2 {
   }
 
   @Delete('apiClients/:apiclientId')
+  @AuditAdminApiDelete('apiclientId', adminApiDeleteSnapshots.v2.apiClient)
   @Authorize({
     privilege: 'team.sb-environment.edfi-tenant.ods.edorg.application:delete',
     subject: {
@@ -828,6 +858,36 @@ export class AdminApiControllerV2 {
 
     if (!this.checkApplicationEdorgsForUnsafeOperations(application, validIds)) {
       throw new HttpException('You do not have control of all implicated Ed-Orgs', 403);
+    }
+
+    // NOTE: this guard is duplicated verbatim in admin-api.v3.controller.ts.
+    // Keep the two in sync until the broader v2/v3 controller duplication is
+    // tackled as a whole (see the edorg 403 check above for the same pattern).
+    // An Application with no credentials disappears from the UI entirely
+    // (AC-616), so the last one may not be deleted. The frontend disables the
+    // action, but that is only a hint — this covers direct API calls and the
+    // stale-tab race where the client's count is out of date.
+    const applicationApiClients = await this.sbService.getApiClients(
+      edfiTenant,
+      apiClient.applicationId
+    );
+    if (applicationApiClients.length <= 1) {
+      // Logged so a stale-tab retry can be told apart from the documented
+      // concurrent-delete race (two simultaneous deletes both reading a count
+      // of 2). The race leaves no 409 behind; a stale tab does.
+      Logger.warn(
+        `Refused to delete the last credential of Application ${apiClient.applicationId} ` +
+          `(apiClientId ${apiClientId}, credential count ${applicationApiClients.length})`
+      );
+      throw new CustomHttpException(
+        {
+          type: 'Error',
+          title: 'Cannot delete the only credential',
+          message:
+            'An Application needs at least one credential to work. Create another credential before deleting this one.',
+        },
+        409
+      );
     }
 
     return await this.sbService.deleteApiClient(edfiTenant, apiClientId);
@@ -1056,6 +1116,7 @@ export class AdminApiControllerV2 {
   }
 
   @Delete('claimsets/:claimsetId')
+  @AuditAdminApiDelete('claimsetId', adminApiDeleteSnapshots.v2.claimset)
   @Authorize({
     privilege: 'team.sb-environment.edfi-tenant.claimset:delete',
     subject: {
@@ -1158,7 +1219,7 @@ export class AdminApiControllerV2 {
   ) {
     {
       try {
-        return await this.sbService.putProfile(edfiTenant, profileId, profile);
+        return await this.sbService.putProfile(edfiTenant, profileId, { ...profile, id: profileId });
       } catch (error) {
         if (error.response.data.title === 'Validation failed') {
           const errorDefiniton = error.response.data.errors['Definition'][0];
@@ -1204,7 +1265,18 @@ export class AdminApiControllerV2 {
         { expireInHours: 2 }
       );
 
-      return { id: createdOds.id };
+      const syncQueue = createdInstance.jobId
+        ? await this.tryQueueOdsManageJob({
+              sbEnvironmentId: edfiTenant.sbEnvironmentId,
+              edfiTenantId: edfiTenant.id,
+              adminApiJobId: createdInstance.jobId,
+              operation: 'create',
+              odsName: instance.name,
+              odsId: createdOds.id,
+            })
+        : undefined;
+
+      return syncQueue ? { id: createdOds.id, syncQueue } : { id: createdOds.id };
     } catch (PostError: unknown) {
       Logger.error(
         'Admin API postInstance failed: ' +
@@ -1248,6 +1320,7 @@ export class AdminApiControllerV2 {
   }
 
   @Delete('instances/:instanceManageId')
+  @AuditAdminApiDelete('instanceManageId', adminApiDeleteSnapshots.v2.instance)
   @Authorize({
     privilege: 'team.sb-environment.edfi-tenant:delete-ods',
     subject: {
@@ -1279,7 +1352,7 @@ export class AdminApiControllerV2 {
       throw new BadRequestException("ODS must be in 'Created' status to delete by instanceManageId");
     }
 
-    await this.sbService.deleteInstance(edfiTenant, instanceManageId);
+    const deleted = await this.sbService.deleteInstance(edfiTenant, instanceManageId);
 
     await this.odsRepository.save({
       ...localOds,
@@ -1292,7 +1365,18 @@ export class AdminApiControllerV2 {
       { expireInHours: 2 }
     );
 
-    return undefined;
+    const syncQueue = deleted?.jobId
+      ? await this.tryQueueOdsManageJob({
+            sbEnvironmentId: edfiTenant.sbEnvironmentId,
+            edfiTenantId: edfiTenant.id,
+            adminApiJobId: deleted.jobId,
+            operation: 'delete',
+            odsName: localOds.odsInstanceName ?? localOds.dbName,
+            odsId: localOds.id,
+          })
+      : undefined;
+
+    return syncQueue ? { syncQueue } : {};
   }
 
   @Post('profiles')
@@ -1354,6 +1438,7 @@ export class AdminApiControllerV2 {
   }
 
   @Delete('profiles/:profileId')
+  @AuditAdminApiDelete('profileId', adminApiDeleteSnapshots.v2.profile)
   @Authorize({
     privilege: 'team.sb-environment.edfi-tenant.profile:delete',
     subject: {

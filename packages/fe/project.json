@@ -5,71 +5,46 @@
   "projectType": "application",
   "tags": [],
   "targets": {
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "^default"],
+      "options": {
+        "cwd": "packages/fe",
+        "command": "tsc -p tsconfig.app.json --noEmit"
+      }
+    },
     "build": {
-      "executor": "@nx/vite:build",
-      "outputs": ["{options.outputPath}"],
+      "executor": "nx:run-commands",
+      "dependsOn": ["^build", "typecheck"],
+      "outputs": ["{workspaceRoot}/dist/packages/fe"],
       "defaultConfiguration": "production",
       "options": {
-        "outputPath": "dist/packages/fe"
+        "cwd": "packages/fe",
+        "command": "vite build --mode production"
       },
       "configurations": {
         "development": {
-          "extractLicenses": false,
-          "optimization": false,
-          "sourceMap": true,
-          "vendorChunk": true
+          "command": "vite build --mode development --sourcemap"
         },
         "production": {
-          "optimization": true,
-          "outputHashing": "all",
-          "sourceMap": false,
-          "namedChunks": false,
-          "extractLicenses": true,
-          "vendorChunk": false
+          "command": "vite build --mode production"
         }
       }
     },
     "serve": {
-      "executor": "@nx/vite:dev-server",
-      "defaultConfiguration": "development",
+      "executor": "nx:run-commands",
       "options": {
-        "buildTarget": "fe:build",
-        "hmr": true
-      },
-      "configurations": {
-        "development": {
-          "buildTarget": "fe:build:development"
-        },
-        "production": {
-          "buildTarget": "fe:build:production",
-          "hmr": true
-        }
-      }
-    },
-    "lint": {
-      "executor": "@nx/eslint:lint",
-      "outputs": ["{options.outputFile}"]
-    },
-    "test": {
-      "executor": "@nx/jest:jest",
-      "outputs": ["{workspaceRoot}/coverage/{projectRoot}"],
-      "options": {
-        "jestConfig": "packages/fe/jest.config.ts"
+        "cwd": "packages/fe",
+        "command": "vite"
       }
     },
     "preview": {
-      "executor": "@nx/vite:preview-server",
-      "defaultConfiguration": "development",
+      "executor": "nx:run-commands",
+      "dependsOn": ["build"],
       "options": {
-        "buildTarget": "fe:build"
-      },
-      "configurations": {
-        "development": {
-          "buildTarget": "fe:build:development"
-        },
-        "production": {
-          "buildTarget": "fe:build:production"
-        }
+        "cwd": "packages/fe",
+        "command": "vite preview"
       }
     }
   }

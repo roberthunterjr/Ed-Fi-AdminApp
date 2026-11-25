@@ -5,15 +5,25 @@ import { SbEnvironment, SbSyncQueue } from '@edanalytics/models-server';
 import {
   ISbEnvironmentConfigPrivateV2,
   ISbEnvironmentConfigPublicV2,
+  SbEnvironmentConfigPublic,
   SbV2MetaEnv,
   TenantDto,
 } from '@edanalytics/models';
+import { trimTrailingSlashes } from '@edanalytics/utils';
 import axios from 'axios';
 import { randomBytes, randomUUID } from 'crypto';
+import { generateClientSecret } from './client-secret';
 import { AdminApiServiceV2 } from '../teams/edfi-tenants/starting-blocks';
 import { ENV_SYNC_CHNL } from '../sb-sync/sb-sync.module';
 import { IJobQueueService } from '../sb-sync/job-queue/job-queue.interface';
-import { AdminApiVersionStrategy, BuildConfigPublicInput, DispatchSyncResult } from './admin-api-version-strategy.interface';
+import { AdminApiTenancyError, fetchAdminApiTenancy } from '../utils/admin-api-tenancy';
+import { fetchAdminApiInfo } from '../utils/api-metadata-utils';
+import {
+  AdminApiVersionStrategy,
+  AnyAdminApiService,
+  BuildConfigPublicInput,
+  DispatchSyncResult,
+} from './admin-api-version-strategy.interface';
 
 @Injectable()
 export class V2AdminApiVersionStrategy implements AdminApiVersionStrategy {
@@ -37,7 +47,7 @@ export class V2AdminApiVersionStrategy implements AdminApiVersionStrategy {
     protected readonly adminApiServiceV2?: AdminApiServiceV2
   ) {}
 
-  getAdminApiService() {
+  getAdminApiService(): AnyAdminApiService {
     // Always defined for a real V2 strategy instance; only undefined when a
     // subclass (V3) that overrides this method calls super() without it.
     return this.adminApiServiceV2!;
@@ -63,11 +73,15 @@ export class V2AdminApiVersionStrategy implements AdminApiVersionStrategy {
         } satisfies SbV2MetaEnv,
         adminApiUuid: randomUUID(),
       },
-    } as any;
+    } as SbEnvironmentConfigPublic;
   }
 
-  applyOdsUrlUpdate(existingConfigPublic: any, newOdsApiDiscoveryUrl: string) {
-    const existingValues = existingConfigPublic?.values ?? {};
+  applyOdsUrlUpdate(
+    existingConfigPublic: SbEnvironmentConfigPublic,
+    newOdsApiDiscoveryUrl: string
+  ): Record<string, unknown> {
+    const existingValues: Partial<ISbEnvironmentConfigPublicV2> =
+      (existingConfigPublic?.values as ISbEnvironmentConfigPublicV2 | undefined) ?? {};
     return {
       ...existingValues,
       meta: {
@@ -138,27 +152,30 @@ export class V2AdminApiVersionStrategy implements AdminApiVersionStrategy {
     let tenantNames: string[];
 
     if (isMultiTenant) {
-      try {
-        const rootClient = axios.create({ baseURL: sbEnvironment.adminApiUrl!.replace(/\/$/, '') });
-        const rootResponse = await rootClient
-          .get<{ tenancy?: { multitenantMode?: boolean; tenants?: string[] } }>('/')
-          .then((r) => r.data);
+      // The tenancy endpoint is anonymous. A failed lookup throws — bootstrap
+      // must not fall back to 'default' here, because writing credentials for
+      // a 'default' tenant on a multi-tenant target provisions a tenant that
+      // does not exist and leaves the real tenants with none.
+      const adminApiInfo = await fetchAdminApiInfo(sbEnvironment.adminApiUrl!);
+      const tenancy = await fetchAdminApiTenancy(adminApiInfo, sbEnvironment.adminApiUrl!);
 
-        if (
-          rootResponse?.tenancy?.multitenantMode === true &&
-          Array.isArray(rootResponse.tenancy.tenants) &&
-          rootResponse.tenancy.tenants.length > 0
-        ) {
-          tenantNames = rootResponse.tenancy.tenants;
-          this.logger.log(`Bootstrap: discovered tenants from root: [${tenantNames.join(', ')}]`);
-        } else {
-          tenantNames = ['default'];
-          this.logger.log('Bootstrap: root endpoint did not return tenant list, falling back to default');
-        }
-      } catch (error) {
-        this.logger.error(`Bootstrap: failed to reach Admin API root: ${error.message}`);
-        return;
+      // The stored config says multi-tenant, so an unsupported/empty tenancy
+      // result here is a config/live mismatch, not evidence of single-tenant —
+      // falling back to 'default' would provision a tenant that does not
+      // exist and leave the real tenants without credentials (the same class
+      // of mis-provisioning bug this function's error-handling above exists
+      // to prevent).
+      if (!tenancy.supported || tenancy.tenants.length === 0) {
+        throw new AdminApiTenancyError(
+          'UNAVAILABLE',
+          `Environment ${sbEnvironment.name} is configured multi-tenant, but Admin API's tenancy endpoint reported ${
+            !tenancy.supported ? 'no tenancy support' : 'no tenants'
+          }. Refusing to bootstrap a 'default' tenant.`
+        );
       }
+
+      tenantNames = tenancy.tenants;
+      this.logger.log(`Bootstrap: discovered tenants from tenancy endpoint: [${tenantNames.join(', ')}]`);
     } else {
       tenantNames = ['default'];
     }
@@ -250,10 +267,8 @@ export class V2AdminApiVersionStrategy implements AdminApiVersionStrategy {
     tenantName: string,
     isMultiTenant: boolean
   ): Promise<{ clientId: string; clientSecret: string; displayName: string }> {
-    const registerUrl = `${adminApiUrl}/connect/register`;
-    const secretCharset = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
-    const secretBytes = randomBytes(32);
-    const clientSecret = Array.from(secretBytes, (byte) => secretCharset[byte % secretCharset.length]).join('');
+    const registerUrl = `${trimTrailingSlashes(adminApiUrl)}/connect/register`;
+    const clientSecret = generateClientSecret();
     const clientId = `client_${randomUUID()}`;
     const nameSuffixBytes = randomBytes(4);
     const displayNameSuffix = Array.from(nameSuffixBytes, (byte) => (byte % 36).toString(36)).join('');
@@ -275,9 +290,12 @@ export class V2AdminApiVersionStrategy implements AdminApiVersionStrategy {
     } catch (error) {
       this.logger.error(`Failed to register client credentials for tenant ${tenantName}:`, error);
       if (error.response?.status === 400 && isMultiTenant) {
-        throw new Error(`Tenant '${tenantName}' does not exist or is not properly configured in the Admin API`);
+        throw new Error(
+          `Tenant '${tenantName}' does not exist or is not properly configured in the Admin API`,
+          { cause: error }
+        );
       }
-      throw new Error(`Failed to create credentials: ${error.message}`);
+      throw new Error(`Failed to create credentials: ${error.message}`, { cause: error });
     }
   }
 }

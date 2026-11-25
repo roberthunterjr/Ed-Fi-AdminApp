@@ -10,7 +10,7 @@ import {
   MenuList,
   Text,
 } from '@chakra-ui/react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link as RouterLink } from 'react-router';
 import logoUrl from '../../assets/ed-fi-logo-light.svg';
 import { apiClient, useMe, useMyTeams } from '../api';
 import { useAsId } from './Nav';
@@ -23,6 +23,15 @@ export const AppBar = () => {
   const asId = useAsId();
   const teams = useMyTeams();
   const team = asId === undefined ? undefined : teams.data?.[asId];
+  const logoutUrl = `${apiClient.defaults.baseURL}/auth/logout`;
+
+  const logout = () => {
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = logoutUrl;
+    document.body.appendChild(form);
+    form.submit();
+  };
 
   return (
     <HStack
@@ -75,10 +84,7 @@ export const AppBar = () => {
           </MenuButton>
           <MenuList>
             <MenuItem
-              onClick={() => {
-                // This ensures proper logout from both AdminApp and Keycloak, then redirects to login page
-                window.location.href = `${apiClient.defaults.baseURL}/auth/logout`;
-              }}
+              onClick={logout}
             >
               Sign out
             </MenuItem>

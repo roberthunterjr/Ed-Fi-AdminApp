@@ -7,10 +7,11 @@ import {
 } from '@edanalytics/common-ui';
 import { useQuery } from '@tanstack/react-query';
 import omit from 'lodash/omit';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 import { odsQueries } from '../../api';
 import {
   AuthorizeComponent,
+  useOdsTerminology,
   useTeamEdfiTenantNavContextLoaded,
   VersioningHoc,
 } from '../../helpers';
@@ -19,7 +20,6 @@ import { OdsEdorgsTable } from './OdsEdorgsTable';
 import { ViewOds } from './ViewOds';
 import { useOdsActions } from './useOdsActions';
 import { OdsRowCountsTable } from './OdsRowCountsTable';
-import { useSyncEdOrgsAction } from './useSyncEdOrgsAction';
 
 export const OdsPage = () => {
   const params = useParams() as {
@@ -40,10 +40,10 @@ export const OdsPage = () => {
     status: ods?.status ?? null,
   });
   const edorgsActions = useEdorgsActions({ ods });
-  const syncEdOrgsActions = useSyncEdOrgsAction();
+  const terminology = useOdsTerminology();
   return (
     <PageTemplate
-      title={ods?.displayName || 'Ods'}
+      title={ods?.displayName || terminology.singular}
       actions={<PageActions actions={omit(actions, 'View')} />}
       customPageContentCard
     >
@@ -63,7 +63,7 @@ export const OdsPage = () => {
             }}
           >
             <PageContentCard>
-              <PageSectionActions actions={{ ...edorgsActions, ...syncEdOrgsActions }} />
+              <PageSectionActions actions={edorgsActions} />
               <ContentSection heading="Ed-Orgs">
                 <OdsEdorgsTable />
               </ContentSection>

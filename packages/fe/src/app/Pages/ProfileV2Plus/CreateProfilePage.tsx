@@ -8,14 +8,14 @@ import {
   Text,
   chakra,
 } from '@chakra-ui/react';
+import { ChangeEvent } from 'react';
 import { PageTemplate } from '@edanalytics/common-ui';
 import { PostProfileDtoV2, PostProfileDtoV3 } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { useQueryClient } from '@tanstack/react-query';
-import { noop } from '@tanstack/react-table';
+import noop from 'lodash/noop';
 import { useMemo, useState } from 'react';
 import { DefaultValues, Path, PathValue, useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { profileQueriesV2 } from '../../api';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
 import { useNavToParent, useTeamEdfiTenantNavContextLoaded } from '../../helpers';
@@ -41,7 +41,6 @@ function CreateProfileForm<D extends PostProfileDtoV2 | PostProfileDtoV3>(props:
   const { queries, PostDto } = props.config;
   const resolver = useMemo(() => classValidatorResolver(PostDto), [PostDto]);
 
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const goToView = (id: string | number) =>
     navigate(
@@ -77,8 +76,8 @@ function CreateProfileForm<D extends PostProfileDtoV2 | PostProfileDtoV3>(props:
       | string
       | undefined;
 
-  const handleFileChange = (e: any) => {
-    const file = e.target.files[0];
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
       reader.onload = (event) => {
@@ -112,10 +111,7 @@ function CreateProfileForm<D extends PostProfileDtoV2 | PostProfileDtoV3>(props:
                 { entity: data },
                 {
                   ...mutationErrCallback({ popGlobalBanner: popBanner, setFormError: setError }),
-                  onSuccess: (result) => {
-                    queryClient.invalidateQueries({ queryKey: ['me', 'profiles'] });
-                    goToView(result.id);
-                  },
+                  onSuccess: (result) => goToView(result.id),
                 }
               )
               .catch(noop)

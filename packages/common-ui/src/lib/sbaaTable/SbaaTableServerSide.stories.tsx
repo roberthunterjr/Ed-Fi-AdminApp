@@ -1,25 +1,20 @@
 import { Box, HStack } from '@chakra-ui/react';
-import { Meta } from '@storybook/react';
-import { ColumnFiltersState, RowData, SortingState, Table } from '@tanstack/react-table';
-import React, { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Meta } from '@storybook/react-vite';
+import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
+import React from 'react';
+import { useSearchParams } from 'react-router';
 import {
   SbaaTable,
   SbaaTableAdvancedButton,
   SbaaTableFilters,
   SbaaTablePagination,
+  SbaaTableFeatures,
   SbaaTableProviderServerSide,
   SbaaTableSearch,
 } from '.';
-import {
-  getColumnFilterParam,
-  getPaginationParams,
-  getSortParams,
-  setColumnFilterParam,
-} from '../dataTable';
+import { getColumnFilterParam, getPaginationParams, getSortParams } from '../dataTable';
 import { Person, makeData } from '../dataTable/storybook-helpers/helpers';
 import { SbaaTableProvider } from './SbaaTableProvider';
-import sortBy from 'lodash/sortBy';
 
 const meta: Meta<typeof SbaaTableProvider> = {
   title: 'SbaaTable-ServerSide',
@@ -71,10 +66,7 @@ export const Standard = ({ enableRowSelection }: { enableRowSelection: boolean }
   };
 
   const data = prepData(columnFilters, sortParams);
-  function getFacetedMinMaxValues<TData extends RowData = Person>(): (
-    table: Table<TData>,
-    columnId: string
-  ) => () => undefined | [number, number] {
+  function getFacetedMinMaxValues(): NonNullable<SbaaTableFeatures['facetedMinMaxValues']> {
     return (table, columnId) => {
       if (['firstName', 'lastName'].includes(columnId)) {
         return () => undefined;
@@ -90,11 +82,7 @@ export const Standard = ({ enableRowSelection }: { enableRowSelection: boolean }
       }
     };
   }
-  function getFacetedUniqueValues<TData extends RowData = Person>(): (
-    table: Table<TData>,
-    columnId: string
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ) => () => Map<any, number> {
+  function getFacetedUniqueValues(): NonNullable<SbaaTableFeatures['facetedUniqueValues']> {
     return (table, columnId) => {
       if (['firstName', 'lastName'].includes(columnId)) {
         const facetedData = prepData(

@@ -3,11 +3,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { getEntityManagerToken } from '@nestjs/typeorm';
 import { EdfiTenant, SbEnvironment } from '@edanalytics/models-server';
-import { EdorgType } from '@edanalytics/models';
+import { EdorgType, PostSbEnvironmentDto } from '@edanalytics/models';
 import { V1AdminApiVersionStrategy } from './v1-admin-api-version.strategy';
 import { AdminApiServiceV1, StartingBlocksServiceV1 } from '../teams/edfi-tenants/starting-blocks';
 import { ValidationHttpException } from '../utils';
 import * as syncOds from '../sb-sync/sync-ods';
+import axios, { AxiosResponse } from 'axios';
 
 jest.mock('../sb-sync/sync-ods');
 
@@ -52,7 +53,7 @@ describe('V1AdminApiVersionStrategy', () => {
         startingBlocks: false,
         adminApiUrl: 'https://api.test.com',
         odsApiDiscoveryUrl: 'https://ods.test.com',
-      } as any,
+      } as PostSbEnvironmentDto,
       odsApiMetaResponse: { version: '5.3' },
       tenantMode: 'SingleTenant',
     });
@@ -71,7 +72,7 @@ describe('V1AdminApiVersionStrategy', () => {
 
   it('applyOdsUrlUpdate returns an edfiHostname patch with the https:// protocol stripped', () => {
     const patch = strategy.applyOdsUrlUpdate(
-      { version: 'v1', values: { edfiHostname: 'old.test.com', adminApiUrl: 'https://api.test.com' } } as any,
+      { version: 'v1', values: { edfiHostname: 'old.test.com', adminApiUrl: 'https://api.test.com' } },
       'https://new.test.com'
     );
     expect(patch).toEqual({ edfiHostname: 'new.test.com' });
@@ -79,7 +80,7 @@ describe('V1AdminApiVersionStrategy', () => {
 
   it('applyOdsUrlUpdate also strips the http:// protocol', () => {
     const patch = strategy.applyOdsUrlUpdate(
-      { version: 'v1', values: { edfiHostname: 'old.test.com', adminApiUrl: 'https://api.test.com' } } as any,
+      { version: 'v1', values: { edfiHostname: 'old.test.com', adminApiUrl: 'https://api.test.com' } },
       'http://new.test.com'
     );
     expect(patch).toEqual({ edfiHostname: 'new.test.com' });
@@ -106,6 +107,24 @@ describe('V1AdminApiVersionStrategy', () => {
     ).resolves.toBeUndefined();
   });
 
+  it.each([
+    ['a trailing slash', 'https://localhost/odsv6-adminv1-adminapi/'],
+    ['repeated trailing slashes', 'https://localhost/odsv6-adminv1-adminapi//'],
+  ])('createClientCredentials does not produce a double slash when adminApiUrl has %s', async (_case, adminApiUrl) => {
+    const postSpy = jest.spyOn(axios, 'post').mockResolvedValue({ status: 200 } as unknown as AxiosResponse);
+
+    await (
+      strategy as unknown as { createClientCredentials: (url: string) => Promise<unknown> }
+    ).createClientCredentials(adminApiUrl);
+
+    expect(postSpy).toHaveBeenCalledWith(
+      'https://localhost/odsv6-adminv1-adminapi/connect/register',
+      expect.any(String),
+      expect.any(Object)
+    );
+    postSpy.mockRestore();
+  });
+
   describe('dispatchSync', () => {
     it('throws if createSbEnvironmentDto is omitted', async () => {
       await expect(strategy.dispatchSync({} as SbEnvironment)).rejects.toThrow(
@@ -115,7 +134,7 @@ describe('V1AdminApiVersionStrategy', () => {
 
     it('throws ValidationHttpException when no tenants are provided', async () => {
       await expect(
-        strategy.dispatchSync({ id: 1 } as SbEnvironment, { tenants: [] } as any)
+        strategy.dispatchSync({ id: 1 } as SbEnvironment, { tenants: [] } as PostSbEnvironmentDto)
       ).rejects.toThrow(ValidationHttpException);
     });
 
@@ -123,11 +142,22 @@ describe('V1AdminApiVersionStrategy', () => {
       const savedTenant = { id: 10, name: 'tenant-a', sbEnvironmentId: 1 };
       edfiTenantsRepository.find.mockResolvedValue([]);
       edfiTenantsRepository.save.mockResolvedValue(savedTenant);
-      jest.spyOn(strategy as any, 'createClientCredentials').mockResolvedValue({
-        clientId: 'client_1',
-        clientSecret: 'secret',
-        displayName: 'AdminApp-v4-abcd',
-      });
+      jest
+        .spyOn(
+          strategy as unknown as {
+            createClientCredentials: () => Promise<{
+              clientId: string;
+              clientSecret: string;
+              displayName: string;
+            }>;
+          },
+          'createClientCredentials'
+        )
+        .mockResolvedValue({
+          clientId: 'client_1',
+          clientSecret: 'secret',
+          displayName: 'AdminApp-v4-abcd',
+        });
       const persistSyncTenantSpy = jest
         .spyOn(syncOds, 'persistSyncTenant')
         .mockResolvedValue(undefined);
@@ -142,7 +172,7 @@ describe('V1AdminApiVersionStrategy', () => {
               odss: [{ id: 5, name: 'ODS One', dbName: 'ods_one_db', allowedEdOrgs: '100,200' }],
             },
           ],
-        } as any
+        } as PostSbEnvironmentDto
       );
 
       expect(result).toEqual({ kind: 'inline' });

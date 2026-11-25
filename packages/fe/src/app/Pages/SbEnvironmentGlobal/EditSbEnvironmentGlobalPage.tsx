@@ -14,7 +14,7 @@ import {
 import { Icons, PageTemplate } from '@edanalytics/common-ui';
 import { PutSbEnvironmentDto, PostSbEnvironmentTenantDTO } from '@edanalytics/models';
 import { useForm } from 'react-hook-form';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
 import { sbEnvironmentQueriesGlobal, sbEnvironmentQueries } from '../../api';
@@ -103,7 +103,6 @@ export const EditSbEnvironmentGlobalPage = () => {
   const formValues = watch(); // Watch all form values
   const tenants = (formValues.tenants || []) as (PostSbEnvironmentTenantDTO & { id?: number })[];
   const isMultitenant = formValues.isMultitenant || false;
-  const originalVersion = sbEnvironment?.version; // Store original version for validation
   const originalOdsVersion = sbEnvironment?.odsApiVersion ?? ''; // Store original version for validation
 
   // Update form when data loads - use reset() for proper form initialization

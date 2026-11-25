@@ -1,8 +1,12 @@
 import 'reflect-metadata';
-import { EntityManager, Repository } from 'typeorm';
-import { EdfiTenant, Edorg, Ods } from '@edanalytics/models-server';
-import { EdorgType } from '@edanalytics/models';
-import { computeOdsListDeltas, SyncableOds } from './sync-ods';
+import { EntityManager, In, Repository } from 'typeorm';
+import { CertificationRun, EdfiTenant, Edorg, Ods } from '@edanalytics/models-server';
+import {
+  computeOdsListDeltas,
+  persistSyncDeleteOds,
+  persistSyncTenant,
+  SyncableOds,
+} from './sync-ods';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -20,15 +24,6 @@ const makeOds = (overrides: Partial<Ods>): Ods => ({
   sbEnvironmentId: 10,
   ...overrides,
 } as unknown as Ods);
-
-const makeEdorg = (overrides: Partial<Edorg>): Edorg =>
-  ({
-    id: 1,
-    educationOrganizationId: 255901,
-    nameOfInstitution: 'School',
-    discriminator: EdorgType['edfi.LocalEducationAgency'],
-    ...overrides,
-  } as unknown as Edorg);
 
 const makeEntityManager = (createdOds: Partial<Ods> = {}): jest.Mocked<EntityManager> => {
   const odsRepo = {
@@ -106,44 +101,44 @@ describe('computeOdsListDeltas — id-based ODS (non-SB V1 / V2)', () => {
   });
 
   it('updates an existing ODS when status changes', () => {
-    const existingOds = makeOds({ id: 1, odsInstanceId: 5, odsInstanceName: 'ODS', dbName: 'ods_db', status: 'active' } as any);
+    const existingOds = makeOds({ id: 1, odsInstanceId: 5, odsInstanceName: 'ODS', dbName: 'ods_db', status: 'active' });
     const incoming: SyncableOds[] = [{ id: 5, name: 'ODS', dbName: 'ods_db', status: 'inactive' }];
     const em = makeEntityManager();
 
     const result = computeOdsListDeltas(incoming, [existingOds], tenant, em);
 
     expect(result.update).toHaveLength(1);
-    expect((result.update[0] as any).status).toBe('inactive');
+    expect(result.update[0].status).toBe('inactive');
     expect(result.insert).toHaveLength(0);
   });
 
   it('updates an existing ODS when databaseTemplate changes', () => {
-    const existingOds = makeOds({ id: 1, odsInstanceId: 5, odsInstanceName: 'ODS', dbName: 'ods_db', databaseTemplate: 'template_a' } as any);
+    const existingOds = makeOds({ id: 1, odsInstanceId: 5, odsInstanceName: 'ODS', dbName: 'ods_db', databaseTemplate: 'template_a' });
     const incoming: SyncableOds[] = [{ id: 5, name: 'ODS', dbName: 'ods_db', databaseTemplate: 'template_b' }];
     const em = makeEntityManager();
 
     const result = computeOdsListDeltas(incoming, [existingOds], tenant, em);
 
     expect(result.update).toHaveLength(1);
-    expect((result.update[0] as any).databaseTemplate).toBe('template_b');
+    expect(result.update[0].databaseTemplate).toBe('template_b');
   });
 
   it('updates an existing ODS when databaseName changes', () => {
-    const existingOds = makeOds({ id: 1, odsInstanceId: 5, odsInstanceName: 'ODS', dbName: 'ods_db', databaseName: 'db_old' } as any);
+    const existingOds = makeOds({ id: 1, odsInstanceId: 5, odsInstanceName: 'ODS', dbName: 'ods_db', databaseName: 'db_old' });
     const incoming: SyncableOds[] = [{ id: 5, name: 'ODS', dbName: 'ods_db', databaseName: 'db_new' }];
     const em = makeEntityManager();
 
     const result = computeOdsListDeltas(incoming, [existingOds], tenant, em);
 
     expect(result.update).toHaveLength(1);
-    expect((result.update[0] as any).databaseName).toBe('db_new');
+    expect(result.update[0].databaseName).toBe('db_new');
   });
 
   it('produces no delta when all new fields are unchanged', () => {
     const existingOds = makeOds({
       id: 1, odsInstanceId: 5, odsInstanceName: 'ODS', dbName: 'ods_db',
       status: 'active', databaseTemplate: 'template_a', databaseName: 'db_one',
-    } as any);
+    });
     const incoming: SyncableOds[] = [{
       id: 5, name: 'ODS', dbName: 'ods_db',
       status: 'active', databaseTemplate: 'template_a', databaseName: 'db_one',
@@ -161,7 +156,7 @@ describe('computeOdsListDeltas — id-based ODS (non-SB V1 / V2)', () => {
     const existingOds = makeOds({
       id: 1, odsInstanceId: 5, odsInstanceName: 'ODS', dbName: 'ods_db',
       status: null, databaseTemplate: null, databaseName: null, instanceManageId: null,
-    } as any);
+    });
     const incoming: SyncableOds[] = [{ id: 5, name: 'ODS', dbName: 'ods_db' }]; // fields absent
     const em = makeEntityManager();
 
@@ -175,14 +170,14 @@ describe('computeOdsListDeltas — id-based ODS (non-SB V1 / V2)', () => {
   it('updates an existing ODS when instanceManageId changes', () => {
     const existingOds = makeOds({
       id: 1, odsInstanceId: 5, odsInstanceName: 'ODS', dbName: 'ods_db', instanceManageId: 100,
-    } as any);
+    });
     const incoming: SyncableOds[] = [{ id: 5, name: 'ODS', dbName: 'ods_db', instanceManageId: 200 }];
     const em = makeEntityManager();
 
     const result = computeOdsListDeltas(incoming, [existingOds], tenant, em);
 
     expect(result.update).toHaveLength(1);
-    expect((result.update[0] as any).instanceManageId).toBe(200);
+    expect(result.update[0].instanceManageId).toBe(200);
     expect(result.insert).toHaveLength(0);
     expect(result.delete).toHaveLength(0);
   });
@@ -263,7 +258,7 @@ describe('computeOdsListDeltas — dbName-based ODS (SB V1 Lambda)', () => {
     const existingOds = makeOds({
       id: 3, odsInstanceId: null, odsInstanceName: null, dbName: 'ods_alpha',
       status: null, databaseTemplate: null, databaseName: null, instanceManageId: null,
-    } as any);
+    });
     const incoming: SyncableOds[] = [{ id: null, name: null, dbName: 'ods_alpha' }]; // new fields absent
     const em = makeEntityManager();
 
@@ -297,5 +292,83 @@ describe('computeOdsListDeltas — edge cases', () => {
     const result = computeOdsListDeltas(incoming, [], makeTenant(), em);
 
     expect(result.insert).toHaveLength(2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// MSSQL: certification_run.odsId does not cascade, so runs go first
+// ---------------------------------------------------------------------------
+
+const makeRecordingEntityManager = (odsRows: Partial<Ods>[] = []) => {
+  const repos: Record<string, Record<string, jest.Mock>> = {
+    [Ods.name]: {
+      find: jest.fn().mockResolvedValue(odsRows),
+      save: jest.fn(async (value) => value),
+      delete: jest.fn().mockResolvedValue({ affected: 1 }),
+      create: jest.fn((value) => value),
+    },
+    [Edorg.name]: {
+      find: jest.fn().mockResolvedValue([]),
+      save: jest.fn(async (value) => value),
+      delete: jest.fn().mockResolvedValue({ affected: 0 }),
+    },
+    [CertificationRun.name]: { delete: jest.fn().mockResolvedValue({ affected: 1 }) },
+  };
+  const em = {
+    getRepository: jest.fn((entity: { name: string }) => repos[entity.name]),
+  } as unknown as EntityManager;
+  return { em, repos };
+};
+
+const calledBefore = (first: jest.Mock, second: jest.Mock) =>
+  first.mock.invocationCallOrder[0] < second.mock.invocationCallOrder[0];
+
+describe('persistSyncTenant - removed ODS', () => {
+  it('deletes the removed ODS certification runs before the ODS rows', async () => {
+    const { em, repos } = makeRecordingEntityManager([
+      makeOds({ id: 42, odsInstanceId: 7 }),
+      makeOds({ id: 43, odsInstanceId: 8 }),
+    ]);
+
+    await persistSyncTenant({
+      em,
+      edfiTenant: makeTenant(),
+      odss: [{ id: 8, name: 'kept', dbName: 'ods_db' }],
+    });
+
+    expect(repos[CertificationRun.name].delete).toHaveBeenCalledWith({ odsId: In([42]) });
+    expect(repos[Ods.name].delete).toHaveBeenCalledWith([42]);
+    expect(calledBefore(repos[CertificationRun.name].delete, repos[Ods.name].delete)).toBe(
+      true,
+    );
+  });
+
+  it('leaves certification runs alone when no ODS is removed', async () => {
+    const { em, repos } = makeRecordingEntityManager([makeOds({ id: 43, odsInstanceId: 8 })]);
+
+    await persistSyncTenant({
+      em,
+      edfiTenant: makeTenant(),
+      odss: [{ id: 8, name: 'kept', dbName: 'ods_db' }],
+    });
+
+    expect(repos[CertificationRun.name].delete).not.toHaveBeenCalled();
+  });
+});
+
+describe('persistSyncDeleteOds', () => {
+  it('deletes the ODS certification runs before the ODS row', async () => {
+    const { em, repos } = makeRecordingEntityManager();
+
+    await persistSyncDeleteOds({
+      em,
+      edfiTenant: makeTenant(),
+      ods: makeOds({ id: 42 }),
+    });
+
+    expect(repos[CertificationRun.name].delete).toHaveBeenCalledWith({ odsId: In([42]) });
+    expect(calledBefore(repos[CertificationRun.name].delete, repos[Ods.name].delete)).toBe(
+      true,
+    );
   });
 });

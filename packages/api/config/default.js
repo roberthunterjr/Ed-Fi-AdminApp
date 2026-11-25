@@ -1,4 +1,9 @@
-const defer = require('config/defer').deferConfig;
+let defer;
+try {
+  ({ deferConfig: defer } = require('config/defer'));
+} catch {
+  ({ deferConfig: defer } = require('config/lib/defer'));
+}
 const { SecretsManagerClient, GetSecretValueCommand } = require('@aws-sdk/client-secrets-manager');
 
 // Test secret retrieval locally if you want by adding creds to the client:
@@ -27,33 +32,36 @@ module.exports = {
   // Admin API EdOrg refresh polling
   ADMINAPI_REFRESH_POLL_ATTEMPTS: 10,
   ADMINAPI_REFRESH_POLL_INTERVAL_MS: 5000,
+  // Admin API datastore create/delete job tracking (720 x 5s = 60 min)
+  ADMINAPI_DATASTORE_JOB_POLL_INTERVAL_MS: 5000,
+  ADMINAPI_DATASTORE_JOB_POLL_ATTEMPTS: 720,
+  // How many datastore jobs one API instance tracks at once
+  ADMINAPI_DATASTORE_JOB_CONCURRENCY: 5,
   TYPEORM_LOGGING: undefined,
   // TypeORM database resilience configuration
   TYPEORM_RETRY_ATTEMPTS: 3,
   TYPEORM_RETRY_DELAY: 3000,
-  AUTH0_CONFIG_SECRET: defer(function () {
+  AUTH0_CONFIG_SECRET: defer(async function () {
     if (this.AWS_AUTH0_CONFIG_SECRET) {
-      return new Promise(async (r) => {
-        const secretsClient = new SecretsManagerClient({
-          region: this.AWS_REGION,
-        });
-        const secretValueRaw = await secretsClient.send(
-          new GetSecretValueCommand({
-            SecretId: this.AWS_AUTH0_CONFIG_SECRET,
-          })
-        );
-        if (secretValueRaw.SecretString === undefined) {
-          throw new Error('No client config values defined for auth0 when requesting secrets');
-        }
-
-        const secret = JSON.parse(secretValueRaw.SecretString);
-        r({
-          ISSUER: secret.ISSUER,
-          CLIENT_ID: secret.CLIENT_ID,
-          CLIENT_SECRET: secret.CLIENT_SECRET,
-          MACHINE_AUDIENCE: secret.MACHINE_AUDIENCE,
-        });
+      const secretsClient = new SecretsManagerClient({
+        region: this.AWS_REGION,
       });
+      const secretValueRaw = await secretsClient.send(
+        new GetSecretValueCommand({
+          SecretId: this.AWS_AUTH0_CONFIG_SECRET,
+        })
+      );
+      if (secretValueRaw.SecretString === undefined) {
+        throw new Error('No client config values defined for auth0 when requesting secrets');
+      }
+
+      const secret = JSON.parse(secretValueRaw.SecretString);
+      return {
+        ISSUER: secret.ISSUER,
+        CLIENT_ID: secret.CLIENT_ID,
+        CLIENT_SECRET: secret.CLIENT_SECRET,
+        MACHINE_AUDIENCE: secret.MACHINE_AUDIENCE,
+      };
     } else {
       return { ...this.AUTH0_CONFIG_SECRET_VALUE };
     }
@@ -93,7 +101,17 @@ module.exports = {
           MSSQL_DB_PORT,
           MSSQL_DB_DATABASE,
         } = this.DB_SECRET_VALUE;
-        const connString = `mssql://${MSSQL_DB_USERNAME}:${MSSQL_DB_PASSWORD}@${MSSQL_DB_HOST}:${MSSQL_DB_PORT}/${MSSQL_DB_DATABASE}?encrypt=${this.DB_SSL}&trustServerCertificate=${this.DB_TRUST_CERTIFICATE}`;
+        // Percent-encode anything that carries user-chosen characters. SQL Server's password
+        // complexity rules push operators towards '@', '#', '!' and friends, and interpolating
+        // those raw produces a URL that parses wrongly: '@' splits the authority in the wrong
+        // place and '#' truncates at the fragment. Consumers decode -- TypeORM's
+        // DriverUtils already calls decodeURIComponent on the credentials, so without encoding
+        // here it decodes a value that was never encoded and throws outright on a '%'.
+        const connString = `mssql://${encodeURIComponent(MSSQL_DB_USERNAME)}:${encodeURIComponent(
+          MSSQL_DB_PASSWORD
+        )}@${MSSQL_DB_HOST}:${MSSQL_DB_PORT}/${encodeURIComponent(
+          MSSQL_DB_DATABASE
+        )}?encrypt=${this.DB_SSL}&trustServerCertificate=${this.DB_TRUST_CERTIFICATE}`;
 
         return connString;
       }
@@ -143,6 +161,33 @@ module.exports = {
     }
     return out;
   }),
+  SESSION_SECRET: defer(function () {
+    let out;
+    if (this.AWS_SESSION_SECRET) {
+      const secretsClient = new SecretsManagerClient({
+        region: this.AWS_REGION,
+      });
+      out = secretsClient
+        .send(
+          new GetSecretValueCommand({
+            SecretId: this.AWS_SESSION_SECRET,
+          })
+        )
+        .then((secretValueRaw) => {
+          if (secretValueRaw.SecretString === undefined) {
+            throw new Error('No client config values defined for the session secret when requesting secrets');
+          }
+
+          const secret = JSON.parse(secretValueRaw.SecretString);
+          return Array.isArray(secret) ? secret : [secret];
+        });
+    } else {
+      // locally we expect plain (non-promise) values.
+      const value = this.SESSION_SECRET_VALUE;
+      out = Array.isArray(value) ? value : [value];
+    }
+    return out;
+  }),
   USE_YOPASS: false,
   WHITELISTED_REDIRECTS: [this.FE_URL],
   MY_URL: (string = ''),
@@ -152,6 +197,7 @@ module.exports = {
   OPENAPI_TITLE: 'Starting Blocks Admin App',
   OPENAPI_DESCRIPTION: 'OpenAPI spec for the EA Starting Blocks admin application.',
   EDFI_URLS_TIMEOUT_MS: 5000, // 5 seconds
+  OIDC_DISCOVERY_TIMEOUT_MS: 10000, // 10 seconds
 
   // The time to live in milliseconds
   RATE_LIMIT_TTL: 60000,
@@ -167,8 +213,14 @@ module.exports = {
   // Set the _minimum_ log level. This uses NestJs logging, so the allowed values are: verbose, debug, log, warn, error, fatal
   LOG_LEVEL: 'log',
 
+  // Audit logging
+  AUDIT_LOGGING_ENABLED: true, // Master switch for audit logging
+
   // Certification artifact configuration
+  CERT_ENABLED: false, // Master switch for the certification runtime/catalog sync at API startup
   CERT_BRUNO_SRC_REF: 'v2.1.0', // Tag name or commit ref
-  CERT_BRUNO_SRC_CHECKSUM: '71840f51f464c60d7b90c7bbf08d9be039df291d51dd69085ffc4703b98f11e6', // SHA-256 checksum of the artifact zip file for integrity verification
+  CERT_BRUNO_SRC_CHECKSUM: '72eaf14f4f95dc8088b04db79f46d693fb3a34356056c792100d014a374835d5', // SHA-256 checksum of the artifact zip file for integrity verification
   CERT_BRUNO_ON_DOWNLOAD_ERROR: 'error', // 'error' | 'warning' // Whether to error out or just warn if there's a problem downloading or initializing the certification artifact. Note that if set to 'warning' and there's a problem with the certification artifact, any API routes depending on it will fail at runtime when they attempt to use the artifact.
+  CERT_BRUNO_RUN_TIMEOUT_MS: 45000, // Kill a certification step run after this many milliseconds. Must stay below the reverse proxy read timeout (nginx default 60s) since discovery and workspace setup run before Bruno
+  CERT_BRUNO_MAX_CONCURRENT_RUNS: 2, // Simultaneous certification step runs per API instance
 };

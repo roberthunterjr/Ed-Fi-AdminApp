@@ -24,7 +24,12 @@ declare module 'config' {
   interface IConfig {
     ENABLE_OPEN_API: boolean;
     AWS_DB_SECRET?: string | undefined;
-    DB_SECRET_VALUE: never;
+    /** Locally configured DB connection settings. Undefined when the DB secret comes from AWS Secrets Manager. */
+    DB_SECRET_VALUE?: {
+      DB_PASSWORD?: string;
+      MSSQL_DB_PASSWORD?: string;
+      [key: string]: unknown;
+    };
     /**
      * Format: `postgres://username@host:port/db?password=password&sslmode=ssl`
      */
@@ -43,16 +48,22 @@ declare module 'config' {
     DB_ENCRYPTION_SECRET_VALUE: never;
     DB_ENCRYPTION_SECRET: IDbEncryptionSecret | Promise<IDbEncryptionSecret>;
 
+    /** AWS Secrets Manager secret id holding an array of session-signing secrets, newest first */
+    AWS_SESSION_SECRET?: string | undefined;
+    SESSION_SECRET_VALUE: never;
+    /** Array of session-signing secrets, newest first. Only the first signs new cookies; the rest remain valid to support rotation. */
+    SESSION_SECRET: string[] | Promise<string[]>;
+
     AWS_REGION?: string | undefined;
     DB_ENGINE: 'mssql' | 'pgsql';
-    DB_SSL: boolean;
-    DB_TRUST_CERTIFICATE: boolean;
+    DB_SSL: boolean | 'true' | 'false';
+    DB_TRUST_CERTIFICATE: boolean | 'true' | 'false';
     DB_TTL_IN_MINUTES: number;
     DB_RUN_MIGRATIONS: boolean;
     DB_SYNCHRONIZE: boolean;
     FE_URL: string;
     MY_URL: string;
-    USE_YOPASS: boolean;
+    USE_YOPASS: boolean | 'true' | 'false';
     YOPASS_URL: string;
     API_PORT: number;
     SB_SYNC_CRON: string;
@@ -60,6 +71,12 @@ declare module 'config' {
     ADMINAPI_REFRESH_POLL_ATTEMPTS: number;
     /** Milliseconds to wait between EdOrg refresh job poll attempts (default: 5000) */
     ADMINAPI_REFRESH_POLL_INTERVAL_MS: number;
+    /** Milliseconds between polls of an Admin API datastore create/delete job (default: 5000) */
+    ADMINAPI_DATASTORE_JOB_POLL_INTERVAL_MS: number;
+    /** Max poll attempts for an Admin API datastore create/delete job (default: 720, i.e. 60 min) */
+    ADMINAPI_DATASTORE_JOB_POLL_ATTEMPTS: number;
+    /** Datastore jobs one API instance tracks at once (default: 5) */
+    ADMINAPI_DATASTORE_JOB_CONCURRENCY: number;
 
     SAMPLE_OIDC_CONFIG?: {
       issuer: string;
@@ -79,14 +96,31 @@ declare module 'config' {
     MY_URL_API_PATH: string;
     OPENAPI_TITLE: string;
     OPENAPI_DESCRIPTION: string;
+    OPEN_API: boolean;
     EDFI_URLS_TIMEOUT_MS: number;
+
+    /** Per-provider OIDC discovery timeout in milliseconds (default: 10000) */
+    OIDC_DISCOVERY_TIMEOUT_MS: number;
 
     RATE_LIMIT_TTL: number; // The time to live in milliseconds
     RATE_LIMIT_LIMIT: number; // The maximum number of requests within the ttl
 
     USE_PKCE: boolean;
 
+    SSL_VERIFICATION: boolean | 'true' | 'false';
+
     LOG_LEVEL: LogLevel;
+
+    AUDIT_LOGGING_ENABLED?: boolean | 'true' | 'false';
+
+    CERT_ENABLED?: boolean | 'true' | 'false';
+    CERT_BRUNO_SRC_REF?: string;
+    CERT_BRUNO_SRC_CHECKSUM?: string;
+    CERT_BRUNO_ON_DOWNLOAD_ERROR?: 'error' | 'warning';
+    /** Kill a certification step run after this many ms (env vars arrive as strings). */
+    CERT_BRUNO_RUN_TIMEOUT_MS: number | string;
+    /** Simultaneous certification step runs per API instance (env vars arrive as strings). */
+    CERT_BRUNO_MAX_CONCURRENT_RUNS: number | string;
 
     /** Polling interval for MSSQL job queue in milliseconds (default: 1000) */
     MSSQL_JOB_POLL_MS?: number;

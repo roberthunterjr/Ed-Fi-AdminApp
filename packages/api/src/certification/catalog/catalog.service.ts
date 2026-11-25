@@ -4,12 +4,13 @@ import { DataSource, Repository } from 'typeorm';
 import * as fs from 'fs';
 import * as path from 'path';
 import {
-  AreaCatalog,
+  DomainCatalog,
   CatalogVersion,
   ScenarioCatalog,
   StepCatalog,
   StepParameterCatalog,
 } from '@edanalytics/models-server';
+import { parseInputParams, parseQueryParams } from '../runner/bru-params';
 
 interface ParsedParam {
   name: string;
@@ -19,6 +20,7 @@ interface ParsedParam {
 
 interface ParsedStep {
   stepName: string;
+  fileName: string;
   displayName: string | null;
   seq: number;
   stepType: string;
@@ -32,7 +34,7 @@ interface ParsedScenario {
   steps: ParsedStep[];
 }
 
-interface ParsedArea {
+interface ParsedDomain {
   name: string;
   displayName: string | null;
   displayOrder: number;
@@ -105,7 +107,7 @@ export class CatalogService {
     }
 
     this.logger.log(`Syncing catalog for ${artifactVersion}/${dataStandardVersion}...`);
-    const areas = this.parseAreas(versionRoot);
+    const domains = this.parseDomains(versionRoot);
 
     await this.dataSource.transaction(async (manager) => {
       // Deactivate all currently active versions for this data standard
@@ -127,19 +129,19 @@ export class CatalogService {
       });
       await manager.save(CatalogVersion, catalogVersion);
 
-      for (const area of areas) {
-        const areaCatalog = manager.create(AreaCatalog, {
+      for (const domain of domains) {
+        const domainCatalog = manager.create(DomainCatalog, {
           catalogVersionId: catalogVersion.catalogVersionId,
-          name: area.name,
-          displayName: area.displayName,
-          displayOrder: area.displayOrder,
+          name: domain.name,
+          displayName: domain.displayName,
+          displayOrder: domain.displayOrder,
           isEnabled: true,
         });
-        await manager.save(AreaCatalog, areaCatalog);
+        await manager.save(DomainCatalog, domainCatalog);
 
-        for (const scenario of area.scenarios) {
+        for (const scenario of domain.scenarios) {
           const scenarioCatalog = manager.create(ScenarioCatalog, {
-            areaId: areaCatalog.areaId,
+            domainId: domainCatalog.domainId,
             name: scenario.name,
             displayName: scenario.displayName,
             displayOrder: scenario.displayOrder,
@@ -151,6 +153,7 @@ export class CatalogService {
             const stepCatalog = manager.create(StepCatalog, {
               scenarioId: scenarioCatalog.scenarioId,
               stepName: step.stepName,
+              fileName: step.fileName,
               displayName: step.displayName,
               stepType: step.stepType,
               displayOrder: step.seq,
@@ -174,7 +177,7 @@ export class CatalogService {
     });
 
     this.logger.log(
-      `Catalog sync complete for ${artifactVersion}/${dataStandardVersion}: ${areas.length} areas`
+      `Catalog sync complete for ${artifactVersion}/${dataStandardVersion}: ${domains.length} domains`
     );
   }
 
@@ -182,31 +185,31 @@ export class CatalogService {
   // Private — Bruno artifact parsing
   // ---------------------------------------------------------------------------
 
-  private parseAreas(versionRoot: string): ParsedArea[] {
+  private parseDomains(versionRoot: string): ParsedDomain[] {
     return fs
       .readdirSync(versionRoot, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name)
       .sort()
-      .map((areaName, areaIdx) => {
-        const meta = this.parseMeta(path.join(versionRoot, areaName, 'folder.bru'));
+      .map((domainName, domainIdx) => {
+        const meta = this.parseMeta(path.join(versionRoot, domainName, 'folder.bru'));
         return {
-          name: areaName,
+          name: domainName,
           displayName: meta.name,
-          displayOrder: meta.seq ?? areaIdx + 1,
-          scenarios: this.parseScenarios(path.join(versionRoot, areaName)),
+          displayOrder: meta.seq ?? domainIdx + 1,
+          scenarios: this.parseScenarios(path.join(versionRoot, domainName)),
         };
       });
   }
 
-  private parseScenarios(areaPath: string): ParsedScenario[] {
+  private parseScenarios(domainPath: string): ParsedScenario[] {
     return fs
-      .readdirSync(areaPath, { withFileTypes: true })
+      .readdirSync(domainPath, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name)
       .sort()
       .map((scenarioName, scenarioIdx) => {
-        const scenarioPath = path.join(areaPath, scenarioName);
+        const scenarioPath = path.join(domainPath, scenarioName);
         const meta = this.parseMeta(path.join(scenarioPath, 'folder.bru'));
         const stepTypeMap = this.parseStepTypeMap(path.join(scenarioPath, 'folder.bru'));
         return {
@@ -236,6 +239,7 @@ export class CatalogService {
         return {
           stepName: metaName,
           displayName: metaName,
+          fileName: stepFile,
           seq,
           stepType,
           params: this.extractParams(content, stepType),
@@ -287,54 +291,16 @@ export class CatalogService {
     ];
   }
 
-  private extractQueryParamsBlock(bruContent: string): string | null {
-    const startMatch = /^params:query\s*\{/m.exec(bruContent);
-    if (!startMatch) return null;
-
-    const startBraceIndex = startMatch.index + startMatch[0].lastIndexOf('{');
-    let depth = 1;
-
-    for (let i = startBraceIndex + 1; i < bruContent.length; i++) {
-      const ch = bruContent[i];
-      if (ch === '{') depth++;
-      if (ch === '}') depth--;
-
-      if (depth === 0) {
-        return bruContent.slice(startBraceIndex + 1, i);
-      }
-    }
-
-    return null;
-  }
-
   /**
    * `input` params — lines in `params:query` with `[ENTER ...]` values.
    * These are filled in directly by the user.
    */
   private extractInputParams(bruContent: string): ParsedParam[] {
-    const paramsBlock = this.extractQueryParamsBlock(bruContent);
-    if (!paramsBlock) return [];
-
-    const params: ParsedParam[] = [];
-    for (const line of paramsBlock.split('\n')) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('#')) continue;
-      const colonIdx = trimmed.indexOf(':');
-      if (colonIdx === -1) continue;
-
-      const name = trimmed.slice(0, colonIdx).trim();
-      const value = trimmed.slice(colonIdx + 1).trim();
-
-      if (/^\[ENTER/i.test(value)) {
-        const description =
-          value
-            .replace(/^\[ENTER[\s_]*/i, '')
-            .replace(/]$/, '')
-            .trim() || null;
-        params.push({ name, type: 'input', description });
-      }
-    }
-    return params;
+    return parseInputParams(bruContent).map(({ name, description }) => ({
+      name,
+      type: 'input',
+      description,
+    }));
   }
 
   /**
@@ -343,29 +309,13 @@ export class CatalogService {
    * from a prior step result and injects the encoded value.
    */
   private extractContextParams(bruContent: string): ParsedParam[] {
-    const paramsBlock = this.extractQueryParamsBlock(bruContent);
-    if (!paramsBlock) return [];
-
-    const params: ParsedParam[] = [];
-    for (const line of paramsBlock.split('\n')) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('#')) continue;
-      const colonIdx = trimmed.indexOf(':');
-      if (colonIdx === -1) continue;
-
-      const name = trimmed.slice(0, colonIdx).trim();
-      const value = trimmed.slice(colonIdx + 1).trim();
-
-      if (/^\{\{/.test(value)) {
-        const varName = value.replace(/^\{\{|\}\}$/g, '').trim();
-        params.push({
-          name,
-          type: 'context',
-          description: `Resolved from Bruno context variable: ${varName}`,
-        });
-      }
-    }
-    return params;
+    return parseQueryParams(bruContent)
+      .filter(({ value }) => value.startsWith('{{'))
+      .map(({ name, value }) => ({
+        name,
+        type: 'context',
+        description: `Resolved from Bruno context variable: ${value.replace(/^\{\{|\}\}$/g, '').trim()}`,
+      }));
   }
 
   /**

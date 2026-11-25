@@ -13,6 +13,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { AuditDelete } from '../../../audit/audit-delete.decorator';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -74,8 +75,8 @@ export class EdorgsController {
   })
   async findOne(
     @Param('edorgId', new ParseIntPipe()) edorgId: number,
-    @Param('teamId', new ParseIntPipe()) teamId: number,
-    @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number
+    @Param('teamId', new ParseIntPipe()) _teamId: number,
+    @Param('edfiTenantId', new ParseIntPipe()) _edfiTenantId: number
   ) {
     return toGetEdorgDto(await this.edorgService.findOne(edorgId));
   }
@@ -134,9 +135,10 @@ export class EdorgsController {
     return this.edorgService.add(sbEnvironment, edfiTenant, dto);
   }
 
-  @SbVersion('v2')
+  @SbVersion('v2', 'v3')
   @Operation('Deleting edorgs')
   @Delete(':edorgId')
+  @AuditDelete(Edorg, 'edorgId')
   @Authorize({
     privilege: EDORG_PRIVILEGES.DELETE,
     subject: {
@@ -171,7 +173,7 @@ export class EdorgsController {
 
     const edorg = await this.edorgsRepository.findOne({
       where: { edfiTenantId, id: edorgId },
-      relations: ['ods'],
+      relations: { ods: true },
     });
     if (edorg === null) {
       throw new NotFoundException();
@@ -192,24 +194,5 @@ export class EdorgsController {
       ods.odsInstanceName,
       String(edorg.educationOrganizationId)
     );
-  }
-
-  @SbVersion('v2')
-  @Post('sync-edorgs')
-  @Authorize({
-    privilege: EDORG_PRIVILEGES.READ,
-    subject: {
-      id: '__filtered__',
-      edfiTenantId: 'edfiTenantId',
-      teamId: 'teamId',
-    },
-  })
-  async syncEdOrgs(
-    @Param('teamId', new ParseIntPipe()) teamId: number,
-    @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number,
-    @ReqEdfiTenant() edfiTenant: EdfiTenant,
-    @ReqSbEnvironment() sbEnvironment: SbEnvironment
-  ) {
-    return this.edorgService.syncAllEdOrgs(sbEnvironment, edfiTenant);
   }
 }
