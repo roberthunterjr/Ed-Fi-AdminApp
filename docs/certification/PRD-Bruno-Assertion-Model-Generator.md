@@ -1,7 +1,7 @@
 # Bruno Assertion Model Generator PRD
 
 **Status:** Draft for review \
-**Owner:** _TBD_ \
+**Owner:** Robert H, Stephen F. \
 **Primary audience:** The team building the generator, and the Admin App team
 that consumes its output. \
 **Companion PRDs:** [Admin App 4.2](../PRD-AdminApp-v4.2.md),
@@ -12,9 +12,6 @@ that consumes its output. \
 the detail and worked examples (Vendors B, C and D). \
 **Supersedes:** In-platform Assessments validation (MVP PRD FR9, §9.1) and the
 mapping validation report as a run gate (Certification PRD Revision 5, D32–D36).
-
-> Drafted with AI assistance. Review before relying on it, and disclose AI use
-> when sharing it.
 
 ---
 

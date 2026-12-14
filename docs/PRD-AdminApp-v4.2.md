@@ -1,16 +1,13 @@
 # Admin App Product Requirements Document for Version 4.2
 
 > **Status:** draft \
-> **Owner:** _TBD_ \
+> **Owner:** Robert H, Stephen F. \
 > **Jira Project:** AC \
 > **Repository:** `Ed-Fi-Alliance-OSS/Ed-Fi-AdminApp` \
 > **Baseline PRDs:** [v4.0](./PRD-AdminApp-v4.0.md), [v4.1](./PRD-AdminApp-v4.1.md),
 > [Certification Automation Platform MVP](./certification/archive/PRD-Platform-Automation-MVP.md) \
 > **Companion PRDs:** [Automation Platform](./certification/PRD-Automation-Platform.md),
 > [Bruno Assertion Model Generator](./certification/PRD-Bruno-Assertion-Model-Generator.md)
->
-> Drafted with AI assistance. Review before relying on it, and disclose AI use
-> when sharing it.
 
 ## 1. Product Overview
 

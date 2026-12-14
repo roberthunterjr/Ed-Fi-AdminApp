@@ -14,9 +14,6 @@ Read these in order. Together they replace the
 | [Automation Platform](./PRD-Automation-Platform.md) | Hosting and infrastructure: vendor environments, identity, storage, job containers. |
 | [Bruno Assertion Model Generator](./PRD-Bruno-Assertion-Model-Generator.md) | The offline CLI that turns an Assessments vendor's mapping and samples into the Bruno collection Admin App runs. |
 
-The [next-phase overview deck](./slides/next-phase/README.md) summarizes all
-three.
-
 ## Archive
 
 | Document | Status |

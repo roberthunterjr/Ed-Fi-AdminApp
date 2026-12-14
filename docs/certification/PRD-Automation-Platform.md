@@ -1,7 +1,7 @@
 # Certification Automation Platform: Hosting and Infrastructure PRD
 
 **Status:** Draft for review \
-**Owner:** _TBD_ \
+**Owner:** Robert H, Stephen F. \
 **Primary audience:** The team building and operating the hosted certification
 platform. \
 **Companion PRDs:** [Admin App 4.2](../PRD-AdminApp-v4.2.md),
@@ -10,9 +10,6 @@ platform. \
 [Certification Automation Platform MVP PRD](./archive/PRD-Platform-Automation-MVP.md)
 (§3.1, §4, D3, D4, D6, FR1, FR4) and §7.1 FT1 of the
 [parent PRD](./archive/PRD-Certification-v2.md).
-
-> Drafted with AI assistance. Review before relying on it, and disclose AI use
-> when sharing it.
 
 ---
 
@@ -59,11 +56,6 @@ Where 4.2 needs something from the platform (for example artifact storage),
 ---
 
 # 3. Current State
-
-> **Placeholder, to be filled in by the platform owner:** what runs on the
-> certification VM today (Admin App API and front end, Keycloak, database, each
-> vendor's ODS/API or DMS, and so on), its size, and its monthly cost. This is
-> the baseline for the cost goal in §11.
 
 What the repository shows (`main`, commit `8401c92`):
 
