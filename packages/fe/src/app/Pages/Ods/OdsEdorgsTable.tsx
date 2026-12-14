@@ -21,7 +21,7 @@ export const OdsEdorgsTable = () => {
       id: params.odsId,
       edfiTenant,
       teamId,
-    })
+    }),
   ).data;
   const edorgs = useQuery({
     ...edorgQueries.getAll({
@@ -40,7 +40,7 @@ export const OdsEdorgsTable = () => {
 
   const filteredEdorgs = useMemo(
     () => Object.values(edorgs?.data || {}).filter((edorg) => edorg.odsId === Number(params.odsId)),
-    [params, edorgs]
+    [params, edorgs],
   );
 
   return ods ? (

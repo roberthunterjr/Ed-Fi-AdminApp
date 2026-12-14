@@ -3,10 +3,8 @@
 // The Ed-Fi Alliance licenses this file to you under the Apache License, Version 2.0.
 // See the LICENSE and NOTICES files in the project root for more information.
 
-import {
-  defineConfig, devices
-} from '@playwright/test'
-import { defineBddConfig } from 'playwright-bdd'
+import { defineConfig, devices } from '@playwright/test';
+import { defineBddConfig } from 'playwright-bdd';
 
 // Register BDD settings so `bddgen --config playwright.auth.config.ts` also works.
 defineBddConfig({
@@ -14,7 +12,7 @@ defineBddConfig({
   steps: 'tests/e2e/**/*.steps.ts',
   featuresRoot: 'tests/e2e',
   outputDir: 'tests/e2e/.features-gen',
-})
+});
 
 /**
  * Read environment variables from file.
@@ -36,10 +34,7 @@ export default defineConfig({
   /* Opt out of parallel tests on CI. */
   workers: process.env.CI ? 1 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: [
-    [ 'line' ],
-    [ 'junit', { outputFile: 'test-results/e2e/junit-e2e.xml' } ]
-  ],
+  reporter: [['line'], ['junit', { outputFile: 'test-results/e2e/junit-e2e.xml' }]],
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
@@ -56,7 +51,7 @@ export default defineConfig({
   projects: [
     {
       name: 'setup',
-      testMatch: /.*\.setup\.ts/
+      testMatch: /.*\.setup\.ts/,
     },
     {
       name: 'chromium',
@@ -64,8 +59,8 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         storageState: 'playwright/.auth/user.json',
-      }
-    }
+      },
+    },
   ],
 
   /* Run your local dev server before starting the tests */
@@ -73,6 +68,6 @@ export default defineConfig({
     command: 'echo "Using existing server"',
     url: 'https://localhost/adminapp',
     reuseExistingServer: true,
-    ignoreHTTPSErrors: true
+    ignoreHTTPSErrors: true,
   },
-})
+});

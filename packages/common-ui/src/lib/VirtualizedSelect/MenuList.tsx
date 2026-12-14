@@ -9,7 +9,7 @@ import { MenuItem } from './MenuItem';
 
 export const MenuList = <Option, IsMulti extends boolean, Group extends GroupBase<Option>>(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  props: MenuListProps<Option, IsMulti, Group> & any
+  props: MenuListProps<Option, IsMulti, Group> & any,
 ) => {
   const {
     className,
@@ -68,7 +68,7 @@ export const MenuList = <Option, IsMulti extends boolean, Group extends GroupBas
           'menu-list': true,
           'menu-list--is-multi': isMulti,
         },
-        className
+        className,
       )}
       sx={sx}
       ref={(el) => {

@@ -28,7 +28,7 @@ export class OperationResultDto {
 }
 
 export const toOperationResultDto = makeSerializer<OperationResultDto, StatusResponse>(
-  OperationResultDto
+  OperationResultDto,
 );
 
 export type GenericHttpError = {
@@ -39,14 +39,14 @@ export type GenericHttpError = {
 // TODO standardize errors across the app
 /** Transform various errors into standard `OperationResultDto` */
 export const standardizeError = (
-  error: GenericHttpError | OperationResultDto | Error
+  error: GenericHttpError | OperationResultDto | Error,
 ): OperationResultDto => {
   return 'name' in error
     ? // Base JS error
       { title: error.name, type: 'Error' }
     : 'statusCode' in error
-    ? // Generic HTTP error
-      { title: error.message, type: 'Error' }
-    : // Already OperationResultDto
-      error;
+      ? // Generic HTTP error
+        { title: error.message, type: 'Error' }
+      : // Already OperationResultDto
+        error;
 };

@@ -50,7 +50,7 @@ export function buildEdOrgTree(edOrgs: EducationOrganizationDto[]): SbV1MetaEdor
         discriminator: e.discriminator as EdorgType,
         edorgs: [], // Will be populated with children
       },
-    ])
+    ]),
   );
 
   // Build tree by nesting children under their parents

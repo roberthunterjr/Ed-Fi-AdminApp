@@ -5,26 +5,27 @@ import {
   AttributesGrid,
   ContentSection,
 } from '@edanalytics/common-ui';
+import { OdsManageJobData } from '@edanalytics/models';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
-import {
-  edfiTenantQueriesGlobal,
-  sbEnvironmentQueriesGlobal,
-  sbSyncQueueQueries,
-} from '../../api';
+import { edfiTenantQueriesGlobal, sbEnvironmentQueriesGlobal, sbSyncQueueQueries } from '../../api';
 import { EdfiTenantGlobalLink, SbEnvironmentGlobalLink } from '../../routes';
-import { jobStateColorSchemes } from './SbSyncQueuesPage';
+import { jobStateColorSchemes, syncQueueRefetchInterval } from './syncQueueStates';
 import { stdDuration } from '@edanalytics/utils';
 
 export const ViewSbSyncQueue = () => {
   const params = useParams() as { sbSyncQueueId: string };
-  const sbSyncQueue = useQuery(
-    sbSyncQueueQueries.getOne({
+  const sbSyncQueue = useQuery({
+    ...sbSyncQueueQueries.getOne({
       id: params.sbSyncQueueId,
-    })
-  ).data;
+    }),
+    refetchInterval: syncQueueRefetchInterval,
+  }).data;
   const entity = useQuery(
-    sbSyncQueue && sbSyncQueue.edfiTenantId !== null && sbSyncQueue.sbEnvironmentId !== null
+    sbSyncQueue &&
+      sbSyncQueue.type !== 'OdsManage' &&
+      sbSyncQueue.edfiTenantId !== null &&
+      sbSyncQueue.sbEnvironmentId !== null
       ? (edfiTenantQueriesGlobal.getOne({
           id: sbSyncQueue.edfiTenantId,
           sbEnvironmentId: sbSyncQueue.sbEnvironmentId,
@@ -35,7 +36,7 @@ export const ViewSbSyncQueue = () => {
           enabled:
             sbSyncQueue?.sbEnvironmentId !== undefined && sbSyncQueue?.sbEnvironmentId !== null,
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        }) as any)
+        }) as any),
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   ) as any;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -43,7 +44,9 @@ export const ViewSbSyncQueue = () => {
 
   const output = sbSyncQueue?.output ?? null;
   const stack =
-    sbSyncQueue?.output && 'stack' in sbSyncQueue.output ? sbSyncQueue.output.stack ?? null : null;
+    sbSyncQueue?.output && 'stack' in sbSyncQueue.output
+      ? (sbSyncQueue.output.stack ?? null)
+      : null;
 
   return sbSyncQueue ? (
     <>
@@ -54,13 +57,25 @@ export const ViewSbSyncQueue = () => {
             <AttributeContainer label="Tenant">
               <EdfiTenantGlobalLink query={syntheticQuery} id={sbSyncQueue.data?.edfiTenantId} />
             </AttributeContainer>
-          ) : sbSyncQueue.type === 'SbEnvironment' ? (
+          ) : sbSyncQueue.type === 'SbEnvironment' || sbSyncQueue.type === 'OdsManage' ? (
             <AttributeContainer label="Environment">
               <SbEnvironmentGlobalLink
                 query={syntheticQuery}
                 id={sbSyncQueue.data?.sbEnvironmentId}
               />
             </AttributeContainer>
+          ) : null}
+          {sbSyncQueue.type === 'OdsManage' ? (
+            <>
+              <Attribute
+                label="Data store"
+                value={(sbSyncQueue.data as OdsManageJobData).odsName}
+              />
+              <Attribute
+                label="Operation"
+                value={(sbSyncQueue.data as OdsManageJobData).operation}
+              />
+            </>
           ) : null}
           <Attribute label="Created" isDate value={sbSyncQueue.createdon} />
           <Attribute label="Completed" isDate value={sbSyncQueue.completedon} />

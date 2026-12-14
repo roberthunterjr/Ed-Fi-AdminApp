@@ -17,7 +17,11 @@ const mssqlImports = config.DB_ENGINE === 'mssql' ? [TypeOrmModule.forFeature([J
   providers: [
     {
       provide: 'IJobQueueService',
-      useFactory: (boss: PgBoss | null, jobRepo?: Repository<JobQueue>, dataSource?: DataSource) => {
+      useFactory: (
+        boss: PgBoss | null,
+        jobRepo?: Repository<JobQueue>,
+        dataSource?: DataSource,
+      ) => {
         if (config.DB_ENGINE !== 'mssql') {
           return new PgBossAdapter(boss!);
         }
@@ -25,7 +29,9 @@ const mssqlImports = config.DB_ENGINE === 'mssql' ? [TypeOrmModule.forFeature([J
       },
       inject: [
         'PgBossInstance',
-        ...(config.DB_ENGINE === 'mssql' ? [getRepositoryToken(JobQueue), getDataSourceToken()] : []),
+        ...(config.DB_ENGINE === 'mssql'
+          ? [getRepositoryToken(JobQueue), getDataSourceToken()]
+          : []),
       ],
     },
   ],

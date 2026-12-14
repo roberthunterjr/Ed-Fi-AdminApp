@@ -63,7 +63,7 @@ describe('useProfileActions', () => {
 
     expect(deleteMutateAsync).toHaveBeenCalledWith(
       { id: 5 },
-      expect.objectContaining({ onSuccess: expect.any(Function) })
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
   });
 
@@ -75,7 +75,7 @@ describe('useProfileActions', () => {
 
     expect(deleteMutateAsync).toHaveBeenCalledWith(
       { id: 5 },
-      expect.objectContaining({ onSuccess: expect.any(Function) })
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
   });
 

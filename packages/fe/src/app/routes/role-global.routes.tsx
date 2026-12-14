@@ -14,7 +14,7 @@ const RoleGlobalBreadcrumb = () => {
   const roleglobal = useQuery(
     roleQueries.getOne({
       id: params.roleId,
-    })
+    }),
   );
   return roleglobal.data?.displayName ?? params.roleId;
 };

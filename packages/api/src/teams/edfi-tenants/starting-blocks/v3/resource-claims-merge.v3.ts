@@ -33,7 +33,9 @@ const groupByParentClaimName = (resourceClaims: GetResourceClaimDtoV3[]) => {
 // looked at it yet.
 const findOrphans = (existing: GetResourceClaimDtoV3[]) => {
   const claimNames = new Set(existing.map((rc) => rc.claimName));
-  return existing.filter((rc) => rc.parentClaimName !== null && !claimNames.has(rc.parentClaimName));
+  return existing.filter(
+    (rc) => rc.parentClaimName !== null && !claimNames.has(rc.parentClaimName),
+  );
 };
 
 const buildDeniedEntry = (name: string, claimName: string, parentClaimName: string | null) =>
@@ -48,7 +50,7 @@ const buildDeniedEntry = (name: string, claimName: string, parentClaimName: stri
 
 export const mergeResourceClaimsV3 = (
   existing: GetResourceClaimDtoV3[],
-  detail: GetResourceClaimDetailDtoV3[]
+  detail: GetResourceClaimDetailDtoV3[],
 ): GetResourceClaimDtoV3[] => {
   // Scoping candidate matches to the exact resolved parent (rather than a
   // flat by-name map covering the whole list) keeps two same-named nodes in

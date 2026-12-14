@@ -34,6 +34,10 @@ const config = {
     IV: 'iv',
   },
 
+  AWS_SESSION_SECRET: undefined,
+  SESSION_SECRET_VALUE: ['test-session-secret'],
+  SESSION_SECRET: ['test-session-secret'],
+
   DB_CONNECTION_STRING: 'postgres://user@localhost:5432/db?password=pass&sslmode=disable',
 
   FE_URL: 'http://localhost:4200',
@@ -49,6 +53,9 @@ const config = {
   SB_SYNC_CRON: '0 2 * * *',
   ADMINAPI_REFRESH_POLL_ATTEMPTS: 3,
   ADMINAPI_REFRESH_POLL_INTERVAL_MS: 0,
+  ADMINAPI_DATASTORE_JOB_POLL_INTERVAL_MS: 0,
+  ADMINAPI_DATASTORE_JOB_POLL_ATTEMPTS: 3,
+  ADMINAPI_DATASTORE_JOB_CONCURRENCY: 5,
 
   OPENAPI_TITLE: 'Starting Blocks Admin App',
   OPENAPI_DESCRIPTION: 'OpenAPI spec for the EA Starting Blocks admin application.',
@@ -68,8 +75,10 @@ const config = {
   },
 
   CERT_BRUNO_SRC_REF: 'v2.1.0',
-  CERT_BRUNO_SRC_CHECKSUM: '71840f51f464c60d7b90c7bbf08d9be039df291d51dd69085ffc4703b98f11e6',
+  CERT_BRUNO_SRC_CHECKSUM: '72eaf14f4f95dc8088b04db79f46d693fb3a34356056c792100d014a374835d5',
   CERT_BRUNO_ON_DOWNLOAD_ERROR: 'error' as const,
+  CERT_BRUNO_RUN_TIMEOUT_MS: 45000,
+  CERT_BRUNO_MAX_CONCURRENT_RUNS: 2,
 
   ADMIN_USERNAME: undefined,
   SAMPLE_OIDC_CONFIG: undefined,

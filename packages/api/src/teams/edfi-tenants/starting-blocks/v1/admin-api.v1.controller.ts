@@ -45,6 +45,9 @@ import axios from 'axios';
 import { instanceToPlain, plainToInstance } from 'class-transformer';
 import { Response } from 'express';
 import { In, Repository } from 'typeorm';
+import { adminApiDeleteSnapshots } from '../../../../audit/admin-api-delete.snapshots';
+import { AuditAdminApiDelete } from '../../../../audit/audit-admin-api-delete.decorator';
+import { AuditAdminApiDeleteInterceptor } from '../../../../audit/audit-admin-api-delete.interceptor';
 import { Authorize } from '../../../../auth/authorization';
 import { InjectFilter } from '../../../../auth/helpers/inject-filter';
 import { checkId } from '../../../../auth/helpers/where-ids';
@@ -74,12 +77,15 @@ export const uppercaseFirstLetterOfKeys = (input: any): any => {
     return input.map(uppercaseFirstLetterOfKeys);
   }
 
-  return Object.keys(input).reduce((acc, key) => {
-    const newKey = key.charAt(0).toUpperCase() + key.slice(1);
-    acc[newKey] = uppercaseFirstLetterOfKeys(input[key]);
-    return acc;
+  return Object.keys(input).reduce(
+    (acc, key) => {
+      const newKey = key.charAt(0).toUpperCase() + key.slice(1);
+      acc[newKey] = uppercaseFirstLetterOfKeys(input[key]);
+      return acc;
+    },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  }, {} as { [key: string]: any });
+    {} as { [key: string]: any },
+  );
 };
 
 @Injectable()
@@ -89,7 +95,7 @@ class AdminApiV1Interceptor implements NestInterceptor {
     const configPublic = request.sbEnvironment.configPublic;
     if (!('version' in configPublic && configPublic.version === 'v1')) {
       throw new NotFoundException(
-        `Requested Admin API version not correct for this EdfiTenant. Use "${request.sbEnvironment.configPublic.adminApiVersion}" instead.`
+        `Requested Admin API version not correct for this EdfiTenant. Use "${request.sbEnvironment.configPublic.adminApiVersion}" instead.`,
       );
     }
     return next.handle();
@@ -97,20 +103,24 @@ class AdminApiV1Interceptor implements NestInterceptor {
 }
 
 @UseFilters(new AdminApiV1xExceptionFilter())
-@UseInterceptors(SbEnvironmentEdfiTenantInterceptor, AdminApiV1Interceptor)
+@UseInterceptors(
+  SbEnvironmentEdfiTenantInterceptor,
+  AdminApiV1Interceptor,
+  AuditAdminApiDeleteInterceptor,
+)
 @ApiTags('Admin API Resources - v1.x')
 @Controller()
 export class AdminApiControllerV1 {
   constructor(
     private readonly sbService: AdminApiServiceV1,
     @InjectRepository(Edorg) private readonly edorgRepository: Repository<Edorg>,
-    @InjectRepository(EdfiTenant) private readonly edfiTenantRepository: Repository<EdfiTenant>
+    @InjectRepository(EdfiTenant) private readonly edfiTenantRepository: Repository<EdfiTenant>,
   ) {}
 
   /** Check application edorg IDs against auth cache for _safe_ operations (GET). Requires `some` ID to be authorized. */
   private checkApplicationEdorgsForSafeOperations(
     application: Pick<GetApplicationDto, '_educationOrganizationIds'>,
-    validIds: Ids
+    validIds: Ids,
   ) {
     return application._educationOrganizationIds.some((educationOrganizationId) =>
       checkId(
@@ -118,8 +128,8 @@ export class AdminApiControllerV1 {
           edorg: educationOrganizationId,
           ods: '',
         }),
-        validIds
-      )
+        validIds,
+      ),
     );
   }
 
@@ -130,7 +140,7 @@ export class AdminApiControllerV1 {
    */
   private checkApplicationEdorgsForUnsafeOperations(
     application: Pick<GetApplicationDto, '_educationOrganizationIds'>,
-    validIds: Ids
+    validIds: Ids,
   ) {
     return application._educationOrganizationIds.every((educationOrganizationId) =>
       checkId(
@@ -138,8 +148,8 @@ export class AdminApiControllerV1 {
           edorg: educationOrganizationId,
           ods: '',
         }),
-        validIds
-      )
+        validIds,
+      ),
     );
   }
 
@@ -157,7 +167,7 @@ export class AdminApiControllerV1 {
     @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number,
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
-    @InjectFilter('team.sb-environment.edfi-tenant.vendor:read') validIds: Ids
+    @InjectFilter('team.sb-environment.edfi-tenant.vendor:read') validIds: Ids,
   ) {
     const allVendors = await this.sbService.getVendors(edfiTenant);
     return allVendors.filter((v) => checkId(v.id, validIds));
@@ -176,7 +186,7 @@ export class AdminApiControllerV1 {
     @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number,
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
-    @Param('vendorId', new ParseIntPipe()) vendorId: number
+    @Param('vendorId', new ParseIntPipe()) vendorId: number,
   ) {
     return this.sbService.getVendor(edfiTenant, vendorId);
   }
@@ -195,7 +205,7 @@ export class AdminApiControllerV1 {
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
     @Param('vendorId', new ParseIntPipe()) vendorId: number,
-    @Body() vendor: PutVendorDto
+    @Body() vendor: PutVendorDto,
   ) {
     return this.sbService.putVendor(edfiTenant, vendorId, vendor);
   }
@@ -213,12 +223,13 @@ export class AdminApiControllerV1 {
     @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number,
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
-    @Body() vendor: PostVendorDto
+    @Body() vendor: PostVendorDto,
   ) {
     return this.sbService.postVendor(edfiTenant, vendor);
   }
 
   @Delete('vendors/:vendorId')
+  @AuditAdminApiDelete('vendorId', adminApiDeleteSnapshots.v1.vendor)
   @Authorize({
     privilege: 'team.sb-environment.edfi-tenant.vendor:delete',
     subject: {
@@ -231,7 +242,7 @@ export class AdminApiControllerV1 {
     @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number,
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
-    @Param('vendorId', new ParseIntPipe()) vendorId: number
+    @Param('vendorId', new ParseIntPipe()) vendorId: number,
   ) {
     return this.sbService.deleteVendor(edfiTenant, vendorId);
   }
@@ -251,7 +262,7 @@ export class AdminApiControllerV1 {
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
     @Param('vendorId', new ParseIntPipe()) vendorId: number,
     @InjectFilter('team.sb-environment.edfi-tenant.ods.edorg.application:read')
-    validIds: Ids
+    validIds: Ids,
   ) {
     const allApplications = await this.sbService.getVendorApplications(edfiTenant, vendorId);
     return allApplications.filter((a) => this.checkApplicationEdorgsForSafeOperations(a, validIds));
@@ -271,7 +282,7 @@ export class AdminApiControllerV1 {
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
     @InjectFilter('team.sb-environment.edfi-tenant.ods.edorg.application:read')
-    validIds: Ids
+    validIds: Ids,
   ) {
     const allApplications = await this.sbService.getApplications(edfiTenant);
     return allApplications.filter((a) => this.checkApplicationEdorgsForSafeOperations(a, validIds));
@@ -292,7 +303,7 @@ export class AdminApiControllerV1 {
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
     @Param('applicationId', new ParseIntPipe()) applicationId: number,
     @InjectFilter('team.sb-environment.edfi-tenant.ods.edorg.application:read')
-    validIds: Ids
+    validIds: Ids,
   ) {
     const application = await this.sbService.getApplication(edfiTenant, applicationId);
 
@@ -319,7 +330,7 @@ export class AdminApiControllerV1 {
     @Param('applicationId', new ParseIntPipe()) applicationId: number,
     @Body() application: PutApplicationForm,
     @InjectFilter('team.sb-environment.edfi-tenant.ods.edorg.application:update')
-    validIds: Ids
+    validIds: Ids,
   ) {
     let claimset: GetClaimsetDto;
     try {
@@ -351,7 +362,7 @@ export class AdminApiControllerV1 {
         if (
           this.checkApplicationEdorgsForUnsafeOperations(
             { _educationOrganizationIds: dto.educationOrganizationIds },
-            validIds
+            validIds,
           )
         ) {
           return this.sbService.putApplication(edfiTenant, applicationId, dto);
@@ -386,7 +397,7 @@ export class AdminApiControllerV1 {
     @Query('returnRaw') returnRaw: boolean | undefined,
     @Body() application: PostApplicationForm,
     @InjectFilter('team.sb-environment.edfi-tenant.ods.edorg.application:create')
-    validIds: Ids
+    validIds: Ids,
   ) {
     let claimset: GetClaimsetDto;
     try {
@@ -421,7 +432,7 @@ export class AdminApiControllerV1 {
     if (
       this.checkApplicationEdorgsForUnsafeOperations(
         { _educationOrganizationIds: dto.educationOrganizationIds },
-        validIds
+        validIds,
       )
     ) {
       const adminApiResponse = await this.sbService.postApplication(edfiTenant, dto);
@@ -432,7 +443,11 @@ export class AdminApiControllerV1 {
           try {
             const yopassResult = await postYopassSecret({
               ...adminApiResponse,
-              url: GetApplicationDto.apiUrl(sbEnvironment.startingBlocks, sbEnvironment.domain, application.applicationName),
+              url: GetApplicationDto.apiUrl(
+                sbEnvironment.startingBlocks,
+                sbEnvironment.domain,
+                application.applicationName,
+              ),
             });
 
             return toApplicationYopassResponseDto({
@@ -460,6 +475,7 @@ export class AdminApiControllerV1 {
   }
 
   @Delete('applications/:applicationId')
+  @AuditAdminApiDelete('applicationId', adminApiDeleteSnapshots.v1.application)
   @Authorize({
     privilege: 'team.sb-environment.edfi-tenant.ods.edorg.application:delete',
     subject: {
@@ -474,7 +490,7 @@ export class AdminApiControllerV1 {
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
     @Param('applicationId', new ParseIntPipe()) applicationId: number,
     @InjectFilter('team.sb-environment.edfi-tenant.ods.edorg.application:delete')
-    validIds: Ids
+    validIds: Ids,
   ) {
     const application = await this.sbService.getApplication(edfiTenant, applicationId);
 
@@ -505,7 +521,7 @@ export class AdminApiControllerV1 {
     @ReqSbEnvironment() sbEnvironment: SbEnvironment,
     @Param('applicationId', new ParseIntPipe()) applicationId: number,
     @InjectFilter('team.sb-environment.edfi-tenant.ods.edorg.application:reset-credentials')
-    validIds: Ids
+    validIds: Ids,
   ) {
     const application = await this.sbService.getApplication(edfiTenant, applicationId);
 
@@ -515,14 +531,18 @@ export class AdminApiControllerV1 {
       if (this.checkApplicationEdorgsForUnsafeOperations(application, validIds)) {
         const adminApiResponse = await this.sbService.resetApplicationCredentials(
           edfiTenant,
-          applicationId
+          applicationId,
         );
         if (asBool(config.USE_YOPASS)) {
           try {
             const yopassResult = await postYopassSecret({
               ...adminApiResponse,
               secretSharingMethod: SecretSharingMethod.Yopass,
-              url: GetApplicationDto.apiUrl(sbEnvironment.startingBlocks, sbEnvironment.domain, application.applicationName),
+              url: GetApplicationDto.apiUrl(
+                sbEnvironment.startingBlocks,
+                sbEnvironment.domain,
+                application.applicationName,
+              ),
             });
 
             return toApplicationYopassResponseDto({
@@ -534,8 +554,7 @@ export class AdminApiControllerV1 {
             Logger.error('Yopass failed for resetApplicationCredentials:', error);
             throw error; // Re-throw the original error
           }
-        }
-        else {
+        } else {
           return toPostApplicationResponseDto({
             ...adminApiResponse,
             secretSharingMethod: SecretSharingMethod.Direct,
@@ -563,7 +582,7 @@ export class AdminApiControllerV1 {
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
     @InjectFilter('team.sb-environment.edfi-tenant.claimset:read')
-    validIds: Ids
+    validIds: Ids,
   ) {
     const allClaimsets = await this.sbService.getClaimsets(edfiTenant);
     return allClaimsets.filter((c) => checkId(c.id, validIds));
@@ -583,9 +602,10 @@ export class AdminApiControllerV1 {
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
     @Query('id') _ids: string[] | string,
     @InjectFilter('team.sb-environment.edfi-tenant.claimset:read') validIds: Ids,
-    @Res() res: Response
+    @Res() res: Response,
   ) {
-    if (_ids === undefined) throw new BadRequestException('At least one claimset ID must be provided');
+    if (_ids === undefined)
+      throw new BadRequestException('At least one claimset ID must be provided');
     const ids = Array.isArray(_ids) ? _ids : [_ids];
     const parsedIds = ids.map((id) => {
       const trimmed = id.trim();
@@ -595,10 +615,11 @@ export class AdminApiControllerV1 {
       return n;
     });
     for (const id of parsedIds) {
-      if (!checkId(id, validIds)) throw new ForbiddenException(`Access denied to claimset ID: ${id}`);
+      if (!checkId(id, validIds))
+        throw new ForbiddenException(`Access denied to claimset ID: ${id}`);
     }
     const claimsets = await Promise.all(
-      parsedIds.map((id) => this.sbService.getClaimsetRaw(edfiTenant, id))
+      parsedIds.map((id) => this.sbService.getClaimsetRaw(edfiTenant, id)),
     );
     const title =
       claimsets.length === 1 ? claimsets[0].name : `${edfiTenant.sbEnvironment.envLabel} claimsets`;
@@ -613,7 +634,7 @@ export class AdminApiControllerV1 {
     };
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename=${title.replace(/[^\w]+/g, '_')}_${Number(new Date())}.json`
+      `attachment; filename=${title.replace(/[^\w]+/g, '_')}_${Number(new Date())}.json`,
     );
     res.setHeader('Content-Type', 'application/json');
     res.send(JSON.stringify(document, null, 2));
@@ -632,7 +653,7 @@ export class AdminApiControllerV1 {
     @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number,
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
-    @Param('claimsetId', new ParseIntPipe()) claimsetId: number
+    @Param('claimsetId', new ParseIntPipe()) claimsetId: number,
   ) {
     return this.sbService.getClaimset(edfiTenant, claimsetId);
   }
@@ -651,7 +672,7 @@ export class AdminApiControllerV1 {
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
     @Param('claimsetId', new ParseIntPipe()) claimsetId: number,
-    @Body() claimset: PutClaimsetDto
+    @Body() claimset: PutClaimsetDto,
   ) {
     try {
       return await this.sbService.putClaimset(edfiTenant, claimsetId, claimset);
@@ -667,7 +688,7 @@ export class AdminApiControllerV1 {
                 type: 'Error',
                 data: PutError.response.data,
               },
-              400
+              400,
             );
           } else {
             // TODO eventually map Admin API validation errors to SBAA react-hook-form
@@ -677,7 +698,7 @@ export class AdminApiControllerV1 {
                 type: 'Error',
                 data: PutError.response.data,
               },
-              400
+              400,
             );
           }
         }
@@ -699,7 +720,7 @@ export class AdminApiControllerV1 {
     @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number,
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
-    @Body() claimset: PostClaimsetDto
+    @Body() claimset: PostClaimsetDto,
   ) {
     try {
       return await this.sbService.postClaimset(edfiTenant, claimset);
@@ -714,7 +735,7 @@ export class AdminApiControllerV1 {
                 type: 'Error',
                 data: PostError.response.data,
               },
-              400
+              400,
             );
           } else {
             // TODO eventually map Admin API validation errors to SBAA react-hook-form
@@ -724,7 +745,7 @@ export class AdminApiControllerV1 {
                 type: 'Error',
                 data: PostError.response.data,
               },
-              400
+              400,
             );
           }
         }
@@ -734,6 +755,7 @@ export class AdminApiControllerV1 {
   }
 
   @Delete('claimsets/:claimsetId')
+  @AuditAdminApiDelete('claimsetId', adminApiDeleteSnapshots.v1.claimset)
   @Authorize({
     privilege: 'team.sb-environment.edfi-tenant.claimset:delete',
     subject: {
@@ -746,7 +768,7 @@ export class AdminApiControllerV1 {
     @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number,
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
-    @Param('claimsetId', new ParseIntPipe()) claimsetId: number
+    @Param('claimsetId', new ParseIntPipe()) claimsetId: number,
   ) {
     await this.sbService.deleteClaimset(edfiTenant, claimsetId);
     return undefined;

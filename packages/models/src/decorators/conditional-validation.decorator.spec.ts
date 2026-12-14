@@ -69,7 +69,10 @@ describe('IsNotEmptyForVersions', () => {
   });
 
   it('passes when value is not empty for a matching version', async () => {
-    const dto = Object.assign(new TestDtoNotEmpty(), { version: 'v2', requiredField: 'some value' });
+    const dto = Object.assign(new TestDtoNotEmpty(), {
+      version: 'v2',
+      requiredField: 'some value',
+    });
     expect(await validate(dto)).toHaveLength(0);
   });
 
@@ -88,7 +91,10 @@ describe('IsUrlForVersions', () => {
   });
 
   it('passes for a valid URL when version matches', async () => {
-    const dto = Object.assign(new TestDtoUrl(), { version: 'v2', apiUrl: 'https://example.com/api' });
+    const dto = Object.assign(new TestDtoUrl(), {
+      version: 'v2',
+      apiUrl: 'https://example.com/api',
+    });
     expect(await validate(dto)).toHaveLength(0);
   });
 

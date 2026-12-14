@@ -18,7 +18,7 @@ export const EdorgPage = () => {
       id: params.edorgId,
       edfiTenant,
       teamId,
-    })
+    }),
   ).data;
   const actions = useEdorgActions(edorg ?? { id: Number(params.edorgId) });
 

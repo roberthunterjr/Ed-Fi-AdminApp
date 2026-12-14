@@ -15,7 +15,13 @@ describe('mergeResourceClaimsV3', () => {
       } as unknown as GetResourceClaimDtoV3,
     ];
     const detail: GetResourceClaimDetailDtoV3[] = [
-      { id: 1, name: 'types', parentId: 0, parentName: null, children: [] } as unknown as GetResourceClaimDetailDtoV3,
+      {
+        id: 1,
+        name: 'types',
+        parentId: 0,
+        parentName: null,
+        children: [],
+      } as unknown as GetResourceClaimDetailDtoV3,
     ];
 
     const result = mergeResourceClaimsV3(existing, detail);
@@ -61,7 +67,9 @@ describe('mergeResourceClaimsV3', () => {
         name: 'types',
         parentId: 0,
         parentName: null,
-        children: [{ id: 12, name: 'schoolYearType', parentId: 1, parentName: 'types', children: [] }],
+        children: [
+          { id: 12, name: 'schoolYearType', parentId: 1, parentName: 'types', children: [] },
+        ],
       } as unknown as GetResourceClaimDetailDtoV3,
     ];
 
@@ -86,7 +94,9 @@ describe('mergeResourceClaimsV3', () => {
         name: 'types',
         parentId: 0,
         parentName: null,
-        children: [{ id: 12, name: 'schoolYearType', parentId: 1, parentName: 'types', children: [] }],
+        children: [
+          { id: 12, name: 'schoolYearType', parentId: 1, parentName: 'types', children: [] },
+        ],
       } as unknown as GetResourceClaimDetailDtoV3,
     ];
 
@@ -148,7 +158,9 @@ describe('mergeResourceClaimsV3', () => {
         name: 'identity',
         parentId: 0,
         parentName: null,
-        children: [{ id: 4, name: 'descriptor', parentId: 2, parentName: 'identity', children: [] }],
+        children: [
+          { id: 4, name: 'descriptor', parentId: 2, parentName: 'identity', children: [] },
+        ],
       },
     ] as unknown as GetResourceClaimDetailDtoV3[];
 
@@ -156,7 +168,7 @@ describe('mergeResourceClaimsV3', () => {
 
     // The real types/descriptor is untouched.
     const typesDescriptor = result.find(
-      (rc) => rc.name === 'descriptor' && rc.parentClaimName === typesClaimName
+      (rc) => rc.name === 'descriptor' && rc.parentClaimName === typesClaimName,
     );
     expect(typesDescriptor?.claimName).toBe(typesDescriptorClaimName);
     expect(typesDescriptor?.actions).toEqual([{ name: 'Read', enabled: true }]);
@@ -164,7 +176,7 @@ describe('mergeResourceClaimsV3', () => {
     // A separate, denied placeholder was added for identity/descriptor,
     // parented under identity — not merged into types/descriptor.
     const identityDescriptors = result.filter(
-      (rc) => rc.name === 'descriptor' && rc.parentClaimName === identityClaimName
+      (rc) => rc.name === 'descriptor' && rc.parentClaimName === identityClaimName,
     );
     expect(identityDescriptors).toHaveLength(1);
     expect(identityDescriptors[0].actions).toEqual([]);
@@ -250,14 +262,16 @@ describe('mergeResourceClaimsV3', () => {
         name: 'assessments',
         parentId: 0,
         parentName: null,
-        children: [{ id: 4, name: 'extension', parentId: 2, parentName: 'assessments', children: [] }],
+        children: [
+          { id: 4, name: 'extension', parentId: 2, parentName: 'assessments', children: [] },
+        ],
       },
     ] as unknown as GetResourceClaimDetailDtoV3[];
 
     const result = mergeResourceClaimsV3(existing, detail);
 
     const addedParents = result.filter(
-      (rc) => rc.name === 'courseTranscripts' || rc.name === 'assessments'
+      (rc) => rc.name === 'courseTranscripts' || rc.name === 'assessments',
     );
     expect(addedParents).toHaveLength(2);
     expect(new Set(addedParents.map((rc) => rc.claimName)).size).toBe(2);

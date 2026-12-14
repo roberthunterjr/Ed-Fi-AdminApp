@@ -8,7 +8,7 @@ import { throwNotFound } from '../../utils';
 export class OdssGlobalService {
   constructor(
     @InjectRepository(Ods)
-    private odssRepository: Repository<Ods>
+    private odssRepository: Repository<Ods>,
   ) {}
 
   findAll(edfiTenantId: number) {

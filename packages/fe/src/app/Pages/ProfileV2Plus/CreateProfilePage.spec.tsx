@@ -83,7 +83,8 @@ const setup = (version: 'v2' | 'v3', formData: Record<string, unknown>) => {
   });
   mockUseForm.mockReturnValue({
     register: jest.fn(() => ({})),
-    handleSubmit: (submit: (data: Record<string, unknown>) => Promise<void>) => () => submit(formData),
+    handleSubmit: (submit: (data: Record<string, unknown>) => Promise<void>) => () =>
+      submit(formData),
     setError: jest.fn(),
     setValue: jest.fn(),
     formState: { errors: {}, isSubmitting: false },
@@ -95,7 +96,7 @@ const setup = (version: 'v2' | 'v3', formData: Record<string, unknown>) => {
     PostDto: class PostDtoStub {},
   };
   mockMatch.mockImplementation((handlers: Record<string, (cfg: typeof config) => unknown>) =>
-    handlers[version](config)
+    handlers[version](config),
   );
   return { postMutateAsync };
 };
@@ -111,7 +112,7 @@ describe('CreateProfile', () => {
 
     expect(postMutateAsync).toHaveBeenCalledWith(
       { entity: { name: 'Test Profile', definition: '<Profile/>' } },
-      expect.objectContaining({ onSuccess: expect.any(Function) })
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
   });
 
@@ -123,7 +124,7 @@ describe('CreateProfile', () => {
 
     expect(postMutateAsync).toHaveBeenCalledWith(
       { entity: { name: 'Test Profile V3', definition: '<Profile/>' } },
-      expect.objectContaining({ onSuccess: expect.any(Function) })
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
   });
 });

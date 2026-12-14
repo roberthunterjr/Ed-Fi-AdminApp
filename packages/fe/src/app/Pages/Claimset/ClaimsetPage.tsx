@@ -36,7 +36,7 @@ export const ClaimsetPageTitle = () => {
       id: params.claimsetId,
       edfiTenant,
       teamId,
-    })
+    }),
   ).data;
 
   return <>{claimset?.displayName || 'Claimset'}</>;
@@ -50,7 +50,7 @@ export const ClaimsetPageContent = () => {
       id: params.claimsetId,
       edfiTenant,
       teamId,
-    })
+    }),
   ).data;
   const { edit } = useSearchParamsObject() as { edit?: boolean };
 
@@ -74,7 +74,7 @@ export const ClaimsetPageActions = () => {
       id: params.claimsetId,
       edfiTenant,
       teamId,
-    })
+    }),
   ).data;
 
   const actions = useClaimsetActions({

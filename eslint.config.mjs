@@ -35,8 +35,8 @@ export default [
       'plugin:jest/recommended',
       'plugin:jest/style',
       'eslint:recommended',
-      'plugin:storybook/recommended'
-    )
+      'plugin:storybook/recommended',
+    ),
   ),
   {
     plugins: {

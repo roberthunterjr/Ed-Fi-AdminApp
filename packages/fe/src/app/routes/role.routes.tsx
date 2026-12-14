@@ -14,7 +14,7 @@ const RoleBreadcrumb = () => {
     roleQueries.getOne({
       id: params.roleId,
       teamId: params.asId,
-    })
+    }),
   );
   return role.data?.displayName ?? params.roleId;
 };

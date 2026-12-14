@@ -24,7 +24,7 @@ export function useGetManyApplications({ queryArgs, queryKey, ...rest }: Props) 
     ],
     queryFn: async () => {
       const response = await apiClient.get(
-        `teams/${teamId}/edfi-tenants/${edfiTenantId}/admin-api/v2/applications`
+        `teams/${teamId}/edfi-tenants/${edfiTenantId}/admin-api/v2/applications`,
       );
       return response;
     },

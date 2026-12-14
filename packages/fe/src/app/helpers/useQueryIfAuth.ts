@@ -11,10 +11,10 @@ export const useQueryIfAuth = <
   TQueryFnData = unknown,
   TError = unknown,
   TData = TQueryFnData,
-  TQueryKey extends QueryKey = QueryKey
+  TQueryKey extends QueryKey = QueryKey,
 >(
   queryConfig: UseQueryOptions<TQueryFnData, TError, TData, TQueryKey>,
-  authConfig: AuthorizeConfig | undefined
+  authConfig: AuthorizeConfig | undefined,
 ): UseQueryResult<TData, TError> => {
   const queryClient = useQueryClient();
   usePrivilegeCacheForConfig(authConfig);

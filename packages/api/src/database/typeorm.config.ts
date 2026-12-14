@@ -1,9 +1,11 @@
 import {
-  AreaCatalog,
+  AuditLog,
+  DomainCatalog,
   CatalogVersion,
-  CertificationOdsApi,
-  CertificationProcess,
-  CertificationProcessScenario,
+  CertificationRun,
+  CertificationRunComment,
+  CertificationRunEvent,
+  CertificationRunScenario,
   EdfiTenant,
   Edorg,
   EnvNav,
@@ -68,6 +70,23 @@ import { CertificationSchema1778026000000 as PgsqlCertificationSchema17780260000
 import { AddOdsInstanceMetadataFields1751299288000 as PgsqlAddOdsInstanceMetadataFields1751299288000 } from './migrations/pgsql/1751299288000-AddOdsInstanceMetadataFields';
 import { AddCreateDeleteOdsPrivileges1785181605952 as PgsqlAddCreateDeleteOdsPrivileges1785181605952 } from './migrations/pgsql/1785181605952-AddCreateDeleteOdsPrivileges';
 import { RenameDbInstanceIdToInstanceManageId1785365966591 as PgsqlRenameDbInstanceIdToInstanceManageId1785365966591 } from './migrations/pgsql/1785365966591-RenameDbInstanceIdToInstanceManageId';
+import { AddMissingPrivilegesToGlobalAdmin1791158400000 as PgsqlAddMissingPrivilegesToGlobalAdmin1791158400000 } from './migrations/pgsql/1791158400000-AddMissingPrivilegesToGlobalAdmin';
+import { RemoveIntegrationProviderPrivilegesFromGlobalAdmin1791417600000 as PgsqlRemoveIntegrationProviderPrivilegesFromGlobalAdmin1791417600000 } from './migrations/pgsql/1791417600000-RemoveIntegrationProviderPrivilegesFromGlobalAdmin';
+import { CertificationStepRuns1792000000000 as PgsqlCertificationStepRuns1792000000000 } from './migrations/pgsql/1792000000000-CertificationStepRuns';
+import { CreateAuditLog1792000000001 as PgsqlCreateAuditLog1792000000001 } from './migrations/pgsql/1792000000001-CreateAuditLog';
+import { OdsManageSyncQueue1792100000000 as PgsqlOdsManageSyncQueue1792100000000 } from './migrations/pgsql/1792100000000-OdsManageSyncQueue';
+import { CertificationStepResultDetails1793000000000 as PgsqlCertificationStepResultDetails1793000000000 } from './migrations/pgsql/1793000000000-CertificationStepResultDetails';
+import { AddCertificationVendorRole1793100000000 as PgsqlAddCertificationVendorRole1793100000000 } from './migrations/pgsql/1793100000000-AddCertificationVendorRole';
+import { CertificationRuns1794000000000 as PgsqlCertificationRuns1794000000000 } from './migrations/pgsql/1794000000000-CertificationRuns';
+import { CertificationDomainCatalog1794000000001 as PgsqlCertificationDomainCatalog1794000000001 } from './migrations/pgsql/1794000000001-CertificationDomainCatalog';
+import { UppercaseCertificationRunStatuses1794000000002 as PgsqlUppercaseCertificationRunStatuses1794000000002 } from './migrations/pgsql/1794000000002-UppercaseCertificationRunStatuses';
+import { AddCertificationRunStatusChangedAt1794000000003 as PgsqlAddCertificationRunStatusChangedAt1794000000003 } from './migrations/pgsql/1794000000003-AddCertificationRunStatusChangedAt';
+import { AddCertificationReadToGlobalAdmin1794000000004 as PgsqlAddCertificationReadToGlobalAdmin1794000000004 } from './migrations/pgsql/1794000000004-AddCertificationReadToGlobalAdmin';
+import { CertificationReview1794000000005 as PgsqlCertificationReview1794000000005 } from './migrations/pgsql/1794000000005-CertificationReview';
+import { AddCertificationReviewToGlobalAdmin1794000000006 as PgsqlAddCertificationReviewToGlobalAdmin1794000000006 } from './migrations/pgsql/1794000000006-AddCertificationReviewToGlobalAdmin';
+import { CertificationRunEvent1794000000007 as PgsqlCertificationRunEvent1794000000007 } from './migrations/pgsql/1794000000007-CertificationRunEvent';
+import { CatalogCertificationType1794000000008 as PgsqlCatalogCertificationType1794000000008 } from './migrations/pgsql/1794000000008-CatalogCertificationType';
+import { AddWithdrawnCertificationRunStatus1794000000009 as PgsqlAddWithdrawnCertificationRunStatus1794000000009 } from './migrations/pgsql/1794000000009-AddWithdrawnCertificationRunStatus';
 
 // MSSQL migrations
 import { Initial1688158300508 as MssqlInitial1688158300508 } from './migrations/mssql/1687190483471-initial';
@@ -106,6 +125,23 @@ import { CertificationSchema1778026000000 as MssqlCertificationSchema17780260000
 import { AddOdsInstanceMetadataFields1751299288000 as MssqlAddOdsInstanceMetadataFields1751299288000 } from './migrations/mssql/1751299288000-AddOdsInstanceMetadataFields';
 import { AddCreateDeleteOdsPrivileges1785181605952 as MssqlAddCreateDeleteOdsPrivileges1785181605952 } from './migrations/mssql/1785181605952-AddCreateDeleteOdsPrivileges';
 import { RenameDbInstanceIdToInstanceManageId1785365966591 as MssqlRenameDbInstanceIdToInstanceManageId1785365966591 } from './migrations/mssql/1785365966591-RenameDbInstanceIdToInstanceManageId';
+import { AddMissingPrivilegesToGlobalAdmin1791158400000 as MssqlAddMissingPrivilegesToGlobalAdmin1791158400000 } from './migrations/mssql/1791158400000-AddMissingPrivilegesToGlobalAdmin';
+import { RemoveIntegrationProviderPrivilegesFromGlobalAdmin1791417600000 as MssqlRemoveIntegrationProviderPrivilegesFromGlobalAdmin1791417600000 } from './migrations/mssql/1791417600000-RemoveIntegrationProviderPrivilegesFromGlobalAdmin';
+import { CertificationStepRuns1792000000000 as MssqlCertificationStepRuns1792000000000 } from './migrations/mssql/1792000000000-CertificationStepRuns';
+import { CreateAuditLog1792000000001 as MssqlCreateAuditLog1792000000001 } from './migrations/mssql/1792000000001-CreateAuditLog';
+import { OdsManageSyncQueue1792100000000 as MssqlOdsManageSyncQueue1792100000000 } from './migrations/mssql/1792100000000-OdsManageSyncQueue';
+import { CertificationStepResultDetails1793000000000 as MssqlCertificationStepResultDetails1793000000000 } from './migrations/mssql/1793000000000-CertificationStepResultDetails';
+import { AddCertificationVendorRole1793100000000 as MssqlAddCertificationVendorRole1793100000000 } from './migrations/mssql/1793100000000-AddCertificationVendorRole';
+import { CertificationRuns1794000000000 as MssqlCertificationRuns1794000000000 } from './migrations/mssql/1794000000000-CertificationRuns';
+import { CertificationDomainCatalog1794000000001 as MssqlCertificationDomainCatalog1794000000001 } from './migrations/mssql/1794000000001-CertificationDomainCatalog';
+import { UppercaseCertificationRunStatuses1794000000002 as MssqlUppercaseCertificationRunStatuses1794000000002 } from './migrations/mssql/1794000000002-UppercaseCertificationRunStatuses';
+import { AddCertificationRunStatusChangedAt1794000000003 as MssqlAddCertificationRunStatusChangedAt1794000000003 } from './migrations/mssql/1794000000003-AddCertificationRunStatusChangedAt';
+import { AddCertificationReadToGlobalAdmin1794000000004 as MssqlAddCertificationReadToGlobalAdmin1794000000004 } from './migrations/mssql/1794000000004-AddCertificationReadToGlobalAdmin';
+import { CertificationReview1794000000005 as MssqlCertificationReview1794000000005 } from './migrations/mssql/1794000000005-CertificationReview';
+import { AddCertificationReviewToGlobalAdmin1794000000006 as MssqlAddCertificationReviewToGlobalAdmin1794000000006 } from './migrations/mssql/1794000000006-AddCertificationReviewToGlobalAdmin';
+import { CertificationRunEvent1794000000007 as MssqlCertificationRunEvent1794000000007 } from './migrations/mssql/1794000000007-CertificationRunEvent';
+import { CatalogCertificationType1794000000008 as MssqlCatalogCertificationType1794000000008 } from './migrations/mssql/1794000000008-CatalogCertificationType';
+import { AddWithdrawnCertificationRunStatus1794000000009 as MssqlAddWithdrawnCertificationRunStatus1794000000009 } from './migrations/mssql/1794000000009-AddWithdrawnCertificationRunStatus';
 
 // Get migrations based on database engine
 const getPostgreSQLMigrations = () => [
@@ -144,6 +180,23 @@ const getPostgreSQLMigrations = () => [
   PgsqlAddOdsInstanceMetadataFields1751299288000,
   PgsqlAddCreateDeleteOdsPrivileges1785181605952,
   PgsqlRenameDbInstanceIdToInstanceManageId1785365966591,
+  PgsqlAddMissingPrivilegesToGlobalAdmin1791158400000,
+  PgsqlRemoveIntegrationProviderPrivilegesFromGlobalAdmin1791417600000,
+  PgsqlCertificationStepRuns1792000000000,
+  PgsqlCreateAuditLog1792000000001,
+  PgsqlOdsManageSyncQueue1792100000000,
+  PgsqlCertificationStepResultDetails1793000000000,
+  PgsqlAddCertificationVendorRole1793100000000,
+  PgsqlCertificationRuns1794000000000,
+  PgsqlCertificationDomainCatalog1794000000001,
+  PgsqlUppercaseCertificationRunStatuses1794000000002,
+  PgsqlAddCertificationRunStatusChangedAt1794000000003,
+  PgsqlAddCertificationReadToGlobalAdmin1794000000004,
+  PgsqlCertificationReview1794000000005,
+  PgsqlAddCertificationReviewToGlobalAdmin1794000000006,
+  PgsqlCertificationRunEvent1794000000007,
+  PgsqlCatalogCertificationType1794000000008,
+  PgsqlAddWithdrawnCertificationRunStatus1794000000009,
 ];
 
 const getMSSQLMigrations = () => [
@@ -183,6 +236,23 @@ const getMSSQLMigrations = () => [
   MssqlAddOdsInstanceMetadataFields1751299288000,
   MssqlAddCreateDeleteOdsPrivileges1785181605952,
   MssqlRenameDbInstanceIdToInstanceManageId1785365966591,
+  MssqlAddMissingPrivilegesToGlobalAdmin1791158400000,
+  MssqlRemoveIntegrationProviderPrivilegesFromGlobalAdmin1791417600000,
+  MssqlCertificationStepRuns1792000000000,
+  MssqlCreateAuditLog1792000000001,
+  MssqlOdsManageSyncQueue1792100000000,
+  MssqlCertificationStepResultDetails1793000000000,
+  MssqlAddCertificationVendorRole1793100000000,
+  MssqlCertificationRuns1794000000000,
+  MssqlCertificationDomainCatalog1794000000001,
+  MssqlUppercaseCertificationRunStatuses1794000000002,
+  MssqlAddCertificationRunStatusChangedAt1794000000003,
+  MssqlAddCertificationReadToGlobalAdmin1794000000004,
+  MssqlCertificationReview1794000000005,
+  MssqlAddCertificationReviewToGlobalAdmin1794000000006,
+  MssqlCertificationRunEvent1794000000007,
+  MssqlCatalogCertificationType1794000000008,
+  MssqlAddWithdrawnCertificationRunStatus1794000000009,
 ];
 
 const getDatabaseConfig = (): PostgresDataSourceOptions | SqlServerDataSourceOptions => {
@@ -204,15 +274,17 @@ const getDatabaseConfig = (): PostgresDataSourceOptions | SqlServerDataSourceOpt
     User,
     UserTeamMembership,
     CatalogVersion,
-    AreaCatalog,
+    DomainCatalog,
     ScenarioCatalog,
     StepCatalog,
     StepParameterCatalog,
-    CertificationOdsApi,
-    CertificationProcess,
-    CertificationProcessScenario,
+    CertificationRun,
+    CertificationRunComment,
+    CertificationRunEvent,
+    CertificationRunScenario,
     ScenarioStep,
     ScenarioStepError,
+    AuditLog,
   ];
 
   const baseConfig = {

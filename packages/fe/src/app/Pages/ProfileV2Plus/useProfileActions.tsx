@@ -24,16 +24,16 @@ export const useProfileActions = (profile: ProfileEntity | undefined): ActionsTy
   const deleteProfile = queries.delete({ edfiTenant, teamId: asId });
   const popBanner = usePopBanner();
   const canView = useAuthorize(
-    profileAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.profile:read')
+    profileAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.profile:read'),
   );
   const parentPath = useNavToParent();
   const onProfilePage = profile && location.pathname.endsWith(`/profiles/${profile.id}`);
   const canEdit = useAuthorize(
-    profileAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.profile:update')
+    profileAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.profile:update'),
   );
 
   const canDelete = useAuthorize(
-    profileAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.profile:delete')
+    profileAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.profile:delete'),
   );
   if (!profile) return {};
   const viewAction = {
@@ -71,7 +71,7 @@ export const useProfileActions = (profile: ProfileEntity | undefined): ActionsTy
                 navigate(parentPath);
               }
             },
-          }
+          },
         ),
       confirm: true,
     },
@@ -89,7 +89,7 @@ export const useManyProfileActions = (): ActionsType => {
   const navigate = useNavigate();
   const to = `/as/${asId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/profiles/create`;
   const canCreate = useAuthorize(
-    profileAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.profile:create')
+    profileAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.profile:create'),
   );
   return canCreate
     ? {

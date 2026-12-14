@@ -1,8 +1,4 @@
-import {
-  PageActions,
-  PageTemplate,
-  SbaaTableAllInOne,
-} from '@edanalytics/common-ui';
+import { PageActions, PageTemplate, SbaaTableAllInOne } from '@edanalytics/common-ui';
 import { Badge } from '@chakra-ui/react';
 import { UseQueryOptions, useQuery } from '@tanstack/react-query';
 import { useTeamEdfiTenantNavContextLoaded } from '../../helpers';
@@ -32,7 +28,7 @@ export const ApiClientsPageActions = () => {
 };
 
 export const AllApiClientsTable = () => {
-  const params = useParams() as { applicationId: string; };
+  const params = useParams() as { applicationId: string };
 
   const { edfiTenant, asId } = useTeamEdfiTenantNavContextLoaded();
   const { queries } = useApiClientConfig();
@@ -47,8 +43,8 @@ export const AllApiClientsTable = () => {
       },
       {
         applicationId: Number(params.applicationId),
-      }
-    ) as UseQueryOptions<Record<string | number, ApiClientEntity>>
+      },
+    ) as UseQueryOptions<Record<string | number, ApiClientEntity>>,
   );
   return (
     <>

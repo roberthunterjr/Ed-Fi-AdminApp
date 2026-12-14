@@ -5,14 +5,10 @@ import {
   ContentSection,
 } from '@edanalytics/common-ui';
 import { Badge } from '@chakra-ui/react';
-import {
-  GetOdsDto,
-} from '@edanalytics/models';
+import { GetOdsDto } from '@edanalytics/models';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import {
-  odsQueries,
-} from '../../api';
+import { odsQueries } from '../../api';
 import { useOdsTerminology, useTeamEdfiTenantNavContextLoaded } from '../../helpers';
 import { OdsLink } from '../../routes';
 import { ApiClientEntity, getDataStoreIds } from './apiClientConfig';
@@ -29,7 +25,7 @@ export const ViewApiClient = ({ apiClient }: ViewApiClientProps) => {
     odsQueries.getAll({
       edfiTenant: edfiTenant,
       teamId,
-    })
+    }),
   );
   const odsDataByInstanceId = useMemo(
     () =>
@@ -37,7 +33,7 @@ export const ViewApiClient = ({ apiClient }: ViewApiClientProps) => {
         map[ods.odsInstanceId!] = ods;
         return map;
       }, {}),
-    [odss.data]
+    [odss.data],
   );
   const odssByInstanceId = useMemo(() => ({ data: odsDataByInstanceId }), [odsDataByInstanceId]);
 
@@ -54,10 +50,8 @@ export const ViewApiClient = ({ apiClient }: ViewApiClientProps) => {
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               .reduce((prev, curr) => [prev, ', ', curr] as any)}
         </AttributeContainer>{' '}
-        <AttributeContainer label="Client id" >
-          {apiClient.key}
-        </AttributeContainer>
-        <AttributeContainer label="Enabled" >
+        <AttributeContainer label="Client id">{apiClient.key}</AttributeContainer>
+        <AttributeContainer label="Enabled">
           <Badge colorScheme={apiClient.isApproved ? 'green' : 'red'}>
             {apiClient.isApproved ? 'Enabled' : 'Disabled'}
           </Badge>

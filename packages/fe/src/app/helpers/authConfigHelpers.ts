@@ -9,7 +9,7 @@ import { AuthorizeConfig } from '.';
 export const teamBaseAuthConfig = (
   id: number | '__filtered__' | undefined,
   teamId: number | string | undefined,
-  privilege: TeamBasePrivilege
+  privilege: TeamBasePrivilege,
 ): AuthorizeConfig | undefined =>
   id === undefined || teamId === undefined
     ? undefined
@@ -24,7 +24,7 @@ export const teamSbEnvironmentAuthConfig = (
   id: number | '__filtered__' | undefined,
   sbEnvironmentId: number | undefined,
   teamId: number | string | undefined,
-  privilege: TeamSbEnvironmentPrivilege
+  privilege: TeamSbEnvironmentPrivilege,
 ): AuthorizeConfig | undefined =>
   id === undefined || teamId === undefined || sbEnvironmentId === undefined
     ? undefined
@@ -40,7 +40,7 @@ export const teamEdfiTenantAuthConfig = (
   id: number | '__filtered__' | undefined,
   edfiTenantId: number | undefined,
   teamId: number | string | undefined,
-  privilege: TeamEdfiTenantPrivilege
+  privilege: TeamEdfiTenantPrivilege,
 ): AuthorizeConfig | undefined =>
   id === undefined || teamId === undefined || edfiTenantId === undefined
     ? undefined
@@ -58,7 +58,7 @@ export const teamRoleAuthConfig = (
   privilege: Extract<
     TeamBasePrivilege,
     'team.role:read' | 'team.role:create' | 'team.role:update' | 'team.role:delete'
-  >
+  >,
 ): AuthorizeConfig | undefined =>
   roleId === undefined || teamId === undefined
     ? undefined
@@ -71,7 +71,7 @@ export const teamRoleAuthConfig = (
       };
 export const globalRoleAuthConfig = (
   roleId: number | '__filtered__' | undefined,
-  privilege: BasePrivilege
+  privilege: BasePrivilege,
 ): AuthorizeConfig | undefined =>
   roleId === undefined
     ? undefined
@@ -82,7 +82,7 @@ export const globalRoleAuthConfig = (
         },
       };
 export const globalOwnershipAuthConfig = (
-  privilege: BasePrivilege
+  privilege: BasePrivilege,
 ): AuthorizeConfig | undefined => ({
   privilege,
   subject: {
@@ -98,7 +98,7 @@ export const globalTeamAuthConfig = (privilege: BasePrivilege): AuthorizeConfig 
 
 export const utmAuthConfig = (
   teamId: number | undefined,
-  privilege: TeamBasePrivilege
+  privilege: TeamBasePrivilege,
 ): AuthorizeConfig | undefined =>
   teamId === undefined
     ? undefined
@@ -112,7 +112,7 @@ export const utmAuthConfig = (
 
 export const ownershipAuthConfig = (
   teamId: number | undefined,
-  privilege: TeamBasePrivilege
+  privilege: TeamBasePrivilege,
 ): AuthorizeConfig | undefined =>
   teamId === undefined
     ? undefined
@@ -128,7 +128,7 @@ export const applicationAuthConfig = (
   edorgId: string | undefined,
   edfiTenantId: number | undefined,
   teamId: number | undefined,
-  privilege: TeamEdfiTenantPrivilege
+  privilege: TeamEdfiTenantPrivilege,
 ): AuthorizeConfig | undefined =>
   edorgId === undefined || edfiTenantId === undefined || teamId === undefined
     ? undefined
@@ -144,7 +144,7 @@ export const applicationAuthConfig = (
 export const vendorAuthConfig = (
   edfiTenantId: number | undefined,
   teamId: number | undefined,
-  privilege: TeamEdfiTenantPrivilege
+  privilege: TeamEdfiTenantPrivilege,
 ): AuthorizeConfig | undefined =>
   edfiTenantId === undefined || teamId === undefined
     ? undefined
@@ -160,7 +160,7 @@ export const vendorAuthConfig = (
 export const profileAuthConfig = (
   edfiTenantId: number | undefined,
   teamId: number | undefined,
-  privilege: TeamEdfiTenantPrivilege
+  privilege: TeamEdfiTenantPrivilege,
 ): AuthorizeConfig | undefined =>
   edfiTenantId === undefined || teamId === undefined
     ? undefined
@@ -175,7 +175,7 @@ export const profileAuthConfig = (
 export const claimsetAuthConfig = (
   edfiTenantId: number | undefined,
   teamId: number | undefined,
-  privilege: TeamEdfiTenantPrivilege
+  privilege: TeamEdfiTenantPrivilege,
 ): AuthorizeConfig | undefined =>
   edfiTenantId === undefined || teamId === undefined
     ? undefined
@@ -192,7 +192,7 @@ export const odsAuthConfig = (
   odsId: number | '__filtered__' | undefined,
   edfiTenantId: number | undefined,
   teamId: number | undefined,
-  privilege: TeamEdfiTenantPrivilege
+  privilege: TeamEdfiTenantPrivilege,
 ): AuthorizeConfig | undefined =>
   odsId === undefined || edfiTenantId === undefined || teamId === undefined
     ? undefined
@@ -208,7 +208,7 @@ export const odsAuthConfig = (
 export const edfiTenantAuthConfig = (
   edfiTenantId: string | number | '__filtered__' | undefined,
   teamId: string | number | undefined,
-  privilege: TeamBasePrivilege
+  privilege: TeamBasePrivilege,
 ): AuthorizeConfig | undefined =>
   edfiTenantId === undefined || teamId === undefined
     ? undefined
@@ -222,7 +222,7 @@ export const edfiTenantAuthConfig = (
 
 export const globalEdfiTenantAuthConfig = (
   edfiTenantId: number | '__filtered__' | undefined,
-  privilege: BasePrivilege
+  privilege: BasePrivilege,
 ): AuthorizeConfig | undefined =>
   edfiTenantId === undefined
     ? undefined
@@ -234,7 +234,7 @@ export const globalEdfiTenantAuthConfig = (
       };
 export const globalSbEnvironmentAuthConfig = (
   sbEnvironmentId: number | '__filtered__' | undefined,
-  privilege: BasePrivilege
+  privilege: BasePrivilege,
 ): AuthorizeConfig | undefined =>
   sbEnvironmentId === undefined
     ? undefined
@@ -260,7 +260,7 @@ export const globalUtmAuthConfig = (privilege: BasePrivilege): AuthorizeConfig |
 export const teamUserAuthConfig = (
   userId: number | '__filtered__' | undefined,
   teamId: number | undefined,
-  privilege: TeamBasePrivilege
+  privilege: TeamBasePrivilege,
 ): AuthorizeConfig | undefined =>
   userId === undefined || teamId === undefined
     ? undefined
@@ -276,7 +276,7 @@ export const edorgAuthConfig = (
   edorgId: number | '__filtered__' | undefined,
   edfiTenantId: number | undefined,
   teamId: number | undefined,
-  privilege: TeamEdfiTenantPrivilege
+  privilege: TeamEdfiTenantPrivilege,
 ): AuthorizeConfig | undefined =>
   edorgId === undefined || edfiTenantId === undefined || teamId === undefined
     ? undefined

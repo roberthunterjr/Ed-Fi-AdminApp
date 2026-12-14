@@ -103,12 +103,12 @@ export class ParseFilterQueryParamPipe implements PipeTransform {
       parseResult = JSON.parse(Buffer.from(value, 'base64').toString('utf-8'));
     } catch (_parseError) {
       throw new BadRequestException(
-        'Invalid filter query parameter. It should be a base64-encoded JSON string.'
+        'Invalid filter query parameter. It should be a base64-encoded JSON string.',
       );
     }
     if (!Array.isArray(parseResult)) {
       throw new BadRequestException(
-        'Invalid filter query parameter. It should be an array of objects.'
+        'Invalid filter query parameter. It should be an array of objects.',
       );
     }
     try {
@@ -116,7 +116,7 @@ export class ParseFilterQueryParamPipe implements PipeTransform {
       parseResult = parseResult.map((item: { i: string; v: any }) => {
         if (!(item.i && 'v' in item))
           throw new BadRequestException(
-            "Invalid filter query parameter. Each object should have 'i' and 'v' properties (shorthand for id and value)."
+            "Invalid filter query parameter. Each object should have 'i' and 'v' properties (shorthand for id and value).",
           );
         return {
           id: item.i,
@@ -125,7 +125,7 @@ export class ParseFilterQueryParamPipe implements PipeTransform {
       });
     } catch (_mapFailedError) {
       throw new BadRequestException(
-        "Invalid filter query parameter. Each object should have 'i' and 'v' properties (shorthand for id and value)."
+        "Invalid filter query parameter. Each object should have 'i' and 'v' properties (shorthand for id and value).",
       );
     }
     return parseResult as PossibleFilterValue[];
@@ -138,7 +138,7 @@ export class SbSyncController {
   constructor(
     @Inject('IJobQueueService')
     private readonly jobQueue: IJobQueueService,
-    @InjectRepository(SbSyncQueue) private readonly queueRepository: Repository<SbSyncQueue>
+    @InjectRepository(SbSyncQueue) private readonly queueRepository: Repository<SbSyncQueue>,
   ) {}
 
   @Get('faceted-values')
@@ -149,7 +149,7 @@ export class SbSyncController {
     },
   })
   async facetedUniqueValues(
-    @Query('colFilter', new ParseFilterQueryParamPipe()) colFilter: PossibleFilterValue[]
+    @Query('colFilter', new ParseFilterQueryParamPipe()) colFilter: PossibleFilterValue[],
   ) {
     const whereClause = constructWhereClause(colFilter);
     const facetedValues: SbSyncQueueFacetedValuesDto = Object.fromEntries(
@@ -172,7 +172,7 @@ export class SbSyncController {
           const result = await query.getRawOne();
           return [column, [result.min, result.max]];
         }),
-      ])
+      ]),
     );
     return toSbSyncQueueFacetedValuesDto(facetedValues);
   }
@@ -188,13 +188,13 @@ export class SbSyncController {
     @Query('pageIndex', new ParseIntPipe()) pageIndex: string,
     @Query('pageSize', new ParseIntPipe()) pageSize: string,
     @Query('sortCol', new ParseArrayPipe({ optional: true })) sortCol: undefined | string[],
-    @Query('sortDesc', new ParseArrayPipe({ optional: true })) sortDesc: undefined | string[]
+    @Query('sortDesc', new ParseArrayPipe({ optional: true })) sortDesc: undefined | string[],
   ) {
     const whereClause = constructWhereClause(colFilter);
     const orderByClause = Object.fromEntries(
       (sortCol ?? [])
         .filter((value) => sortCols.includes(value))
-        .map((col, i) => [col, sortDesc[i] === 'true' ? ('DESC' as const) : ('ASC' as const)])
+        .map((col, i) => [col, sortDesc[i] === 'true' ? ('DESC' as const) : ('ASC' as const)]),
     );
     if (!('createdon' in orderByClause)) {
       orderByClause.createdon = 'DESC';
@@ -257,27 +257,27 @@ export class SbSyncController {
                     title: 'Sync queued',
                   }
                 : job.state === 'failed'
-                ? {
-                    type: 'Error',
-                    title: 'Failed to queue sync',
-                    data:
-                      typeof job.output === 'object' && job.output !== null
-                        ? _.omit(job.output as object, 'stack')
-                        : undefined,
-                  }
-                : {
-                    type: 'Warning',
-                    title: 'Unknown issue',
-                    data: _.pick(job, [
-                      'state',
-                      'retrycount',
-                      'startedon',
-                      'createdon',
-                      'completedon',
-                      'output',
-                    ]),
-                  }
-            )
+                  ? {
+                      type: 'Error',
+                      title: 'Failed to queue sync',
+                      data:
+                        typeof job.output === 'object' && job.output !== null
+                          ? _.omit(job.output as object, 'stack')
+                          : undefined,
+                    }
+                  : {
+                      type: 'Warning',
+                      title: 'Unknown issue',
+                      data: _.pick(job, [
+                        'state',
+                        'retrycount',
+                        'startedon',
+                        'createdon',
+                        'completedon',
+                        'output',
+                      ]),
+                    },
+            ),
           );
         }
         i++;

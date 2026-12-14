@@ -18,7 +18,7 @@ const EdfiTenantBreadcrumb = () => {
       teamId: params.asId,
       sbEnvironmentId,
       enabled: sbEnvironmentId !== undefined,
-    })
+    }),
   );
   return edfiTenant.data?.displayName ?? params.edfiTenantId;
 };

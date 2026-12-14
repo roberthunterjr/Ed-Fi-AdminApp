@@ -8,6 +8,7 @@ import { V1AdminApiVersionStrategy } from './v1-admin-api-version.strategy';
 import { AdminApiServiceV1, StartingBlocksServiceV1 } from '../teams/edfi-tenants/starting-blocks';
 import { ValidationHttpException } from '../utils';
 import * as syncOds from '../sb-sync/sync-ods';
+import axios, { AxiosResponse } from 'axios';
 
 jest.mock('../sb-sync/sync-ods');
 
@@ -71,16 +72,22 @@ describe('V1AdminApiVersionStrategy', () => {
 
   it('applyOdsUrlUpdate returns an edfiHostname patch with the https:// protocol stripped', () => {
     const patch = strategy.applyOdsUrlUpdate(
-      { version: 'v1', values: { edfiHostname: 'old.test.com', adminApiUrl: 'https://api.test.com' } },
-      'https://new.test.com'
+      {
+        version: 'v1',
+        values: { edfiHostname: 'old.test.com', adminApiUrl: 'https://api.test.com' },
+      },
+      'https://new.test.com',
     );
     expect(patch).toEqual({ edfiHostname: 'new.test.com' });
   });
 
   it('applyOdsUrlUpdate also strips the http:// protocol', () => {
     const patch = strategy.applyOdsUrlUpdate(
-      { version: 'v1', values: { edfiHostname: 'old.test.com', adminApiUrl: 'https://api.test.com' } },
-      'http://new.test.com'
+      {
+        version: 'v1',
+        values: { edfiHostname: 'old.test.com', adminApiUrl: 'https://api.test.com' },
+      },
+      'http://new.test.com',
     );
     expect(patch).toEqual({ edfiHostname: 'new.test.com' });
   });
@@ -102,20 +109,43 @@ describe('V1AdminApiVersionStrategy', () => {
   it('bootstrapCredentials and provisionCredentialsForNewTenants are no-ops', async () => {
     await expect(strategy.bootstrapCredentials({} as SbEnvironment)).resolves.toBeUndefined();
     await expect(
-      strategy.provisionCredentialsForNewTenants({} as SbEnvironment, [])
+      strategy.provisionCredentialsForNewTenants({} as SbEnvironment, []),
     ).resolves.toBeUndefined();
   });
+
+  it.each([
+    ['a trailing slash', 'https://localhost/odsv6-adminv1-adminapi/'],
+    ['repeated trailing slashes', 'https://localhost/odsv6-adminv1-adminapi//'],
+  ])(
+    'createClientCredentials does not produce a double slash when adminApiUrl has %s',
+    async (_case, adminApiUrl) => {
+      const postSpy = jest
+        .spyOn(axios, 'post')
+        .mockResolvedValue({ status: 200 } as unknown as AxiosResponse);
+
+      await (
+        strategy as unknown as { createClientCredentials: (url: string) => Promise<unknown> }
+      ).createClientCredentials(adminApiUrl);
+
+      expect(postSpy).toHaveBeenCalledWith(
+        'https://localhost/odsv6-adminv1-adminapi/connect/register',
+        expect.any(String),
+        expect.any(Object),
+      );
+      postSpy.mockRestore();
+    },
+  );
 
   describe('dispatchSync', () => {
     it('throws if createSbEnvironmentDto is omitted', async () => {
       await expect(strategy.dispatchSync({} as SbEnvironment)).rejects.toThrow(
-        'V1AdminApiVersionStrategy.dispatchSync requires createSbEnvironmentDto'
+        'V1AdminApiVersionStrategy.dispatchSync requires createSbEnvironmentDto',
       );
     });
 
     it('throws ValidationHttpException when no tenants are provided', async () => {
       await expect(
-        strategy.dispatchSync({ id: 1 } as SbEnvironment, { tenants: [] } as PostSbEnvironmentDto)
+        strategy.dispatchSync({ id: 1 } as SbEnvironment, { tenants: [] } as PostSbEnvironmentDto),
       ).rejects.toThrow(ValidationHttpException);
     });
 
@@ -132,7 +162,7 @@ describe('V1AdminApiVersionStrategy', () => {
               displayName: string;
             }>;
           },
-          'createClientCredentials'
+          'createClientCredentials',
         )
         .mockResolvedValue({
           clientId: 'client_1',
@@ -153,7 +183,7 @@ describe('V1AdminApiVersionStrategy', () => {
               odss: [{ id: 5, name: 'ODS One', dbName: 'ods_one_db', allowedEdOrgs: '100,200' }],
             },
           ],
-        } as PostSbEnvironmentDto
+        } as PostSbEnvironmentDto,
       );
 
       expect(result).toEqual({ kind: 'inline' });
@@ -195,7 +225,7 @@ describe('V1AdminApiVersionStrategy', () => {
           ClientId: 'client_1',
           ClientSecret: 'secret',
           url: 'https://api.test.com',
-        }
+        },
       );
     });
   });

@@ -63,10 +63,7 @@ import axios, { AxiosError, isAxiosError } from 'axios';
 import crypto from 'crypto';
 import NodeCache from 'node-cache';
 import { CustomHttpException } from '../../../../utils';
-import {
-  pollJobStatus,
-  triggerEdOrgRefresh,
-} from '../admin-api-refresh-poll.util';
+import { pollJobStatus, triggerEdOrgRefresh } from '../admin-api-refresh-poll.util';
 import { StartingBlocksServiceV2 } from './starting-blocks.v2.service';
 import { adminApiLoginStatusMsgs } from '../../adminApiLoginFailureMsgs';
 import { resolveTenantNames } from '../../../../utils/api-metadata-utils';
@@ -129,7 +126,7 @@ export class AdminApiServiceV2 {
   private readonly logger = new Logger(AdminApiServiceV2.name);
 
   constructor(
-    @Inject(StartingBlocksServiceV2) private startingBlocksService: StartingBlocksServiceV2
+    @Inject(StartingBlocksServiceV2) private startingBlocksService: StartingBlocksServiceV2,
   ) {
     this.adminApiTokens = new NodeCache({ checkperiod: 60 });
   }
@@ -162,18 +159,16 @@ export class AdminApiServiceV2 {
     // This is needed for initial tenant discovery in EdFi environments
     if (!tenantName) {
       const availableTenants = v2Config.tenants ? Object.keys(v2Config.tenants) : [];
-      
+
       if (availableTenants.length === 0) {
         return {
           status: 'NO_TENANT_CONFIG' as const,
         };
       }
-      
+
       // Prefer 'default' tenant if available, otherwise use first tenant
-      tenantName = availableTenants.includes('default') 
-        ? 'default' 
-        : availableTenants[0];
-      
+      tenantName = availableTenants.includes('default') ? 'default' : availableTenants[0];
+
       this.logger.log(`No tenant specified for login, using tenant: ${tenantName}`);
     }
 
@@ -219,30 +214,34 @@ export class AdminApiServiceV2 {
     reqBody.set('grant_type', 'client_credentials');
     reqBody.set('scope', 'edfi_admin_api/full_access');
 
-    const options = tenantName ? {
-      method: 'POST',
-      url: accessTokenUri,
-      headers: {
-        Accept: 'application/json',
-        tenant: tenantName,
-      },
-      data: reqBody,
-    } : {
-      method: 'POST',
-      url: accessTokenUri,
-    headers: {
-        Accept: 'application/json',
-        tenant: tenantName,
-      },
-      data: reqBody,
-    };
+    const options = tenantName
+      ? {
+          method: 'POST',
+          url: accessTokenUri,
+          headers: {
+            Accept: 'application/json',
+            tenant: tenantName,
+          },
+          data: reqBody,
+        }
+      : {
+          method: 'POST',
+          url: accessTokenUri,
+          headers: {
+            Accept: 'application/json',
+            tenant: tenantName,
+          },
+          data: reqBody,
+        };
 
     try {
       await axios.request(options).then((v) => {
         // Store token: environment-level (no tenant) uses just ID, tenant-specific uses composite key
         const tokenKey = tenantName ? this.getTenantTokenKey(id, tenantName) : id;
         this.adminApiTokens.set(tokenKey, v.data.access_token, Number(v.data.expires_in) - 60);
-        this.logger.log(`Stored token for environment ${id}${tenantName ? ` tenant ${tenantName}` : ' (environment-level)'} at key: ${tokenKey}`);
+        this.logger.log(
+          `Stored token for environment ${id}${tenantName ? ` tenant ${tenantName}` : ' (environment-level)'} at key: ${tokenKey}`,
+        );
       });
       return {
         status: 'SUCCESS' as const,
@@ -310,45 +309,43 @@ export class AdminApiServiceV2 {
       DisplayName,
     };
 
-    return (
-      axios
-        .post(registrationUri, credentials, {
-          headers: { 'content-type': 'application/x-www-form-urlencoded', tenant: edfiTenant.name },
-        })
-        .then(async () => {
-          await this.startingBlocksService.saveAdminApiCredentials(
-            edfiTenant,
-            edfiTenant.sbEnvironment,
-            credentials
-          );
-          return { status: 'SUCCESS' as const };
-        })
-        .catch((err: AxiosError<AdminApiErrorResponseBody>) => {
-          if (err.response?.data?.errors) {
-            this.logger.warn(JSON.stringify(err.response.data.errors));
-            return {
-              status: 'ERROR' as const,
-              data: err.response.data as object,
-            };
-          } else if (err?.code === 'ENOTFOUND') {
-            this.logger.warn('Attempted to register Admin API but ENOTFOUND: ' + registrationUri);
-            return {
-              status: 'ENOTFOUND' as const,
-            };
-          } else {
-            this.logger.warn(err);
-            return {
-              status: 'ERROR' as const,
-            };
-          }
-        })
-    );
+    return axios
+      .post(registrationUri, credentials, {
+        headers: { 'content-type': 'application/x-www-form-urlencoded', tenant: edfiTenant.name },
+      })
+      .then(async () => {
+        await this.startingBlocksService.saveAdminApiCredentials(
+          edfiTenant,
+          edfiTenant.sbEnvironment,
+          credentials,
+        );
+        return { status: 'SUCCESS' as const };
+      })
+      .catch((err: AxiosError<AdminApiErrorResponseBody>) => {
+        if (err.response?.data?.errors) {
+          this.logger.warn(JSON.stringify(err.response.data.errors));
+          return {
+            status: 'ERROR' as const,
+            data: err.response.data as object,
+          };
+        } else if (err?.code === 'ENOTFOUND') {
+          this.logger.warn('Attempted to register Admin API but ENOTFOUND: ' + registrationUri);
+          return {
+            status: 'ENOTFOUND' as const,
+          };
+        } else {
+          this.logger.warn(err);
+          return {
+            status: 'ERROR' as const,
+          };
+        }
+      });
   }
 
   /**
    * Get an authenticated API client for a specific tenant.
    * Used by sync services to make tenant-specific Admin API calls.
-   * 
+   *
    * @param edfiTenant - The tenant to get the client for
    * @param notJustData - Whether to return full response or just data
    * @returns Axios instance configured with tenant authentication
@@ -361,12 +358,16 @@ export class AdminApiServiceV2 {
       let token: undefined | string = this.adminApiTokens.get(tokenKey);
       if (token === undefined) {
         this.logger.log(`No cached token found for tenant ${edfiTenant.name}, attempting login...`);
-        const adminLogin = await this.login(edfiTenant.sbEnvironment, edfiTenant.sbEnvironment.id, edfiTenant.name);
+        const adminLogin = await this.login(
+          edfiTenant.sbEnvironment,
+          edfiTenant.sbEnvironment.id,
+          edfiTenant.name,
+        );
 
         if (adminLogin.status !== 'SUCCESS') {
           const errorMsg = adminApiLoginStatusMsgs[adminLogin.status];
           this.logger.error(
-            `Authentication failed for tenant ${edfiTenant.name}: ${adminLogin.status} - ${errorMsg}`
+            `Authentication failed for tenant ${edfiTenant.name}: ${adminLogin.status} - ${errorMsg}`,
           );
           throw new CustomHttpException(
             {
@@ -374,7 +375,7 @@ export class AdminApiServiceV2 {
               type: 'Error',
               message: `${adminLogin.status}: ${errorMsg}`,
             },
-            500
+            500,
           );
         }
         token = this.adminApiTokens.get(tokenKey);
@@ -410,7 +411,11 @@ export class AdminApiServiceV2 {
     return this.getAdminApiClientUsingEnv(sbEnvironment, undefined, tenantName);
   }
 
-  private getAdminApiClientUsingEnv(environment: SbEnvironment, notJustData?: boolean, tenantName?: string) {
+  private getAdminApiClientUsingEnv(
+    environment: SbEnvironment,
+    notJustData?: boolean,
+    tenantName?: string,
+  ) {
     const client = this.initializeApiClient(environment, notJustData);
     client.interceptors.request.use(async (config) => {
       const tokenKey = tenantName
@@ -426,7 +431,7 @@ export class AdminApiServiceV2 {
               title: adminApiLoginStatusMsgs[adminLogin.status],
               type: 'Error',
             },
-            500
+            500,
           );
         }
         token = this.adminApiTokens.get(tokenKey);
@@ -448,8 +453,8 @@ export class AdminApiServiceV2 {
       notJustData
         ? (value) => value
         : (value) => {
-          return value.data;
-        }
+            return value.data;
+          },
     );
     return client;
   }
@@ -461,7 +466,7 @@ export class AdminApiServiceV2 {
         .catch((err) => {
           this.logger.error(`Error getting actions for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
 
@@ -472,7 +477,7 @@ export class AdminApiServiceV2 {
         .catch((err) => {
           this.logger.error(`Error getting applications for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
 
@@ -481,12 +486,12 @@ export class AdminApiServiceV2 {
       await this.getAdminApiClient(edfiTenant)
         .post<PostApplicationResponseDtoV2, PostApplicationResponseDtoV2>(
           `applications`,
-          application
+          application,
         )
         .catch((err) => {
           this.logger.error(`Error creating application for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
 
@@ -496,30 +501,27 @@ export class AdminApiServiceV2 {
         .get<GetApplicationDtoV2, GetApplicationDtoV2>(`applications/${applicationId}`)
         .catch((err) => {
           this.logger.error(
-            `Error getting application ${applicationId} for tenant ${edfiTenant.id}: ${err}`
+            `Error getting application ${applicationId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
   async putApplication(
     edfiTenant: EdfiTenant,
     applicationId: number,
-    application: PutApplicationDtoV2
+    application: PutApplicationDtoV2,
   ) {
     return toGetApplicationDtoV2(
       await this.getAdminApiClient(edfiTenant)
-        .put<GetApplicationDtoV2, GetApplicationDtoV2>(
-          `applications/${applicationId}`,
-          application
-        )
+        .put<GetApplicationDtoV2, GetApplicationDtoV2>(`applications/${applicationId}`, application)
         .catch((err) => {
           this.logger.error(
-            `Error updating application ${applicationId} for tenant ${edfiTenant.id}: ${err}`
+            `Error updating application ${applicationId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -528,7 +530,7 @@ export class AdminApiServiceV2 {
       .delete(`applications/${applicationId}`)
       .catch((err) => {
         this.logger.error(
-          `Error deleting application ${applicationId} for tenant ${edfiTenant.id}: ${err}`
+          `Error deleting application ${applicationId} for tenant ${edfiTenant.id}: ${err}`,
         );
         throw err;
       });
@@ -539,14 +541,14 @@ export class AdminApiServiceV2 {
     return toPostApplicationResponseDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .put<PostApplicationResponseDtoV2, PostApplicationResponseDtoV2>(
-          `applications/${applicationId}/reset-credential`
+          `applications/${applicationId}/reset-credential`,
         )
         .catch((err) => {
           this.logger.error(
-            `Error resetting application credential for application ${applicationId} for tenant ${edfiTenant.id}: ${err}`
+            `Error resetting application credential for application ${applicationId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -554,12 +556,12 @@ export class AdminApiServiceV2 {
     return toGetApiClientDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .get<GetApiClientDtoV2[], GetApiClientDtoV2[]>(
-          `apiClients?offset=0&limit=10000&applicationId=${applicationId}`
+          `apiClients?offset=0&limit=10000&applicationId=${applicationId}`,
         )
         .catch((err) => {
           this.logger.error(`Error getting API clients for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
 
@@ -569,10 +571,10 @@ export class AdminApiServiceV2 {
         .get<GetApiClientDtoV2, GetApiClientDtoV2>(`apiClients/${apiClientId}`)
         .catch((err) => {
           this.logger.error(
-            `Error getting API client ${apiClientId} for tenant ${edfiTenant.id}: ${err}`
+            `Error getting API client ${apiClientId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -582,39 +584,39 @@ export class AdminApiServiceV2 {
         .put<GetApiClientDtoV2, GetApiClientDtoV2>(`apiClients/${apiClientId}`, apiClient)
         .catch((err) => {
           this.logger.error(
-            `Error updating API client ${apiClientId} for tenant ${edfiTenant.id}: ${err}`
+            `Error updating API client ${apiClientId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
   async postApiClient(
-     edfiTenant: EdfiTenant,
-     apiClient: PostApiClientDtoV2
-   ): Promise<PostApiClientResponseDtoV2> {
-     return toPostApiClientResponseDtoV2(
-       await this.getAdminApiClient(edfiTenant)
-         .post<PostApiClientResponseDtoV2, PostApiClientResponseDtoV2>(`apiClients`, apiClient)
-         .catch((err) => {
-           this.logger.error(`Error creating API client for tenant ${edfiTenant.id}: ${err}`);
-           throw err;
-         })
-     );
+    edfiTenant: EdfiTenant,
+    apiClient: PostApiClientDtoV2,
+  ): Promise<PostApiClientResponseDtoV2> {
+    return toPostApiClientResponseDtoV2(
+      await this.getAdminApiClient(edfiTenant)
+        .post<PostApiClientResponseDtoV2, PostApiClientResponseDtoV2>(`apiClients`, apiClient)
+        .catch((err) => {
+          this.logger.error(`Error creating API client for tenant ${edfiTenant.id}: ${err}`);
+          throw err;
+        }),
+    );
   }
 
   async putApiClientResetCredential(edfiTenant: EdfiTenant, apiClientId: number) {
     return toPostApiClientResponseDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .put<PostApiClientResponseDtoV2, PostApiClientResponseDtoV2>(
-          `apiClients/${apiClientId}/reset-credential`
+          `apiClients/${apiClientId}/reset-credential`,
         )
         .catch((err) => {
           this.logger.error(
-            `Error resetting API client credential for API client ${apiClientId} for tenant ${edfiTenant.id}: ${err}`
+            `Error resetting API client credential for API client ${apiClientId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -623,7 +625,7 @@ export class AdminApiServiceV2 {
       .delete(`apiClients/${apiClientId}`)
       .catch((err) => {
         this.logger.error(
-          `Error deleting API client ${apiClientId} for tenant ${edfiTenant.id}: ${err}`
+          `Error deleting API client ${apiClientId} for tenant ${edfiTenant.id}: ${err}`,
         );
         throw err;
       });
@@ -634,14 +636,14 @@ export class AdminApiServiceV2 {
     return toGetAuthStrategyDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .get<GetAuthStrategyDtoV2[], GetAuthStrategyDtoV2[]>(
-          `authorizationStrategies?offset=0&limit=10000`
+          `authorizationStrategies?offset=0&limit=10000`,
         )
         .catch((err) => {
           this.logger.error(
-            `Error getting authorization strategies for tenant ${edfiTenant.id}: ${err}`
+            `Error getting authorization strategies for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -649,12 +651,12 @@ export class AdminApiServiceV2 {
     return toGetClaimsetMultipleDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .get<GetClaimsetMultipleDtoV2[], GetClaimsetMultipleDtoV2[]>(
-          `claimSets?offset=0&limit=10000`
+          `claimSets?offset=0&limit=10000`,
         )
         .catch((err) => {
           this.logger.error(`Error getting claimsets for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
 
@@ -665,7 +667,7 @@ export class AdminApiServiceV2 {
         .catch((err) => {
           this.logger.error(`Error creating claimset for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
 
@@ -683,15 +685,13 @@ export class AdminApiServiceV2 {
 
     return toGetClaimsetSingleDtoV2(
       await this.getAdminApiClient(edfiTenant)
-        .get<GetClaimsetSingleDtoV2, GetClaimsetSingleDtoV2>(
-          `claimSets/${validatedClaimSetId}`
-        )
+        .get<GetClaimsetSingleDtoV2, GetClaimsetSingleDtoV2>(`claimSets/${validatedClaimSetId}`)
         .catch((err) => {
           this.logger.error(
-            `Error getting claimset ${validatedClaimSetId} for tenant ${edfiTenant.id}: ${err}`
+            `Error getting claimset ${validatedClaimSetId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -706,7 +706,7 @@ export class AdminApiServiceV2 {
       // losing the "denied" enrichment beats a blank claimset page.
       this.getResourceClaims(edfiTenant).catch((err) => {
         this.logger.warn(
-          `Could not fetch the full resourceClaims hierarchy for tenant ${edfiTenant.id}; showing claimset ${claimSetId} without AC-439 enrichment: ${err}`
+          `Could not fetch the full resourceClaims hierarchy for tenant ${edfiTenant.id}; showing claimset ${claimSetId} without AC-439 enrichment: ${err}`,
         );
         return null;
       }),
@@ -725,16 +725,13 @@ export class AdminApiServiceV2 {
   async putClaimset(edfiTenant: EdfiTenant, claimSetId: number, claimSet: PutClaimsetDtoV2) {
     return toGetClaimsetSingleDtoV2(
       await this.getAdminApiClient(edfiTenant)
-        .put<GetClaimsetSingleDtoV2, GetClaimsetSingleDtoV2>(
-          `claimSets/${claimSetId}`,
-          claimSet
-        )
+        .put<GetClaimsetSingleDtoV2, GetClaimsetSingleDtoV2>(`claimSets/${claimSetId}`, claimSet)
         .catch((err) => {
           this.logger.error(
-            `Error updating claimset ${claimSetId} for tenant ${edfiTenant.id}: ${err}`
+            `Error updating claimset ${claimSetId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -743,7 +740,7 @@ export class AdminApiServiceV2 {
       .delete(`claimSets/${claimSetId}`)
       .catch((err) => {
         this.logger.error(
-          `Error deleting claimset ${claimSetId} for tenant ${edfiTenant.id}: ${err}`
+          `Error deleting claimset ${claimSetId} for tenant ${edfiTenant.id}: ${err}`,
         );
         throw err;
       });
@@ -753,20 +750,20 @@ export class AdminApiServiceV2 {
   async postClaimsetResourceClaimAction(
     edfiTenant: EdfiTenant,
     claimSetId: number,
-    resourceClaimAction: PostClaimsetResourceClaimActionsDtoV2
+    resourceClaimAction: PostClaimsetResourceClaimActionsDtoV2,
   ) {
     return toGetClaimsetSingleDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .post<GetClaimsetSingleDtoV2, GetClaimsetSingleDtoV2>(
           `claimSets/${claimSetId}/resourceClaimActions`,
-          resourceClaimAction
+          resourceClaimAction,
         )
         .catch((err) => {
           this.logger.error(
-            `Error creating claimset ${claimSetId} resource claim action for tenant ${edfiTenant.id}: ${err}`
+            `Error creating claimset ${claimSetId} resource claim action for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -774,20 +771,20 @@ export class AdminApiServiceV2 {
     edfiTenant: EdfiTenant,
     claimSetId: number,
     resourceClaimId: number,
-    resourceClaimAction: PutClaimsetResourceClaimActionsDtoV2
+    resourceClaimAction: PutClaimsetResourceClaimActionsDtoV2,
   ) {
     return toGetClaimsetSingleDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .put<GetClaimsetSingleDtoV2, GetClaimsetSingleDtoV2>(
           `claimSets/${claimSetId}/resourceClaimActions/${resourceClaimId}`,
-          resourceClaimAction
+          resourceClaimAction,
         )
         .catch((err) => {
           this.logger.error(
-            `Error updating claimset ${claimSetId} resource claim action for tenant ${edfiTenant.id}: ${err}`
+            `Error updating claimset ${claimSetId} resource claim action for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -795,58 +792,58 @@ export class AdminApiServiceV2 {
     edfiTenant: EdfiTenant,
     claimSetId: number,
     resourceClaimId: number,
-    overrideAuthorizationStrategy: PostActionAuthStrategiesDtoV2
+    overrideAuthorizationStrategy: PostActionAuthStrategiesDtoV2,
   ) {
     return toGetClaimsetSingleDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .post<GetClaimsetSingleDtoV2, GetClaimsetSingleDtoV2>(
           `claimSets/${claimSetId}/resourceClaimActions/${resourceClaimId}/overrideAuthorizationStrategy`,
-          overrideAuthorizationStrategy
+          overrideAuthorizationStrategy,
         )
         .catch((err) => {
           this.logger.error(
-            `Error updating claimset ${claimSetId} resource claim ${resourceClaimId} action for tenant ${edfiTenant.id}: ${err}`
+            `Error updating claimset ${claimSetId} resource claim ${resourceClaimId} action for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
   async resetAuthorizationStrategies(
     edfiTenant: EdfiTenant,
     claimSetId: number,
-    resourceClaimId: number
+    resourceClaimId: number,
   ) {
     return toGetClaimsetSingleDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .post<GetClaimsetSingleDtoV2, GetClaimsetSingleDtoV2>(
-          `claimSets/${claimSetId}/resourceClaimActions/${resourceClaimId}/resetAuthorizationStrategies`
+          `claimSets/${claimSetId}/resourceClaimActions/${resourceClaimId}/resetAuthorizationStrategies`,
         )
         .catch((err) => {
           this.logger.error(
-            `Error resetting authorization strategies for resourceClaimId ${resourceClaimId} for tenant ${edfiTenant.id}: ${err}`
+            `Error resetting authorization strategies for resourceClaimId ${resourceClaimId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
   async deleteClaimsetResourceClaimAction(
     edfiTenant: EdfiTenant,
     claimSetId: number,
-    resourceClaimId: number
+    resourceClaimId: number,
   ) {
     return toGetClaimsetSingleDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .delete<GetClaimsetSingleDtoV2, GetClaimsetSingleDtoV2>(
-          `claimSets/${claimSetId}/resourceClaimActions/${resourceClaimId}`
+          `claimSets/${claimSetId}/resourceClaimActions/${resourceClaimId}`,
         )
         .catch((err) => {
           this.logger.error(
-            `Error deleting claimset ${claimSetId} resource claim action ${resourceClaimId} for tenant ${edfiTenant.id}: ${err}`
+            `Error deleting claimset ${claimSetId} resource claim action ${resourceClaimId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -877,7 +874,7 @@ export class AdminApiServiceV2 {
         .catch((err) => {
           this.logger.error(`Error exporting claimset for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
 
@@ -885,12 +882,12 @@ export class AdminApiServiceV2 {
     return toGetOdsInstanceSummaryDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .get<GetOdsInstanceSummaryDtoV2[], GetOdsInstanceSummaryDtoV2[]>(
-          `odsInstances?offset=0&limit=10000`
+          `odsInstances?offset=0&limit=10000`,
         )
         .catch((err) => {
           this.logger.error(`Error getting ODS instances for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
 
@@ -901,12 +898,18 @@ export class AdminApiServiceV2 {
         .catch((err) => {
           this.logger.error(`Error creating ODS instance for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
 
+  /** Admin API answers datastore create/delete with `202 { jobId, message }`; absent for older Admin API builds. */
+  private readJobId(body: unknown): string | undefined {
+    const jobId = (body as { jobId?: unknown } | null | undefined)?.jobId;
+    return typeof jobId === 'string' && jobId.length > 0 ? jobId : undefined;
+  }
+
   async postInstance(edfiTenant: EdfiTenant, instance: PostInstanceDtoV2) {
-    const { headers } = await this.getAdminApiClient(edfiTenant, true)
+    const { headers, data } = await this.getAdminApiClient(edfiTenant, true)
       .post('odsInstances/manage', instance)
       .catch((err) => {
         this.logger.error(`Error creating instance for tenant ${edfiTenant.id}: ${err}`);
@@ -916,57 +919,57 @@ export class AdminApiServiceV2 {
     const match = typeof location === 'string' ? location.match(/\d+$/) : null;
     if (!match) {
       this.logger.error(
-        `Error creating instance for tenant ${edfiTenant.id}: missing/invalid Location header (${String(location)})`
+        `Error creating instance for tenant ${edfiTenant.id}: missing/invalid Location header (${String(location)})`,
       );
-      throw new Error('Admin API did not return a Location header containing the created instance id.');
+      throw new Error(
+        'Admin API did not return a Location header containing the created instance id.',
+      );
     }
-    return { id: Number(match[0]) };
+    return { id: Number(match[0]), jobId: this.readJobId(data) };
   }
 
   async deleteInstance(edfiTenant: EdfiTenant, instanceManageId: number) {
-    await this.getAdminApiClient(edfiTenant, true)
+    const { data } = await this.getAdminApiClient(edfiTenant, true)
       .delete(`odsInstances/manage/${instanceManageId}`)
       .catch((err) => {
         this.logger.error(
-          `Error deleting instance ${instanceManageId} for tenant ${edfiTenant.id}: ${err}`
+          `Error deleting instance ${instanceManageId} for tenant ${edfiTenant.id}: ${err}`,
         );
         throw err;
       });
-    return undefined;
+    return { jobId: this.readJobId(data) };
   }
 
   async getOdsInstance(edfiTenant: EdfiTenant, odsInstanceId: number) {
     return toGetOdsInstanceDetailDtoV2(
       await this.getAdminApiClient(edfiTenant)
-        .get<GetOdsInstanceDetailDtoV2, GetOdsInstanceDetailDtoV2>(
-          `odsInstances/${odsInstanceId}`
-        )
+        .get<GetOdsInstanceDetailDtoV2, GetOdsInstanceDetailDtoV2>(`odsInstances/${odsInstanceId}`)
         .catch((err) => {
           this.logger.error(
-            `Error getting ODS instance ${odsInstanceId} for tenant ${edfiTenant.id}: ${err}`
+            `Error getting ODS instance ${odsInstanceId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
   async putOdsInstance(
     edfiTenant: EdfiTenant,
     odsInstanceId: number,
-    odsInstance: PutOdsInstanceDtoV2
+    odsInstance: PutOdsInstanceDtoV2,
   ) {
     return toGetOdsInstanceDetailDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .put<GetOdsInstanceDetailDtoV2, GetOdsInstanceDetailDtoV2>(
           `odsInstances/${odsInstanceId}`,
-          odsInstance
+          odsInstance,
         )
         .catch((err) => {
           this.logger.error(
-            `Error updating ODS instance ${odsInstanceId} for tenant ${edfiTenant.id}: ${err}`
+            `Error updating ODS instance ${odsInstanceId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -975,7 +978,7 @@ export class AdminApiServiceV2 {
       .delete(`odsInstances/${odsInstanceId}`)
       .catch((err) => {
         this.logger.error(
-          `Error deleting ODS instance ${odsInstanceId} for tenant ${edfiTenant.id}: ${err}`
+          `Error deleting ODS instance ${odsInstanceId} for tenant ${edfiTenant.id}: ${err}`,
         );
         throw err;
       });
@@ -990,14 +993,14 @@ export class AdminApiServiceV2 {
     return toGetApplicationDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .get<GetApplicationDtoV2[], GetApplicationDtoV2[]>(
-          `odsInstances/${odsInstanceId}/applications?offset=0&limit=10000`
+          `odsInstances/${odsInstanceId}/applications?offset=0&limit=10000`,
         )
         .catch((err) => {
           this.logger.error(
-            `Error getting applications for ODS Instance ${odsInstanceId} for tenant ${edfiTenant.id}: ${err}`
+            `Error getting applications for ODS Instance ${odsInstanceId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -1005,33 +1008,33 @@ export class AdminApiServiceV2 {
     return toGetOdsInstanceContextDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .get<GetOdsInstanceContextDtoV2[], GetOdsInstanceContextDtoV2[]>(
-          `odsInstanceContexts?offset=0&limit=10000`
+          `odsInstanceContexts?offset=0&limit=10000`,
         )
         .catch((err) => {
           this.logger.error(
-            `Error getting ODS instance contexts for tenant ${edfiTenant.id}: ${err}`
+            `Error getting ODS instance contexts for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
   async postOdsInstanceContext(
     edfiTenant: EdfiTenant,
-    odsInstanceContext: PostOdsInstanceContextDtoV2
+    odsInstanceContext: PostOdsInstanceContextDtoV2,
   ) {
     return toGetOdsInstanceContextDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .post<GetOdsInstanceContextDtoV2, GetOdsInstanceContextDtoV2>(
           `odsInstanceContexts`,
-          odsInstanceContext
+          odsInstanceContext,
         )
         .catch((err) => {
           this.logger.error(
-            `Error creating ODS instance context for tenant ${edfiTenant.id}: ${err}`
+            `Error creating ODS instance context for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -1039,34 +1042,34 @@ export class AdminApiServiceV2 {
     return toGetOdsInstanceContextDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .get<GetOdsInstanceContextDtoV2, GetOdsInstanceContextDtoV2>(
-          `odsInstanceContexts/${odsInstanceContextId}`
+          `odsInstanceContexts/${odsInstanceContextId}`,
         )
         .catch((err) => {
           this.logger.error(
-            `Error getting ODS instance context ${odsInstanceContextId} for tenant ${edfiTenant.id}: ${err}`
+            `Error getting ODS instance context ${odsInstanceContextId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
   async putOdsInstanceContext(
     edfiTenant: EdfiTenant,
     odsInstanceContextId: number,
-    odsInstanceContext: PutOdsInstanceContextDtoV2
+    odsInstanceContext: PutOdsInstanceContextDtoV2,
   ) {
     return toGetOdsInstanceContextDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .put<GetOdsInstanceContextDtoV2, GetOdsInstanceContextDtoV2>(
           `odsInstanceContexts/${odsInstanceContextId}`,
-          odsInstanceContext
+          odsInstanceContext,
         )
         .catch((err) => {
           this.logger.error(
-            `Error updating ODS instance context ${odsInstanceContextId} for tenant ${edfiTenant.id}: ${err}`
+            `Error updating ODS instance context ${odsInstanceContextId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -1075,7 +1078,7 @@ export class AdminApiServiceV2 {
       .delete(`odsInstanceContexts/${odsInstanceContextId}`)
       .catch((err) => {
         this.logger.error(
-          `Error deleting ODS instance context ${odsInstanceContextId} for tenant ${edfiTenant.id}: ${err}`
+          `Error deleting ODS instance context ${odsInstanceContextId} for tenant ${edfiTenant.id}: ${err}`,
         );
         throw err;
       });
@@ -1086,33 +1089,33 @@ export class AdminApiServiceV2 {
     return toGetOdsInstanceDerivativeDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .get<GetOdsInstanceDerivativeDtoV2[], GetOdsInstanceDerivativeDtoV2[]>(
-          `odsInstanceDerivatives?offset=0&limit=10000`
+          `odsInstanceDerivatives?offset=0&limit=10000`,
         )
         .catch((err) => {
           this.logger.error(
-            `Error getting ODS instance derivatives for tenant ${edfiTenant.id}: ${err}`
+            `Error getting ODS instance derivatives for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
   async postOdsInstanceDerivative(
     edfiTenant: EdfiTenant,
-    odsInstanceDerivative: PostOdsInstanceDerivativeDtoV2
+    odsInstanceDerivative: PostOdsInstanceDerivativeDtoV2,
   ) {
     return toGetOdsInstanceDerivativeDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .post<GetOdsInstanceDerivativeDtoV2, GetOdsInstanceDerivativeDtoV2>(
           `odsInstanceDerivatives`,
-          odsInstanceDerivative
+          odsInstanceDerivative,
         )
         .catch((err) => {
           this.logger.error(
-            `Error creating ODS instance derivative for tenant ${edfiTenant.id}: ${err}`
+            `Error creating ODS instance derivative for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -1120,34 +1123,34 @@ export class AdminApiServiceV2 {
     return toGetOdsInstanceDerivativeDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .get<GetOdsInstanceDerivativeDtoV2, GetOdsInstanceDerivativeDtoV2>(
-          `odsInstanceDerivatives/${odsInstanceDerivativeId}`
+          `odsInstanceDerivatives/${odsInstanceDerivativeId}`,
         )
         .catch((err) => {
           this.logger.error(
-            `Error getting ODS instance derivative ${odsInstanceDerivativeId} for tenant ${edfiTenant.id}: ${err}`
+            `Error getting ODS instance derivative ${odsInstanceDerivativeId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
   async putOdsInstanceDerivative(
     edfiTenant: EdfiTenant,
     odsInstanceDerivativeId: number,
-    odsInstanceDerivative: PutOdsInstanceDerivativeDtoV2
+    odsInstanceDerivative: PutOdsInstanceDerivativeDtoV2,
   ) {
     return toGetOdsInstanceDerivativeDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .put<GetOdsInstanceDerivativeDtoV2, GetOdsInstanceDerivativeDtoV2>(
           `odsInstanceDerivatives/${odsInstanceDerivativeId}`,
-          odsInstanceDerivative
+          odsInstanceDerivative,
         )
         .catch((err) => {
           this.logger.error(
-            `Error updating ODS instance derivative ${odsInstanceDerivativeId} for tenant ${edfiTenant.id}: ${err}`
+            `Error updating ODS instance derivative ${odsInstanceDerivativeId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -1156,7 +1159,7 @@ export class AdminApiServiceV2 {
       .delete(`odsInstanceDerivatives/${odsInstanceDerivativeId}`)
       .catch((err) => {
         this.logger.error(
-          `Error deleting ODS instance derivative ${odsInstanceDerivativeId} for tenant ${edfiTenant.id}: ${err}`
+          `Error deleting ODS instance derivative ${odsInstanceDerivativeId} for tenant ${edfiTenant.id}: ${err}`,
         );
         throw err;
       });
@@ -1170,7 +1173,7 @@ export class AdminApiServiceV2 {
         .catch((err) => {
           this.logger.error(`Error getting profiles for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
 
@@ -1190,10 +1193,10 @@ export class AdminApiServiceV2 {
         .get<GetProfileDtoV2, GetProfileDtoV2>(`profiles/${profileId}`)
         .catch((err) => {
           this.logger.error(
-            `Error getting profile ${profileId} for tenant ${edfiTenant.id}: ${err}`
+            `Error getting profile ${profileId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -1203,10 +1206,10 @@ export class AdminApiServiceV2 {
         .put<GetProfileDtoV2, GetProfileDtoV2>(`profiles/${profileId}`, profile)
         .catch((err) => {
           this.logger.error(
-            `Error updating profile ${profileId} for tenant ${edfiTenant.id}: ${err}`
+            `Error updating profile ${profileId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -1215,7 +1218,7 @@ export class AdminApiServiceV2 {
       .delete(`profiles/${profileId}`)
       .catch((err) => {
         this.logger.error(
-          `Error deleting profile ${profileId} for tenant ${edfiTenant.id}: ${err}`
+          `Error deleting profile ${profileId} for tenant ${edfiTenant.id}: ${err}`,
         );
         throw err;
       });
@@ -1226,12 +1229,12 @@ export class AdminApiServiceV2 {
     return toGetResourceClaimDetailDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .get<GetResourceClaimDetailDtoV2[], GetResourceClaimDetailDtoV2[]>(
-          `resourceClaims?offset=0&limit=10000`
+          `resourceClaims?offset=0&limit=10000`,
         )
         .catch((err) => {
           this.logger.error(`Error getting resource claims for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
 
@@ -1239,14 +1242,14 @@ export class AdminApiServiceV2 {
     return toGetResourceClaimDetailDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .get<GetResourceClaimDetailDtoV2, GetResourceClaimDetailDtoV2>(
-          `resourceClaims/${resourceClaimId}`
+          `resourceClaims/${resourceClaimId}`,
         )
         .catch((err) => {
           this.logger.error(
-            `Error getting resource claim ${resourceClaimId} for tenant ${edfiTenant.id}: ${err}`
+            `Error getting resource claim ${resourceClaimId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -1257,7 +1260,7 @@ export class AdminApiServiceV2 {
         .catch((err) => {
           this.logger.error(`Error getting vendors for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
 
@@ -1278,7 +1281,7 @@ export class AdminApiServiceV2 {
         .catch((err) => {
           this.logger.error(`Error getting vendor ${vendorId} for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
 
@@ -1288,10 +1291,10 @@ export class AdminApiServiceV2 {
         .put<GetVendorDtoV2, GetVendorDtoV2>(`vendors/${vendorId}`, vendor)
         .catch((err) => {
           this.logger.error(
-            `Error updating vendor ${vendorId} for tenant ${edfiTenant.id}: ${err}`
+            `Error updating vendor ${vendorId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -1309,14 +1312,14 @@ export class AdminApiServiceV2 {
     return toGetApplicationDtoV2(
       await this.getAdminApiClient(edfiTenant)
         .get<GetApplicationDtoV2[], GetApplicationDtoV2[]>(
-          `vendors/${vendorId}/applications?offset=0&limit=10000`
+          `vendors/${vendorId}/applications?offset=0&limit=10000`,
         )
         .catch((err) => {
           this.logger.error(
-            `Error getting vendor applications for vendor ${vendorId} and tenant ${edfiTenant.id}: ${err}`
+            `Error getting vendor applications for vendor ${vendorId} and tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
 
@@ -1330,7 +1333,7 @@ export class AdminApiServiceV2 {
       this.getAdminApiClientForEnvironment(sbEnvironment),
       'odsInstances/edOrgs/refresh',
       this.logger,
-      sbEnvironment.name
+      sbEnvironment.name,
     );
   }
 
@@ -1343,19 +1346,19 @@ export class AdminApiServiceV2 {
    */
   async pollJobStatus(
     sbEnvironment: SbEnvironment,
-    jobId: string
+    jobId: string,
   ): Promise<'completed' | 'failed' | 'timeout'> {
     return pollJobStatus(
       this.getAdminApiClientForEnvironment(sbEnvironment),
       jobId,
       this.logger,
-      sbEnvironment.name
+      sbEnvironment.name,
     );
   }
 
   /**
    * Retrieve all tenants with their ODS instances and education organizations
-   * 
+   *
    * This method:
    * 1. Calls Admin API's anonymous tenancy endpoint (advertised at `urls.tenancy`) to discover tenant names
    * 2. Determines tenant names based on the discovered tenant list
@@ -1377,26 +1380,26 @@ export class AdminApiServiceV2 {
       // Log credential availability for discovered tenants
       const configPublic = environment.configPublic;
       const v2Config =
-        'version' in configPublic && configPublic.version === 'v2' ? configPublic.values : undefined;
+        'version' in configPublic && configPublic.version === 'v2'
+          ? configPublic.values
+          : undefined;
       const availableTenants = Object.keys(v2Config?.tenants || {});
-      
+
+      this.logger.log(`Discovered tenants from Admin API: [${tenantNames.join(', ')}]`);
       this.logger.log(
-        `Discovered tenants from Admin API: [${tenantNames.join(', ')}]`
+        `Tenants with credentials in environment config: [${availableTenants.join(', ')}]`,
       );
-      this.logger.log(
-        `Tenants with credentials in environment config: [${availableTenants.join(', ')}]`
-      );
-      
+
       // Identify tenants without credentials
       const tenantsWithoutCredentials = tenantNames.filter(
-        name => !availableTenants.includes(name)
+        (name) => !availableTenants.includes(name),
       );
       if (tenantsWithoutCredentials.length > 0) {
         this.logger.warn(
           `WARNING: The following tenants were discovered but do NOT have credentials configured: ` +
-          `[${tenantsWithoutCredentials.join(', ')}]. ` +
-          `These tenants will be created with empty data. ` +
-          `Add credentials to your environment configuration to sync their data.`
+            `[${tenantsWithoutCredentials.join(', ')}]. ` +
+            `These tenants will be created with empty data. ` +
+            `Add credentials to your environment configuration to sync their data.`,
         );
       }
 
@@ -1411,8 +1414,8 @@ export class AdminApiServiceV2 {
               const errorMsg = adminApiLoginStatusMsgs[adminLogin.status];
               this.logger.warn(
                 `Failed to authenticate tenant "${tenantName}": ${adminLogin.status} - ${errorMsg}. ` +
-                `This tenant will be created with empty data. ` +
-                `Add credentials for "${tenantName}" to your environment configuration to sync its data.`
+                  `This tenant will be created with empty data. ` +
+                  `Add credentials for "${tenantName}" to your environment configuration to sync its data.`,
               );
               throw new CustomHttpException(
                 {
@@ -1420,18 +1423,18 @@ export class AdminApiServiceV2 {
                   type: 'Error',
                   message: `${adminLogin.status}: ${errorMsg}. Add credentials for this tenant to sync its data.`,
                 },
-                500
+                500,
               );
             }
 
             // Create a client with tenant header for multi-tenant API calls
             const client = this.initializeApiClient(environment, true); // Get full response
-            
+
             // Retrieve tenant-specific token using composite key
             const tokenKey = this.getTenantTokenKey(environment.id, tenantName);
             const token = this.adminApiTokens.get(tokenKey);
             this.logger.log(`Using token key ${tokenKey} for tenant ${tenantName}`);
-            
+
             // Call the tenant details endpoint with tenant header
             const response = await client
               .get<TenantOdsInstancesEdOrgsResponse>(`tenants/${tenantName}/odsInstances/edOrgs`, {
@@ -1441,9 +1444,7 @@ export class AdminApiServiceV2 {
                 },
               })
               .catch((err) => {
-                this.logger.error(
-                  `Error getting details for tenant ${tenantName}: ${err.message}`
-                );
+                this.logger.error(`Error getting details for tenant ${tenantName}: ${err.message}`);
                 throw err;
               });
 
@@ -1451,7 +1452,7 @@ export class AdminApiServiceV2 {
             const details = response.data;
 
             this.logger.log(
-              `Retrieved details for tenant ${tenantName} with ${details.odsInstances?.length || 0} ODS instances`
+              `Retrieved details for tenant ${tenantName} with ${details.odsInstances?.length || 0} ODS instances`,
             );
 
             // Step 4: Map the response to TenantDto format
@@ -1459,57 +1460,59 @@ export class AdminApiServiceV2 {
             const tenant: TenantDto = {
               id: tenantName,
               name: tenantName,
-              odsInstances: details.odsInstances?.map((instance: AdminApiOdsInstance) => {
-                const odsInstance: OdsInstanceDto = {
-                  id: instance.id ?? null,
-                  name: instance.name || 'Unknown ODS Instance',
-                  instanceManageId: instance.odsInstanceManageId ?? null,
-                  instanceType: instance.instanceType,
-                  status: instance.status ?? null,
-                  databaseTemplate: instance.databaseTemplate ?? null,
-                  databaseName: instance.databaseName ?? null,
-                  edOrgs: instance.educationOrganizations?.map((edOrg: AdminApiEducationOrganization) => {
-                    const educationOrg: EducationOrganizationDto = {
-                      instanceId: instance.id, // Use ODS instance ID
-                      instanceName: instance.name, // Use ODS instance name
-                      educationOrganizationId: edOrg.educationOrganizationId,
-                      nameOfInstitution: edOrg.nameOfInstitution,
-                      shortNameOfInstitution: edOrg.shortNameOfInstitution,
-                      discriminator: edOrg.discriminator,
-                      parentId: edOrg.parentId,
-                    };
-                    return educationOrg;
-                  }) || [],
-                };
-                return odsInstance;
-              }) || [],
+              odsInstances:
+                details.odsInstances?.map((instance: AdminApiOdsInstance) => {
+                  const odsInstance: OdsInstanceDto = {
+                    id: instance.id ?? null,
+                    name: instance.name || 'Unknown ODS Instance',
+                    instanceManageId: instance.odsInstanceManageId ?? null,
+                    instanceType: instance.instanceType,
+                    status: instance.status ?? null,
+                    databaseTemplate: instance.databaseTemplate ?? null,
+                    databaseName: instance.databaseName ?? null,
+                    edOrgs:
+                      instance.educationOrganizations?.map(
+                        (edOrg: AdminApiEducationOrganization) => {
+                          const educationOrg: EducationOrganizationDto = {
+                            instanceId: instance.id, // Use ODS instance ID
+                            instanceName: instance.name, // Use ODS instance name
+                            educationOrganizationId: edOrg.educationOrganizationId,
+                            nameOfInstitution: edOrg.nameOfInstitution,
+                            shortNameOfInstitution: edOrg.shortNameOfInstitution,
+                            discriminator: edOrg.discriminator,
+                            parentId: edOrg.parentId,
+                          };
+                          return educationOrg;
+                        },
+                      ) || [],
+                  };
+                  return odsInstance;
+                }) || [],
             };
 
             return tenant;
           } catch (detailsError) {
-            const errorMessage = detailsError instanceof Error 
-              ? detailsError.message 
-              : String(detailsError);
-            const errorStack = detailsError instanceof Error 
-              ? detailsError.stack 
-              : undefined;
-            
+            const errorMessage =
+              detailsError instanceof Error ? detailsError.message : String(detailsError);
+            const errorStack = detailsError instanceof Error ? detailsError.stack : undefined;
+
             // Extract more specific error information
             let specificReason = errorMessage;
             if ('response' in detailsError && typeof detailsError.response === 'object') {
               const response = detailsError.response as { message?: unknown };
               if (response.message) {
-                specificReason = typeof response.message === 'string' 
-                  ? response.message 
-                  : JSON.stringify(response.message);
+                specificReason =
+                  typeof response.message === 'string'
+                    ? response.message
+                    : JSON.stringify(response.message);
               }
             }
-            
+
             this.logger.warn(
               `Failed to get details for tenant "${tenantName}": ${specificReason}. ` +
-              `Returning tenant with empty ODS instances. ` +
-              `This tenant will appear in the database but will have no data until credentials are added.`,
-              errorStack
+                `Returning tenant with empty ODS instances. ` +
+                `This tenant will appear in the database but will have no data until credentials are added.`,
+              errorStack,
             );
             // Return tenant with empty details if the details endpoint fails
             return {
@@ -1518,7 +1521,7 @@ export class AdminApiServiceV2 {
               odsInstances: [],
             };
           }
-        })
+        }),
       );
 
       return tenantsWithDetails;
@@ -1532,7 +1535,7 @@ export class AdminApiServiceV2 {
       const errorStack = error instanceof Error ? error.stack : undefined;
       this.logger.error(
         `Failed to get tenants for environment ${environment.name}: ${errorMessage}`,
-        errorStack
+        errorStack,
       );
       throw error;
     }

@@ -59,9 +59,7 @@ describe('StartingBlocksServiceV2 — syncTenants ownership cache flush', () => 
       status: 'SUCCESS',
       data: [],
     } as never);
-    edfiTenantsRepository.find.mockResolvedValue([
-      { id: 1, name: 'stale', sbEnvironmentId: 1 },
-    ]);
+    edfiTenantsRepository.find.mockResolvedValue([{ id: 1, name: 'stale', sbEnvironmentId: 1 }]);
 
     await service.syncTenants(sbEnvironment);
 
@@ -73,9 +71,7 @@ describe('StartingBlocksServiceV2 — syncTenants ownership cache flush', () => 
       status: 'SUCCESS',
       data: [{ Name: 'default', AllowedEdOrgs: [] }],
     } as never);
-    edfiTenantsRepository.find.mockResolvedValue([
-      { id: 1, name: 'default', sbEnvironmentId: 1 },
-    ]);
+    edfiTenantsRepository.find.mockResolvedValue([{ id: 1, name: 'default', sbEnvironmentId: 1 }]);
 
     await service.syncTenants(sbEnvironment);
 

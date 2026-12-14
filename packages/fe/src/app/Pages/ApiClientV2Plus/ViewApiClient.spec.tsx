@@ -93,8 +93,17 @@ describe('ViewApiClient', () => {
 
     render(
       <ViewApiClient
-        apiClient={{ id: 2, name: 'Client2', key: 'key-2', isApproved: true, keyStatus: 'Active', dataStoreIds: [4] } as never}
-      />
+        apiClient={
+          {
+            id: 2,
+            name: 'Client2',
+            key: 'key-2',
+            isApproved: true,
+            keyStatus: 'Active',
+            dataStoreIds: [4],
+          } as never
+        }
+      />,
     );
 
     expect(screen.getByText('Data Store')).toBeInTheDocument();

@@ -21,7 +21,7 @@ export const LandingContent = () => (
       variant="outline"
       colorScheme="blue"
       as={RouterLink}
-      to={config.helpGuide || "https://docs.ed-fi.org/reference/admin-app-v4/"}
+      to={config.helpGuide || 'https://docs.ed-fi.org/reference/admin-app-v4/'}
     >
       Learn more
     </Button>

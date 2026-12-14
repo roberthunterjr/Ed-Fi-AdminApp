@@ -15,7 +15,7 @@ export const RoleGlobalPage = () => {
   const role = useQuery(
     roleQueries.getOne({
       id: params.roleId,
-    })
+    }),
   ).data;
   const { edit } = useSearchParamsObject() as { edit?: boolean };
   const actions = useRoleGlobalActions(role);

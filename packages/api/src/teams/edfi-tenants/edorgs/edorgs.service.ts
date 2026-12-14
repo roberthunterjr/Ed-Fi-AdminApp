@@ -11,7 +11,7 @@ export class EdorgsService {
   constructor(
     @InjectRepository(Edorg)
     private edorgsRepository: Repository<Edorg>,
-    private sbServiceV2: StartingBlocksServiceV2
+    private sbServiceV2: StartingBlocksServiceV2,
   ) {}
 
   findAll(edfiTenantId: EdfiTenant['id']) {
@@ -39,7 +39,7 @@ export class EdorgsService {
           type: 'Error',
           regarding: regarding(edfiTenant),
         },
-        500
+        500,
       );
     }
     if (addResult.status !== 'SUCCESS') {
@@ -50,7 +50,7 @@ export class EdorgsService {
           type: 'Error',
           regarding: regarding(edfiTenant),
         },
-        500
+        500,
       );
     }
     return undefined;
@@ -60,13 +60,13 @@ export class EdorgsService {
     sbEnvironment: SbEnvironment,
     edfiTenant: EdfiTenant,
     odsName: string,
-    educationOrganizationId: string
+    educationOrganizationId: string,
   ) {
     const addResult = await this.sbServiceV2.deleteEdorg(
       sbEnvironment,
       edfiTenant,
       odsName,
-      educationOrganizationId
+      educationOrganizationId,
     );
 
     if (addResult.status !== 'SUCCESS') {
@@ -77,7 +77,7 @@ export class EdorgsService {
           type: 'Error',
           regarding: regarding(edfiTenant),
         },
-        500
+        500,
       );
     }
     return undefined;

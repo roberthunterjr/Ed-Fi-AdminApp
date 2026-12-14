@@ -18,7 +18,7 @@ export const VendorsPageContent = () => {
     queries.getAll({
       teamId: asId,
       edfiTenant,
-    })
+    }),
   );
   return (
     <SbaaTableAllInOne

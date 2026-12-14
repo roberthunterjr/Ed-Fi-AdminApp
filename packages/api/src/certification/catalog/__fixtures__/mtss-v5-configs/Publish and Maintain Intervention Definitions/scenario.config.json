@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../schemas/scenario-config.schema.json",
+  "version": 1,
+  "provides": [
+    "firstInterventionUniqueId",
+    "firstInterventionIdentificationCode",
+    "firstInterventionEducationOrganizationId",
+    "firstInterventionBeginDate",
+    "firstInterventionEndDate",
+    "firstInterventionMaxDosage",
+    "firstInterventionMinDosage",
+    "firstInterventionMeetingTimesKey",
+    "firstInterventionDiagnosesKey",
+    "secondInterventionUniqueId",
+    "secondInterventionIdentificationCode",
+    "secondInterventionEducationOrganizationId"
+  ]
+}

@@ -26,7 +26,7 @@ const ApplicationBreadcrumbV1 = () => {
       id: params.applicationId,
       teamId,
       edfiTenant,
-    })
+    }),
   );
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return (application.data?.displayName ?? params.applicationId) as any;
@@ -54,20 +54,26 @@ const ApplicationBreadcrumbV2Plus = () => {
   const application = useQuery(
     getOne({ id: params.applicationId, edfiTenant, teamId }) as UseQueryOptions<
       GetApplicationDtoV2 | GetApplicationDtoV3
-    >
+    >,
   );
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return (application.data?.displayName ?? params.applicationId) as any;
 };
 export const applicationIndexRoute: RouteObject = {
   path: '/as/:asId/sb-environments/:sbEnvironmentId/edfi-tenants/:edfiTenantId/applications/:applicationId/',
-  element: <VersioningHoc v1={<ApplicationPage />} v2={<ApplicationPageV2 />} v3={<ApplicationPageV2 />} />,
+  element: (
+    <VersioningHoc v1={<ApplicationPage />} v2={<ApplicationPageV2 />} v3={<ApplicationPageV2 />} />
+  ),
 };
 export const applicationCreateRoute: RouteObject = {
   path: '/as/:asId/sb-environments/:sbEnvironmentId/edfi-tenants/:edfiTenantId/applications/create',
   handle: { crumb: () => 'Create' },
   element: (
-    <VersioningHoc v1={<CreateApplicationPage />} v2={<CreateApplicationPageV2 />} v3={<CreateApplicationPageV2 />} />
+    <VersioningHoc
+      v1={<CreateApplicationPage />}
+      v2={<CreateApplicationPageV2 />}
+      v3={<CreateApplicationPageV2 />}
+    />
   ),
 };
 
@@ -86,7 +92,13 @@ export const applicationRoute: RouteObject = {
 };
 export const applicationsIndexRoute: RouteObject = {
   path: '/as/:asId/sb-environments/:sbEnvironmentId/edfi-tenants/:edfiTenantId/applications/',
-  element: <VersioningHoc v1={<ApplicationsPage />} v2={<ApplicationsPageV2 />} v3={<ApplicationsPageV2 />} />,
+  element: (
+    <VersioningHoc
+      v1={<ApplicationsPage />}
+      v2={<ApplicationsPageV2 />}
+      v3={<ApplicationsPageV2 />}
+    />
+  ),
 };
 export const applicationsRoute: RouteObject = {
   path: '/as/:asId/sb-environments/:sbEnvironmentId/edfi-tenants/:edfiTenantId/applications',

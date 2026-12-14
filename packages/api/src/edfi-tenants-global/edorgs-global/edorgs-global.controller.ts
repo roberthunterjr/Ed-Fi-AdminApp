@@ -31,7 +31,7 @@ export class EdorgsGlobalController {
   })
   async findOne(
     @Param('edorgId', new ParseIntPipe()) edorgId: number,
-    @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number
+    @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number,
   ) {
     return toGetEdorgDto(await this.edorgService.findOne(edfiTenantId, +edorgId));
   }

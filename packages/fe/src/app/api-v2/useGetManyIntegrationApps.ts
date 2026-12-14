@@ -25,7 +25,7 @@ export function useGetManyIntegrationApps({ queryArgs, queryKey, ...rest }: Prop
     ],
     queryFn: async () => {
       const response = await apiClient.get(
-        `teams/${teamId}/integration-providers/${integrationProviderId}/integration-apps`
+        `teams/${teamId}/integration-providers/${integrationProviderId}/integration-apps`,
       );
       return response;
     },

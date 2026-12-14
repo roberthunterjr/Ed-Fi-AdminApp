@@ -9,7 +9,7 @@ export class Team extends EntityBase implements ITeam {
 
   @OneToMany(
     'UserTeamMembership',
-    (userTeamMembership: IUserTeamMembership) => userTeamMembership.team
+    (userTeamMembership: IUserTeamMembership) => userTeamMembership.team,
   )
   userTeamMemberships: IUserTeamMembership[];
 

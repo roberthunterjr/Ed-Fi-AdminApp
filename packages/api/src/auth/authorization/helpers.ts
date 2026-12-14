@@ -264,7 +264,7 @@ export function cacheAccordingToPrivileges({
 export function initializeEdfiTenantPrivilegeCache(
   cache: ITeamCache,
   privileges: Set<PrivilegeCode>,
-  edfiTenantId: number
+  edfiTenantId: number,
 ) {
   resourcePrivileges('team.sb-environment.edfi-tenant').forEach(
     (edfiTenantTeamPrivilege: PrivilegeCode) => {
@@ -276,7 +276,7 @@ export function initializeEdfiTenantPrivilegeCache(
           cache[edfiTenantTeamPrivilege][edfiTenantId] = true;
         }
       }
-    }
+    },
   );
 }
 
@@ -286,7 +286,7 @@ export function initializeEdfiTenantPrivilegeCache(
 export function initializeSbEnvironmentPrivilegeCache(
   cache: ITeamCache,
   privileges: Set<PrivilegeCode>,
-  sbEnvironment: SbEnvironment
+  sbEnvironment: SbEnvironment,
 ) {
   resourcePrivileges('team.sb-environment').forEach((privilege: PrivilegeCode) => {
     if (privileges.has(privilege)) {
@@ -324,7 +324,7 @@ export function initializeSbEnvironmentPrivilegeCache(
 export function initializeOdsPrivilegeCache(
   cache: ITeamCache,
   privileges: Set<PrivilegeCode>,
-  edfiTenantId: number
+  edfiTenantId: number,
 ) {
   // these are the privileges that are inherited from ODS ownership
   const allOdsPrivileges: PrivilegeCode[] = [
@@ -369,7 +369,7 @@ export const cacheEdorgPrivilegesDownward = (
     Edorg,
     'id' | 'children' | 'edfiTenantId' | 'odsDbName' | 'odsInstanceId' | 'educationOrganizationId'
   >,
-  edorgOwnershipPrivileges: Map<number, Set<PrivilegeCode>>
+  edorgOwnershipPrivileges: Map<number, Set<PrivilegeCode>>,
 ) => {
   const myPrivileges = new Set(initialPrivileges.values()); // so the other ODS's iterations use EdfiTenant's original privileges
   const ownership = edorgOwnershipPrivileges.get(edorg.id);
@@ -401,7 +401,7 @@ export const cacheEdorgPrivilegesDownward = (
     edfiTenantId: edorg.edfiTenantId,
   });
   edorg.children?.forEach((childEdorg) =>
-    cacheEdorgPrivilegesDownward(cache, myPrivileges, childEdorg, edorgOwnershipPrivileges)
+    cacheEdorgPrivilegesDownward(cache, myPrivileges, childEdorg, edorgOwnershipPrivileges),
   );
 };
 
@@ -433,7 +433,7 @@ export const cacheEdorgPrivilegesUpward = ({
     }
   });
   const ownedUpwardPrivileges = new Set(
-    [...ownedPrivileges].filter((element) => upwardInheritancePrivileges.has(element))
+    [...ownedPrivileges].filter((element) => upwardInheritancePrivileges.has(element)),
   );
   ancestors.forEach((ancestorEdorg) => {
     cacheAccordingToPrivileges({
@@ -496,7 +496,7 @@ export const cacheEdorgPrivilegesUpward = ({
  */
 export const abilityFromCache = (
   cache: AuthorizationCache,
-  teamId: number | string | undefined
+  teamId: number | string | undefined,
 ) => {
   const ability = defineAbility((userCan) => {
     Object.keys(cache ?? {}).forEach((privilegeCode: keyof AuthorizationCache) => {
@@ -505,7 +505,7 @@ export const abilityFromCache = (
         const privilegeCache = cache[privilegeCode];
         if (privilegeCache !== true) {
           throw new Error(
-            'Encountered global-scoped privilege cache which is not a blanket `true`, but authorization system is not built to handle this.'
+            'Encountered global-scoped privilege cache which is not a blanket `true`, but authorization system is not built to handle this.',
           );
         }
         const caslSubject = {};

@@ -16,7 +16,7 @@ import {
 } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { MutateOptions } from '@tanstack/react-query';
-import { noop } from '@tanstack/react-table';
+import noop from 'lodash/noop';
 import { DefaultValues, Path, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { SelectOds } from '../../helpers/EntitySelectors';
@@ -74,7 +74,7 @@ function EditApiClientForm<
       put: (params: Parameters<typeof apiClientQueriesV2.put>[0]) => {
         mutateAsync: (
           args: { entity: W; pathParams: unknown },
-          options?: MutateOptions<unknown, unknown, { entity: W; pathParams: unknown }, unknown>
+          options?: MutateOptions<unknown, unknown, { entity: W; pathParams: unknown }, unknown>,
         ) => Promise<unknown>;
       };
     };
@@ -98,7 +98,7 @@ function EditApiClientForm<
 
   const goToView = () => {
     navigate(
-      `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/applications/${apiClient.applicationId}/apiClients/${apiClient.id}`
+      `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/applications/${apiClient.applicationId}/apiClients/${apiClient.id}`,
     );
   };
 
@@ -134,19 +134,17 @@ function EditApiClientForm<
   const field = (name: keyof PutApiClientFormDtoV2 & keyof PutApiClientFormDtoV3) =>
     name as Path<D>;
   const errorMessage = (
-    name: keyof PutApiClientFormDtoV2 & keyof PutApiClientFormDtoV3
+    name: keyof PutApiClientFormDtoV2 & keyof PutApiClientFormDtoV3,
   ): string | undefined =>
     (errors as Record<string, { message?: unknown } | undefined>)[name]?.message as
-      | string
-      | undefined;
+      string | undefined;
   // Scoped accessors for the one field whose *name* diverges (odsInstanceId vs
   // dataStoreId). field()/errorMessage() cannot cover it: their parameter type
   // is keyof V2 & keyof V3 (the intersection), which excludes a renamed field.
   const odsField = () => props.odsFieldName as Path<D>;
   const odsErrorMessage = (): string | undefined =>
     (errors as Record<string, { message?: unknown } | undefined>)[props.odsFieldName]?.message as
-      | string
-      | undefined;
+      string | undefined;
 
   const selectedOds = watch(odsField()) as number;
   const onSubmit = (data: D) => {
@@ -168,7 +166,7 @@ function EditApiClientForm<
         {
           ...mutationErrCallback({ popGlobalBanner: popBanner, setFormError: setError }),
           onSuccess: goToView,
-        }
+        },
       )
       .catch(noop);
   };

@@ -38,7 +38,7 @@ const ProfileBreadcrumb = () => {
       id: params.profileId,
       teamId,
       edfiTenant,
-    })
+    }),
   );
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return (profile.data?.name ?? params.profileId) as any;
@@ -56,7 +56,9 @@ export const profileIndexRoute: RouteObject = {
 export const profileRoute: RouteObject = {
   path: '/as/:asId/sb-environments/:sbEnvironmentId/edfi-tenants/:edfiTenantId/profiles/:profileId',
   handle: {
-    crumb: withLoader(() => <VersioningHoc v2={<ProfileBreadcrumb />} v3={<ProfileBreadcrumb />} />),
+    crumb: withLoader(() => (
+      <VersioningHoc v2={<ProfileBreadcrumb />} v3={<ProfileBreadcrumb />} />
+    )),
   },
 };
 export const profilesIndexRoute: RouteObject = {

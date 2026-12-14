@@ -251,7 +251,7 @@ export class PostApplicationForm extends PostApplicationFormBase {
 export class PostApplicationResponseDtoBase {
   @Expose()
   key: string;
-  
+
   @Expose()
   secret: string;
 
@@ -285,13 +285,13 @@ export class ApplicationYopassResponseDto {
 
 // This is a response to a Post and is really a Get DTO
 // Therefore whitespace should not be trimmed
-export class PostApiClientResponseDtoBase {  
+export class PostApiClientResponseDtoBase {
   @Expose()
   name: string;
 
   @Expose()
   key: string;
-  
+
   @Expose()
   secret: string;
 
@@ -391,11 +391,14 @@ export class GetApplicationDto {
     return this.applicationId;
   }
 
-  static apiUrl(startingBlocks: boolean, domain: string, applicationName: GetApplicationDto['applicationName']) {
+  static apiUrl(
+    startingBlocks: boolean,
+    domain: string,
+    applicationName: GetApplicationDto['applicationName'],
+  ) {
     const url = new URL(domain);
     url.protocol = 'https:';
-    if (startingBlocks)
-    {
+    if (startingBlocks) {
       const safe = (str: string) =>
         str
           .toLowerCase()
@@ -404,7 +407,7 @@ export class GetApplicationDto {
 
       const appName = safe(applicationName).slice(0, 40);
       url.hostname = `${appName}.${url.hostname}`;
-    }  
+    }
     return url.toString();
   }
 }

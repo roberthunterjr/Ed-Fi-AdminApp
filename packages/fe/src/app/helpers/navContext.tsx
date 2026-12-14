@@ -66,9 +66,10 @@ export const NavContextProvider = (props: {
   const isLoaded =
     (queriedEdfiTenant.isSuccess || !edfiTenantLoadEnabled) &&
     (queriedSbEnvironment.isSuccess || !sbEnvironmentLoadEnabled);
-  const edfiTenant = props.edfiTenant ?? edfiTenantLoadEnabled ? queriedEdfiTenant.data : undefined;
+  const edfiTenant =
+    (props.edfiTenant ?? edfiTenantLoadEnabled) ? queriedEdfiTenant.data : undefined;
   const sbEnvironment =
-    props.sbEnvironment ?? sbEnvironmentLoadEnabled ? queriedSbEnvironment.data : undefined;
+    (props.sbEnvironment ?? sbEnvironmentLoadEnabled) ? queriedSbEnvironment.data : undefined;
   if (sbEnvironment && edfiTenant) {
     edfiTenant.sbEnvironment = sbEnvironment;
   }
@@ -100,7 +101,7 @@ export const useTeamEdfiTenantNavContext = () => {
     context.sbEnvironmentId === undefined
   ) {
     throw new Error(
-      'useTeamEdfiTenantNavContext requires asId, sbEnvironmentId, and edfiTenantId to all be defined'
+      'useTeamEdfiTenantNavContext requires asId, sbEnvironmentId, and edfiTenantId to all be defined',
     );
   }
   return {

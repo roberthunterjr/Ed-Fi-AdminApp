@@ -37,22 +37,21 @@ export const ViewEdfiTenantGlobal = withLoader((props: { edfiTenant: GetEdfiTena
         </ContentSection>
       </PageContentCard>
       {(sbEnvironment.startingBlocks || sbEnvironment.version === 'v2') && (
-      <AuthorizeComponent
-        config={{
-          privilege: 'sb-sync-queue:read',
-          subject: {
-            id: '__filtered__',
-          },
-        }}
-      >
-        <PageContentCard>
-          <ContentSection heading="Sync queue">
-            <SbSyncQueuesTable
-              defaultFilters={[{ id: 'edfiTenantId', value: edfiTenant.id }]}
-            />
-          </ContentSection>
-        </PageContentCard>
-      </AuthorizeComponent>)}
+        <AuthorizeComponent
+          config={{
+            privilege: 'sb-sync-queue:read',
+            subject: {
+              id: '__filtered__',
+            },
+          }}
+        >
+          <PageContentCard>
+            <ContentSection heading="Sync queue">
+              <SbSyncQueuesTable defaultFilters={[{ id: 'edfiTenantId', value: edfiTenant.id }]} />
+            </ContentSection>
+          </PageContentCard>
+        </AuthorizeComponent>
+      )}
     </>
   );
 });

@@ -16,6 +16,10 @@ export class StepCatalog {
   @Column({ type: 'varchar', length: 255 })
   stepName: string;
 
+  /** The step's .bru file name; meta names and file names can differ. */
+  @Column({ type: 'varchar', length: 255 })
+  fileName: string;
+
   @Column({ type: 'varchar', length: 255, nullable: true })
   displayName: string | null;
 
@@ -27,4 +31,13 @@ export class StepCatalog {
 
   @Column({ default: true })
   isEnabled: boolean;
+
+  @Column({ default: false })
+  isOptional: boolean;
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  pathGroup: string | null;
+
+  @Column({ type: 'int', nullable: true })
+  pathChoice: number | null;
 }

@@ -3,7 +3,7 @@ import { addUserCreating, addUserModifying, regarding } from './index';
 import { User, Team, Role, Ods } from '../entities';
 import { GetUserDto } from '@edanalytics/models';
 
-const makeUser = (id: number): GetUserDto => ({ id } as GetUserDto);
+const makeUser = (id: number): GetUserDto => ({ id }) as GetUserDto;
 
 describe('addUserModifying', () => {
   it('sets modifiedById on the entity and returns the entity', () => {

@@ -9,7 +9,7 @@ import {
 } from '@chakra-ui/react';
 import { PutProfileDtoV2, PutProfileDtoV3 } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { noop } from '@tanstack/react-table';
+import noop from 'lodash/noop';
 import { ChangeEvent, useMemo, useState } from 'react';
 import { DefaultValues, Path, PathValue, useForm } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router';
@@ -45,7 +45,7 @@ function EditProfileForm<D extends PutProfileDtoV2 | PutProfileDtoV3>(props: {
   const { teamId, edfiTenant } = useTeamEdfiTenantNavContextLoaded();
   const goToView = () =>
     navigate(
-      `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/profiles/${params.profileId}`
+      `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/profiles/${params.profileId}`,
     );
   const putProfile = queries.put({
     edfiTenant,
@@ -69,8 +69,7 @@ function EditProfileForm<D extends PutProfileDtoV2 | PutProfileDtoV3>(props: {
   const field = (name: keyof PutProfileDtoV2 & keyof PutProfileDtoV3) => name as Path<D>;
   const errorMessage = (name: keyof PutProfileDtoV2 & keyof PutProfileDtoV3): string | undefined =>
     (errors as Record<string, { message?: unknown } | undefined>)[name]?.message as
-      | string
-      | undefined;
+      string | undefined;
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -107,9 +106,9 @@ function EditProfileForm<D extends PutProfileDtoV2 | PutProfileDtoV3>(props: {
             {
               ...mutationErrCallback({ popGlobalBanner: popBanner, setFormError: setError }),
               onSuccess: goToView,
-            }
+            },
           )
-          .catch(noop)
+          .catch(noop),
       )}
     >
       <FormControl isInvalid={!!errors.name}>

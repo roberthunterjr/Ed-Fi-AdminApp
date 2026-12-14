@@ -27,10 +27,10 @@ apiClient.interceptors.response.use(
 
       // Redirect to the API auth login endpoint with the OIDC ID
       window.location.href = `${axios.defaults.baseURL}/auth/login/${oidcId}?redirect=${encodeURIComponent(
-        currentPath + window.location.search
+        currentPath + window.location.search,
       )}`;
     } else {
       throw error?.response?.data ?? error;
     }
-  }
+  },
 );

@@ -67,13 +67,13 @@ const EdorgGlobalLink = (props: { edorg: GetEdorgDto; teamId: number }) => {
   const sbEnvironment = useQuery(
     sbEnvironmentQueries.getOne({
       id: props.edorg.sbEnvironmentId,
-    })
+    }),
   ).data;
   const edfiTenant = useQuery(
     edfiTenantQueriesGlobal.getOne({
       id: props.edorg.edfiTenantId,
       sbEnvironmentId: props.edorg.sbEnvironmentId,
-    })
+    }),
   ).data;
 
   const ods = useQuery(
@@ -81,7 +81,7 @@ const EdorgGlobalLink = (props: { edorg: GetEdorgDto; teamId: number }) => {
       id: props.edorg.odsId,
       edfiTenant: edfiTenant!,
       enabled: !!edfiTenant,
-    })
+    }),
   ).data;
 
   return (
@@ -129,13 +129,13 @@ const OdsGlobalLink = (props: { ods: GetOdsDto; teamId: number }) => {
   const sbEnvironment = useQuery(
     sbEnvironmentQueries.getOne({
       id: props.ods.sbEnvironmentId,
-    })
+    }),
   ).data;
   const edfiTenant = useQuery(
     edfiTenantQueriesGlobal.getOne({
       id: props.ods.edfiTenantId,
       sbEnvironmentId: props.ods.sbEnvironmentId,
-    })
+    }),
   ).data;
   return (
     <NavContextProvider
@@ -173,7 +173,7 @@ const EdfiTenantGlobalLink = (props: { edfiTenant: GetEdfiTenantDto; teamId: num
     sbEnvironmentQueries.getOne({
       id: props.edfiTenant.sbEnvironmentId,
       // teamId: props.teamId,
-    })
+    }),
   ).data;
   return (
     <NavContextProvider

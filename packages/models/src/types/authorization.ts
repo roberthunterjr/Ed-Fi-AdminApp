@@ -86,6 +86,8 @@ export const globalPrivilegesMap: Record<BasePrivilege, true> = {
   'sb-environment:refresh-resources': true,
   'sb-sync-queue:read': true,
   'sb-sync-queue:archive': true,
+  'certification:read': true,
+  'certification:review': true,
   'user:read': true,
   'user:update': true,
   'user:delete': true,
@@ -119,10 +121,9 @@ export const isGlobalPrivilege = (privilege: PrivilegeCode): privilege is BasePr
  * make it possible to entirely avoid having to query the Admin API during cache
  * building.
  */
-export interface ITeamCache
-  extends Partial<
-    Record<TeamBasePrivilege, Ids> & Record<TeamEdfiTenantPrivilege, Record<IEdfiTenant['id'], Ids>>
-  > {
+export interface ITeamCache extends Partial<
+  Record<TeamBasePrivilege, Ids> & Record<TeamEdfiTenantPrivilege, Record<IEdfiTenant['id'], Ids>>
+> {
   'team.ownership:read'?: Ids;
   'team.role:read'?: Ids;
   'team.role:update'?: Ids;
@@ -155,6 +156,8 @@ export interface ITeamCache
   'team.sb-environment.edfi-tenant.profile:create'?: Record<IEdfiTenant['id'], TrueValue>;
   'team.sb-environment.edfi-tenant.ods:read'?: Record<IEdfiTenant['id'], Ids>;
   'team.sb-environment.edfi-tenant.ods:read-row-counts'?: Record<IEdfiTenant['id'], Ids>;
+  'team.sb-environment.edfi-tenant.ods.certification:read'?: Record<IEdfiTenant['id'], Ids>;
+  'team.sb-environment.edfi-tenant.ods.certification:run'?: Record<IEdfiTenant['id'], Ids>;
   'team.sb-environment.edfi-tenant.ods.edorg:read'?: Record<IEdfiTenant['id'], Ids>;
   'team.sb-environment.edfi-tenant.ods.edorg.application:read'?: Record<IEdfiTenant['id'], Ids>;
   'team.sb-environment.edfi-tenant.ods.edorg.application:update'?: Record<IEdfiTenant['id'], Ids>;
@@ -237,6 +240,8 @@ export const edfiTenantResourcePrivilegesMap: Partial<Record<string, TeamEdfiTen
     'team.sb-environment.edfi-tenant.ods:read-row-counts',
     'team.sb-environment.edfi-tenant.ods:create-edorg',
     'team.sb-environment.edfi-tenant.ods:delete-edorg',
+    'team.sb-environment.edfi-tenant.ods.certification:read',
+    'team.sb-environment.edfi-tenant.ods.certification:run',
   ],
   'team.sb-environment.edfi-tenant.ods.edorg': ['team.sb-environment.edfi-tenant.ods.edorg:read'],
   'team.sb-environment.edfi-tenant.ods.edorg.application': [

@@ -14,7 +14,7 @@ const UserBreadcrumb = () => {
     userQueries.getOne({
       id: params.userId,
       teamId: params.asId,
-    })
+    }),
   );
   return user.data?.displayName ?? params.userId;
 };

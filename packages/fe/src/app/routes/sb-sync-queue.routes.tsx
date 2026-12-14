@@ -13,7 +13,7 @@ const SbSyncQueueBreadcrumb = () => {
   const sbSyncQueue = useQuery(
     sbSyncQueueQueries.getOne({
       id: params.sbSyncQueueId,
-    })
+    }),
   );
   return sbSyncQueue.data?.displayName ?? params.sbSyncQueueId;
 };

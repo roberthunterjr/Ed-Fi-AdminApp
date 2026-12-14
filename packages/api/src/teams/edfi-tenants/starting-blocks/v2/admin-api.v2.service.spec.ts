@@ -114,7 +114,8 @@ describe('AdminApiServiceV2 - Extension Methods', () => {
       jest.spyOn(service as any, 'login').mockResolvedValue({ status: 'SUCCESS' });
 
       // Mock admin API client for tenant details
-      const mockApiGet = jest.fn()
+      const mockApiGet = jest
+        .fn()
         .mockResolvedValueOnce(mockDetailsResponseOne)
         .mockResolvedValueOnce(mockDetailsResponseTwo);
 
@@ -136,18 +137,24 @@ describe('AdminApiServiceV2 - Extension Methods', () => {
       expect(apiMetadataUtils.fetchAdminApiInfo).toHaveBeenCalledWith(environment.adminApiUrl);
       expect(tenancySpy).toHaveBeenCalled();
       expect(result).toHaveLength(2);
-      expect(mockApiGet).toHaveBeenCalledWith('tenants/tenant-one/odsInstances/edOrgs', expect.objectContaining({
-        headers: expect.objectContaining({
-          Authorization: 'Bearer token-tenant-one',
-          tenant: 'tenant-one',
+      expect(mockApiGet).toHaveBeenCalledWith(
+        'tenants/tenant-one/odsInstances/edOrgs',
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            Authorization: 'Bearer token-tenant-one',
+            tenant: 'tenant-one',
+          }),
         }),
-      }));
-      expect(mockApiGet).toHaveBeenCalledWith('tenants/tenant-two/odsInstances/edOrgs', expect.objectContaining({
-        headers: expect.objectContaining({
-          Authorization: 'Bearer token-tenant-two',
-          tenant: 'tenant-two',
+      );
+      expect(mockApiGet).toHaveBeenCalledWith(
+        'tenants/tenant-two/odsInstances/edOrgs',
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            Authorization: 'Bearer token-tenant-two',
+            tenant: 'tenant-two',
+          }),
         }),
-      }));
+      );
 
       // Verify first tenant
       expect(result[0]).toMatchObject({
@@ -234,12 +241,15 @@ describe('AdminApiServiceV2 - Extension Methods', () => {
       const result = await service.getTenants(environment);
 
       expect(result).toHaveLength(1);
-      expect(mockApiGet).toHaveBeenCalledWith('tenants/default/odsInstances/edOrgs', expect.objectContaining({
-        headers: expect.objectContaining({
-          Authorization: 'Bearer token-default',
-          tenant: 'default',
+      expect(mockApiGet).toHaveBeenCalledWith(
+        'tenants/default/odsInstances/edOrgs',
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            Authorization: 'Bearer token-default',
+            tenant: 'default',
+          }),
         }),
-      }));
+      );
       expect(result[0]).toMatchObject({
         id: 'default',
         name: 'default',
@@ -363,7 +373,7 @@ describe('AdminApiServiceV2 - Extension Methods', () => {
       // never translated, wrapped, or treated as a single-tenant fallback.
       const tenancyError = new AdminApiTenancyError(
         'UNAVAILABLE',
-        'Could not determine tenancy for this Management API.'
+        'Could not determine tenancy for this Management API.',
       );
       jest.spyOn(adminApiTenancy, 'fetchAdminApiTenancy').mockRejectedValue(tenancyError);
 
@@ -660,6 +670,30 @@ describe('AdminApiServiceV2 - Extension Methods', () => {
   });
 
   describe('postInstance', () => {
+    it('postInstance returns jobId from 202 body', async () => {
+      const mockPost = jest.fn().mockResolvedValue({
+        headers: { location: '/v2/odsInstances/manage/123' },
+        data: { jobId: 'CreateInstanceJob-7_abc', message: 'queued' },
+      });
+      jest.spyOn(service as any, 'getAdminApiClient').mockReturnValue({ post: mockPost });
+
+      const result = await service.postInstance({ id: 1 } as any, { name: 'x' } as any);
+
+      expect(result).toEqual({ id: 123, jobId: 'CreateInstanceJob-7_abc' });
+    });
+
+    it('postInstance returns jobId undefined when body is empty', async () => {
+      const mockPost = jest.fn().mockResolvedValue({
+        headers: { location: '/v2/odsInstances/manage/123' },
+        data: '',
+      });
+      jest.spyOn(service as any, 'getAdminApiClient').mockReturnValue({ post: mockPost });
+
+      const result = await service.postInstance({ id: 1 } as any, { name: 'x' } as any);
+
+      expect(result).toEqual({ id: 123, jobId: undefined });
+    });
+
     it('posts instance payload and returns id from location header', async () => {
       const payload = { name: 'My DB Instance', databaseTemplate: 'Minimal' };
       const mockPost = jest.fn().mockResolvedValue({
@@ -673,7 +707,7 @@ describe('AdminApiServiceV2 - Extension Methods', () => {
 
       expect(getAdminApiClientSpy).toHaveBeenCalledWith({ id: 1 }, true);
       expect(mockPost).toHaveBeenCalledWith('odsInstances/manage', payload);
-      expect(result).toEqual({ id: 123 });
+      expect(result).toEqual({ id: 123, jobId: undefined });
     });
 
     it('rethrows error when posting instance fails', async () => {
@@ -685,7 +719,7 @@ describe('AdminApiServiceV2 - Extension Methods', () => {
         .mockReturnValue({ post: mockPost });
 
       await expect(service.postInstance({ id: 1 } as any, payload as any)).rejects.toThrow(
-        'failed to create'
+        'failed to create',
       );
       expect(getAdminApiClientSpy).toHaveBeenCalledWith({ id: 1 }, true);
       expect(mockPost).toHaveBeenCalledWith('odsInstances/manage', payload);
@@ -701,7 +735,7 @@ describe('AdminApiServiceV2 - Extension Methods', () => {
         .mockReturnValue({ post: mockPost });
 
       await expect(service.postInstance({ id: 1 } as any, payload as any)).rejects.toThrow(
-        'Admin API did not return a Location header containing the created instance id.'
+        'Admin API did not return a Location header containing the created instance id.',
       );
       expect(getAdminApiClientSpy).toHaveBeenCalledWith({ id: 1 }, true);
       expect(mockPost).toHaveBeenCalledWith('odsInstances/manage', payload);
@@ -744,7 +778,7 @@ describe('AdminApiServiceV2 - Extension Methods', () => {
 
       expect(result).toBeNull();
       expect(warnSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Failed to trigger EdOrg refresh')
+        expect.stringContaining('Failed to trigger EdOrg refresh'),
       );
     });
   });
@@ -765,7 +799,8 @@ describe('AdminApiServiceV2 - Extension Methods', () => {
 
     it('should return "completed" after a few "running" responses', async () => {
       const mockClient = {
-        get: jest.fn()
+        get: jest
+          .fn()
           .mockResolvedValueOnce({ status: 'running' })
           .mockResolvedValueOnce({ status: 'running' })
           .mockResolvedValueOnce({ status: 'completed' }),
@@ -812,14 +847,27 @@ describe('AdminApiServiceV2 - Extension Methods', () => {
     });
   });
   describe('deleteInstance', () => {
-    it('calls admin API DELETE odsInstances/manage/:id and resolves undefined', async () => {
+    it('deleteInstance returns jobId from 202 body', async () => {
+      const mockDelete = jest.fn().mockResolvedValue({
+        data: { jobId: 'DeleteInstanceJob-8_xyz', message: 'queued' },
+      });
+      jest.spyOn(service as any, 'getAdminApiClient').mockReturnValue({ delete: mockDelete });
+
+      await expect(service.deleteInstance({ id: 1 } as any, 123)).resolves.toEqual({
+        jobId: 'DeleteInstanceJob-8_xyz',
+      });
+    });
+
+    it('calls admin API DELETE odsInstances/manage/:id and resolves jobId undefined when body is empty', async () => {
       const instanceManageId = 123;
-      const mockDelete = jest.fn().mockResolvedValue(undefined);
+      const mockDelete = jest.fn().mockResolvedValue({ data: undefined });
       const getAdminApiClientSpy = jest
         .spyOn(service as any, 'getAdminApiClient')
         .mockReturnValue({ delete: mockDelete });
 
-      await expect(service.deleteInstance({ id: 1 } as any, instanceManageId)).resolves.toBeUndefined();
+      await expect(service.deleteInstance({ id: 1 } as any, instanceManageId)).resolves.toEqual({
+        jobId: undefined,
+      });
 
       expect(getAdminApiClientSpy).toHaveBeenCalledWith({ id: 1 }, true);
       expect(mockDelete).toHaveBeenCalledWith(`odsInstances/manage/${instanceManageId}`);
@@ -834,7 +882,7 @@ describe('AdminApiServiceV2 - Extension Methods', () => {
         .mockReturnValue({ delete: mockDelete });
 
       await expect(service.deleteInstance({ id: 1 } as any, instanceManageId)).rejects.toThrow(
-        'failed to delete'
+        'failed to delete',
       );
       expect(getAdminApiClientSpy).toHaveBeenCalledWith({ id: 1 }, true);
       expect(mockDelete).toHaveBeenCalledWith(`odsInstances/manage/${instanceManageId}`);
@@ -867,17 +915,20 @@ describe('AdminApiServiceV2 - Extension Methods', () => {
       ['negative', -5],
       ['non-integer', 1.5],
       ['Infinity', Infinity],
-    ])('should reject with a 400 CustomHttpException for a %s claimSetId', async (_desc, claimSetId) => {
-      const error: CustomHttpException = await service
-        .getClaimset({ id: 1 } as any, claimSetId)
-        .then(() => {
-          throw new Error('expected getClaimset to reject');
-        })
-        .catch((e) => e);
+    ])(
+      'should reject with a 400 CustomHttpException for a %s claimSetId',
+      async (_desc, claimSetId) => {
+        const error: CustomHttpException = await service
+          .getClaimset({ id: 1 } as any, claimSetId)
+          .then(() => {
+            throw new Error('expected getClaimset to reject');
+          })
+          .catch((e) => e);
 
-      expect(error).toBeInstanceOf(CustomHttpException);
-      expect(error.getStatus()).toBe(400);
-    });
+        expect(error).toBeInstanceOf(CustomHttpException);
+        expect(error.getStatus()).toBe(400);
+      },
+    );
 
     it('merges in resource claims missing from the claimset (no actions) as denied placeholders', async () => {
       const mockGet = jest.fn().mockImplementation((path: string) => {
@@ -906,7 +957,9 @@ describe('AdminApiServiceV2 - Extension Methods', () => {
               name: 'types',
               parentId: 0,
               parentName: null,
-              children: [{ id: 12, name: 'schoolYearType', parentId: 1, parentName: 'types', children: [] }],
+              children: [
+                { id: 12, name: 'schoolYearType', parentId: 1, parentName: 'types', children: [] },
+              ],
             },
           ]);
         }
@@ -967,7 +1020,7 @@ describe('AdminApiServiceV2 - Extension Methods', () => {
       jest.spyOn(service as any, 'getAdminApiClient').mockReturnValue({ get: mockGet });
 
       await expect(service.getClaimset({ id: 1 } as any, 1)).rejects.toThrow(
-        'claimset endpoint unavailable'
+        'claimset endpoint unavailable',
       );
     });
   });

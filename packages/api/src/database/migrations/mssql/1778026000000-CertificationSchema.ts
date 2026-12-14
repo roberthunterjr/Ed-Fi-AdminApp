@@ -223,16 +223,38 @@ export class CertificationSchema1778026000000 implements MigrationInterface {
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     // Drop leaf tables first — MSSQL requires explicit FK drops before schema drop
-    await queryRunner.query(`IF OBJECT_ID('[cert].[scenario_step_error]', 'U') IS NOT NULL DROP TABLE [cert].[scenario_step_error]`);
-    await queryRunner.query(`IF OBJECT_ID('[cert].[scenario_step]', 'U') IS NOT NULL DROP TABLE [cert].[scenario_step]`);
-    await queryRunner.query(`IF OBJECT_ID('[cert].[certification_process_scenario]', 'U') IS NOT NULL DROP TABLE [cert].[certification_process_scenario]`);
-    await queryRunner.query(`IF OBJECT_ID('[cert].[certification_process]', 'U') IS NOT NULL DROP TABLE [cert].[certification_process]`);
-    await queryRunner.query(`IF OBJECT_ID('[cert].[certification_ods_api]', 'U') IS NOT NULL DROP TABLE [cert].[certification_ods_api]`);
-    await queryRunner.query(`IF OBJECT_ID('[cert].[step_parameter_catalog]', 'U') IS NOT NULL DROP TABLE [cert].[step_parameter_catalog]`);
-    await queryRunner.query(`IF OBJECT_ID('[cert].[step_catalog]', 'U') IS NOT NULL DROP TABLE [cert].[step_catalog]`);
-    await queryRunner.query(`IF OBJECT_ID('[cert].[scenario_catalog]', 'U') IS NOT NULL DROP TABLE [cert].[scenario_catalog]`);
-    await queryRunner.query(`IF OBJECT_ID('[cert].[area_catalog]', 'U') IS NOT NULL DROP TABLE [cert].[area_catalog]`);
-    await queryRunner.query(`IF OBJECT_ID('[cert].[catalog_version]', 'U') IS NOT NULL DROP TABLE [cert].[catalog_version]`);
-    await queryRunner.query(`IF EXISTS (SELECT 1 FROM sys.schemas WHERE name = 'cert') EXEC('DROP SCHEMA [cert]')`);
+    await queryRunner.query(
+      `IF OBJECT_ID('[cert].[scenario_step_error]', 'U') IS NOT NULL DROP TABLE [cert].[scenario_step_error]`,
+    );
+    await queryRunner.query(
+      `IF OBJECT_ID('[cert].[scenario_step]', 'U') IS NOT NULL DROP TABLE [cert].[scenario_step]`,
+    );
+    await queryRunner.query(
+      `IF OBJECT_ID('[cert].[certification_process_scenario]', 'U') IS NOT NULL DROP TABLE [cert].[certification_process_scenario]`,
+    );
+    await queryRunner.query(
+      `IF OBJECT_ID('[cert].[certification_process]', 'U') IS NOT NULL DROP TABLE [cert].[certification_process]`,
+    );
+    await queryRunner.query(
+      `IF OBJECT_ID('[cert].[certification_ods_api]', 'U') IS NOT NULL DROP TABLE [cert].[certification_ods_api]`,
+    );
+    await queryRunner.query(
+      `IF OBJECT_ID('[cert].[step_parameter_catalog]', 'U') IS NOT NULL DROP TABLE [cert].[step_parameter_catalog]`,
+    );
+    await queryRunner.query(
+      `IF OBJECT_ID('[cert].[step_catalog]', 'U') IS NOT NULL DROP TABLE [cert].[step_catalog]`,
+    );
+    await queryRunner.query(
+      `IF OBJECT_ID('[cert].[scenario_catalog]', 'U') IS NOT NULL DROP TABLE [cert].[scenario_catalog]`,
+    );
+    await queryRunner.query(
+      `IF OBJECT_ID('[cert].[area_catalog]', 'U') IS NOT NULL DROP TABLE [cert].[area_catalog]`,
+    );
+    await queryRunner.query(
+      `IF OBJECT_ID('[cert].[catalog_version]', 'U') IS NOT NULL DROP TABLE [cert].[catalog_version]`,
+    );
+    await queryRunner.query(
+      `IF EXISTS (SELECT 1 FROM sys.schemas WHERE name = 'cert') EXEC('DROP SCHEMA [cert]')`,
+    );
   }
 }

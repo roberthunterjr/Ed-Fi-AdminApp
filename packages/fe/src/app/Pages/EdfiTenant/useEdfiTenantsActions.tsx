@@ -9,7 +9,7 @@ export const useEdfiTenantsActions = (): ActionsType => {
   const { edfiTenantId } = useParams();
 
   const canPost = useAuthorize(
-    teamBaseAuthConfig(sbEnvironmentId, teamId, 'team.sb-environment:create-tenant')
+    teamBaseAuthConfig(sbEnvironmentId, teamId, 'team.sb-environment:create-tenant'),
   );
   return canPost
     ? {

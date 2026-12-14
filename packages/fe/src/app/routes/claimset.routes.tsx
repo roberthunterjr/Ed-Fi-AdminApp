@@ -31,7 +31,7 @@ const ClaimsetBreadcrumbV1 = () => {
       id: params.claimsetId,
       teamId,
       edfiTenant,
-    })
+    }),
   );
   return claimset.data?.displayName ?? params.claimsetId;
 };
@@ -51,7 +51,7 @@ const ClaimsetBreadcrumbV2Plus = () => {
       id: params.claimsetId,
       edfiTenant,
       teamId,
-    }) as UseQueryOptions<GetClaimsetSingleDtoV2 | GetClaimsetSingleDtoV3>
+    }) as UseQueryOptions<GetClaimsetSingleDtoV2 | GetClaimsetSingleDtoV3>,
   );
   return claimset.data?.displayName ?? params.claimsetId;
 };
@@ -96,7 +96,9 @@ export const claimsetRoute: RouteObject = {
 };
 export const claimsetsIndexRoute: RouteObject = {
   path: '/as/:asId/sb-environments/:sbEnvironmentId/edfi-tenants/:edfiTenantId/claimsets/',
-  element: <VersioningHoc v1={<ClaimsetsPage />} v2={<ClaimsetsPageV2 />} v3={<ClaimsetsPageV2 />} />,
+  element: (
+    <VersioningHoc v1={<ClaimsetsPage />} v2={<ClaimsetsPageV2 />} v3={<ClaimsetsPageV2 />} />
+  ),
 };
 export const claimsetsRoute: RouteObject = {
   path: '/as/:asId/sb-environments/:sbEnvironmentId/edfi-tenants/:edfiTenantId/claimsets',
@@ -128,7 +130,10 @@ export const ClaimsetLinkV1 = (props: {
 export const ClaimsetLinkV2 = (props: {
   id: number | string | undefined;
   query: Pick<
-    UseQueryResult<Record<string | number, GetClaimsetMultipleDtoV2 | GetClaimsetMultipleDtoV3>, unknown>,
+    UseQueryResult<
+      Record<string | number, GetClaimsetMultipleDtoV2 | GetClaimsetMultipleDtoV3>,
+      unknown
+    >,
     'data'
   >;
 }) => {

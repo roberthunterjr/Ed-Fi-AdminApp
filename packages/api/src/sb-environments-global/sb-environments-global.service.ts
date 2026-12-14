@@ -26,7 +26,7 @@ export class SbEnvironmentsGlobalService {
     private readonly adminApiServiceV1: AdminApiServiceV1,
     private readonly startingBlocksServiceV1: StartingBlocksServiceV1,
     private readonly startingBlocksServiceV2: StartingBlocksServiceV2,
-    private readonly edfiTenantService: EdfiTenantsService
+    private readonly edfiTenantService: EdfiTenantsService,
   ) {}
 
   async findOne(id: number) {
@@ -50,7 +50,7 @@ export class SbEnvironmentsGlobalService {
   async updateAdminApi(
     sbEnvironment: SbEnvironment,
     edfiTenant: EdfiTenant,
-    updateDto: PutEdfiTenantAdminApi
+    updateDto: PutEdfiTenantAdminApi,
   ) {
     const credentials = {
       ClientId: updateDto.adminKey,
@@ -61,7 +61,7 @@ export class SbEnvironmentsGlobalService {
       await this.startingBlocksServiceV2.saveAdminApiCredentials(
         edfiTenant,
         sbEnvironment,
-        credentials
+        credentials,
       );
     } else if (sbEnvironment.version === 'v1') {
       await this.startingBlocksServiceV1.saveAdminApiCredentials(sbEnvironment, credentials);
@@ -73,13 +73,13 @@ export class SbEnvironmentsGlobalService {
           type: 'Error',
           regarding: regarding(sbEnvironment),
         },
-        400
+        400,
       );
     }
     const updatedSbEnvironment: SbEnvironment = await this.sbEnvironmentsRepository.save(
       Object.assign(sbEnvironment, {
         modifiedById: updateDto.modifiedById,
-      })
+      }),
     );
     edfiTenant.sbEnvironment = updatedSbEnvironment;
     try {
@@ -98,7 +98,7 @@ export class SbEnvironmentsGlobalService {
           type: 'Error',
           regarding: regarding(edfiTenant),
         },
-        400
+        400,
       );
     }
   }
@@ -117,10 +117,10 @@ export class SbEnvironmentsGlobalService {
 
   async selfRegisterAdminApiV1(
     sbEnvironment: SbEnvironment,
-    updateDto: PutEdfiTenantAdminApiRegister
+    updateDto: PutEdfiTenantAdminApiRegister,
   ) {
     const registrationResult = await this.adminApiServiceV1.selfRegisterAdminApi(
-      updateDto.adminRegisterUrl
+      updateDto.adminRegisterUrl,
     );
 
     if (registrationResult.status === 'SUCCESS') {

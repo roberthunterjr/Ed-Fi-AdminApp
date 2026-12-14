@@ -66,7 +66,8 @@ const setup = (version: 'v2' | 'v3', formData: Record<string, unknown>) => {
   mockUseForm.mockReturnValue({
     register: jest.fn(() => ({})),
     setError: jest.fn(),
-    handleSubmit: (submit: (data: Record<string, unknown>) => Promise<void>) => () => submit(formData),
+    handleSubmit: (submit: (data: Record<string, unknown>) => Promise<void>) => () =>
+      submit(formData),
     formState: { errors: {}, isSubmitting: false },
   });
   copyMutateAsync.mockResolvedValue({ id: 42 });
@@ -76,7 +77,7 @@ const setup = (version: 'v2' | 'v3', formData: Record<string, unknown>) => {
     CopyDto: class CopyDtoStub {},
   };
   mockMatch.mockImplementation((handlers: Record<string, (cfg: typeof config) => unknown>) =>
-    handlers[version](config)
+    handlers[version](config),
   );
   return { copyMutateAsync };
 };
@@ -92,7 +93,7 @@ describe('CopyClaimsetForm', () => {
 
     expect(copyMutateAsync).toHaveBeenCalledWith(
       { entity: { originalId: 1, name: 'SIS Vendor (copy)' }, pathParams: {} },
-      expect.objectContaining({ onSuccess: expect.any(Function) })
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
   });
 
@@ -104,7 +105,7 @@ describe('CopyClaimsetForm', () => {
 
     expect(copyMutateAsync).toHaveBeenCalledWith(
       { entity: { originalId: 1, name: 'SIS Vendor V3 (copy)' }, pathParams: {} },
-      expect.objectContaining({ onSuccess: expect.any(Function) })
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
   });
 });
@@ -113,8 +114,14 @@ describe('CopyClaimsetForm', () => {
 // assertion does not depend on where in the FormControl the helper text sits.
 const collectText = (node: unknown, acc: string[] = []): string[] => {
   if (node === null || node === undefined || node === false) return acc;
-  if (typeof node === 'string') { acc.push(node); return acc; }
-  if (Array.isArray(node)) { node.forEach((n) => collectText(n, acc)); return acc; }
+  if (typeof node === 'string') {
+    acc.push(node);
+    return acc;
+  }
+  if (Array.isArray(node)) {
+    node.forEach((n) => collectText(n, acc));
+    return acc;
+  }
   if (typeof node === 'object' && 'props' in (node as { props?: unknown })) {
     return collectText((node as { props: { children?: unknown } }).props?.children, acc);
   }

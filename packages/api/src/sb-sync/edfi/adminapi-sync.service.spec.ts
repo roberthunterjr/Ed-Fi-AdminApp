@@ -165,7 +165,8 @@ describe('AdminApiSyncService', () => {
       bootstrapCredentials: jest.fn().mockResolvedValue(undefined),
       provisionCredentialsForNewTenants: jest.fn().mockResolvedValue(undefined),
       getTenantModeDefault: jest.fn(
-        (env: SbEnvironment) => (env?.configPublic?.values as { meta?: { mode?: string } })?.meta?.mode === 'MultiTenant'
+        (env: SbEnvironment) =>
+          (env?.configPublic?.values as { meta?: { mode?: string } })?.meta?.mode === 'MultiTenant',
       ),
     };
     strategyFactory = {
@@ -258,7 +259,7 @@ describe('AdminApiSyncService', () => {
         const detail =
           'MultiTenancy is enabled but no tenants are configured. Check the Tenants section of appsettings.';
         v2Strategy.bootstrapCredentials.mockRejectedValue(
-          new AdminApiTenancyError('MISCONFIGURED', detail, detail)
+          new AdminApiTenancyError('MISCONFIGURED', detail, detail),
         );
 
         const result = await service.syncEnvironmentData(environment);
@@ -270,7 +271,10 @@ describe('AdminApiSyncService', () => {
       it('returns TENANCY_UNAVAILABLE with neutral text when bootstrap fails to determine tenancy', async () => {
         const environment = mockSbEnvironmentV2 as SbEnvironment;
         v2Strategy.bootstrapCredentials.mockRejectedValue(
-          new AdminApiTenancyError('UNAVAILABLE', 'Could not determine tenancy for this Management API.')
+          new AdminApiTenancyError(
+            'UNAVAILABLE',
+            'Could not determine tenancy for this Management API.',
+          ),
         );
 
         const result = await service.syncEnvironmentData(environment);
@@ -284,7 +288,7 @@ describe('AdminApiSyncService', () => {
         const detail =
           'MultiTenancy is enabled but no tenants are configured. Check the Tenants section of appsettings.';
         adminApiServiceV2.getTenants.mockRejectedValue(
-          new AdminApiTenancyError('MISCONFIGURED', detail, detail)
+          new AdminApiTenancyError('MISCONFIGURED', detail, detail),
         );
 
         const result = await service.syncEnvironmentData(environment);
@@ -296,7 +300,10 @@ describe('AdminApiSyncService', () => {
       it('returns TENANCY_UNAVAILABLE when getTenants fails to determine tenancy', async () => {
         const environment = mockSbEnvironmentV2 as SbEnvironment;
         adminApiServiceV2.getTenants.mockRejectedValue(
-          new AdminApiTenancyError('UNAVAILABLE', 'Could not determine tenancy for this Management API.')
+          new AdminApiTenancyError(
+            'UNAVAILABLE',
+            'Could not determine tenancy for this Management API.',
+          ),
         );
 
         const result = await service.syncEnvironmentData(environment);
@@ -308,7 +315,7 @@ describe('AdminApiSyncService', () => {
       it('returns TENANCY_UNAVAILABLE with a meaningful message when fetchAdminApiInfo fails with a ValidationHttpException', async () => {
         const environment = mockSbEnvironmentV2 as SbEnvironment;
         adminApiServiceV2.getTenants.mockRejectedValue(
-          new ValidationHttpException({ field: 'adminApiUrl', message: 'Could not reach host.' })
+          new ValidationHttpException({ field: 'adminApiUrl', message: 'Could not reach host.' }),
         );
 
         const result = await service.syncEnvironmentData(environment);
@@ -417,21 +424,27 @@ describe('AdminApiSyncService', () => {
     describe('v2 environment sync', () => {
       it('should successfully sync v2 environment by calling syncTenantData per tenant', async () => {
         const environment = mockSbEnvironmentV2 as SbEnvironment;
-        const tenants = [
-          mockTenantDto,
-          { ...mockTenantDto, id: 'tenant-2', name: 'tenant-two' },
-        ];
+        const tenants = [mockTenantDto, { ...mockTenantDto, id: 'tenant-2', name: 'tenant-two' }];
 
         adminApiServiceV2.getTenants.mockResolvedValue(tenants);
 
         // findOne: first call in syncEnvironmentData (find-or-create), second in syncTenantData (with relations)
         edfiTenantsRepository.findOne
-          .mockResolvedValueOnce(mockEdfiTenant as EdfiTenant)  // syncEnvironmentData find for tenant-one
-          .mockResolvedValueOnce(mockEdfiTenant as EdfiTenant)  // syncTenantData reload for tenant-one
-          .mockResolvedValueOnce(null)                          // syncEnvironmentData find for tenant-two (not found)
-          .mockResolvedValueOnce({ ...mockEdfiTenant, id: 2, name: 'tenant-two', sbEnvironment: mockSbEnvironmentV2 } as any); // syncTenantData reload
+          .mockResolvedValueOnce(mockEdfiTenant as EdfiTenant) // syncEnvironmentData find for tenant-one
+          .mockResolvedValueOnce(mockEdfiTenant as EdfiTenant) // syncTenantData reload for tenant-one
+          .mockResolvedValueOnce(null) // syncEnvironmentData find for tenant-two (not found)
+          .mockResolvedValueOnce({
+            ...mockEdfiTenant,
+            id: 2,
+            name: 'tenant-two',
+            sbEnvironment: mockSbEnvironmentV2,
+          } as any); // syncTenantData reload
 
-        edfiTenantsRepository.save.mockResolvedValue({ ...mockEdfiTenant, id: 2, name: 'tenant-two' } as EdfiTenant);
+        edfiTenantsRepository.save.mockResolvedValue({
+          ...mockEdfiTenant,
+          id: 2,
+          name: 'tenant-two',
+        } as EdfiTenant);
 
         // Spy on syncTenantData so we don\'t need to wire up the entire Admin API v2 chain
         const syncTenantDataSpy = jest
@@ -476,11 +489,11 @@ describe('AdminApiSyncService', () => {
           // Both refresh methods (now owned by the version-specific Admin API service,
           // not AdminApiSyncService) and syncTenantData should have been called
           expect(adminApiServiceV2.triggerEdOrgRefresh).toHaveBeenCalledWith(
-            expect.objectContaining({ id: environment.id })
+            expect.objectContaining({ id: environment.id }),
           );
           expect(adminApiServiceV2.pollJobStatus).toHaveBeenCalledWith(
             expect.objectContaining({ id: environment.id }),
-            'job-xyz'
+            'job-xyz',
           );
           expect(syncTenantDataSpy).toHaveBeenCalled();
         });
@@ -728,7 +741,9 @@ describe('AdminApiSyncService', () => {
         } as any);
 
         jest.spyOn(syncOds, 'persistSyncTenant').mockResolvedValue(undefined);
-        entityManager.transaction.mockImplementation(async (callback: any) => callback(entityManager));
+        entityManager.transaction.mockImplementation(async (callback: any) =>
+          callback(entityManager),
+        );
 
         // DB has two tenants but API only returns one
         const orphanTenant = { id: 99, name: 'orphan-tenant', sbEnvironmentId: 1 };
@@ -757,7 +772,9 @@ describe('AdminApiSyncService', () => {
         } as any);
 
         jest.spyOn(syncOds, 'persistSyncTenant').mockResolvedValue(undefined);
-        entityManager.transaction.mockImplementation(async (callback: any) => callback(entityManager));
+        entityManager.transaction.mockImplementation(async (callback: any) =>
+          callback(entityManager),
+        );
 
         // DB has the same tenant as the API returned
         edfiTenantsRepository.find.mockResolvedValue([mockEdfiTenant as EdfiTenant]);
@@ -847,7 +864,9 @@ describe('AdminApiSyncService', () => {
           .spyOn(syncOds, 'persistSyncTenant')
           .mockResolvedValue(undefined);
 
-        entityManager.transaction.mockImplementation(async (callback: any) => callback(entityManager));
+        entityManager.transaction.mockImplementation(async (callback: any) =>
+          callback(entityManager),
+        );
 
         await service.syncEnvironmentData(environment);
 
@@ -860,17 +879,16 @@ describe('AdminApiSyncService', () => {
           ]),
         });
         // No explicit bulk deletes should occur outside persistSyncTenant
-        expect(entityManager.getRepository).not.toHaveBeenCalledWith(expect.objectContaining({ name: 'Edorg' }));
+        expect(entityManager.getRepository).not.toHaveBeenCalledWith(
+          expect.objectContaining({ name: 'Edorg' }),
+        );
       });
     });
 
     describe('error handling', () => {
       it('should continue processing other tenants if one fails', async () => {
         const environment = mockSbEnvironmentV1 as SbEnvironment;
-        const tenants = [
-          mockTenantDto,
-          { ...mockTenantDto, id: 'tenant-2', name: 'tenant-two' },
-        ];
+        const tenants = [mockTenantDto, { ...mockTenantDto, id: 'tenant-2', name: 'tenant-two' }];
 
         adminApiServiceV1.getTenants.mockResolvedValue(tenants);
         edfiTenantsRepository.findOne
@@ -908,11 +926,9 @@ describe('AdminApiSyncService', () => {
         adminApiServiceV1.getTenants.mockResolvedValue([mockTenantDto]);
         edfiTenantsRepository.findOne.mockResolvedValue(null);
 
-        jest
-          .spyOn(adminApiDataAdapterUtils, 'transformTenantData')
-          .mockImplementation(() => {
-            throw new Error('Transform error');
-          });
+        jest.spyOn(adminApiDataAdapterUtils, 'transformTenantData').mockImplementation(() => {
+          throw new Error('Transform error');
+        });
 
         const result = await service.syncEnvironmentData(environment);
 
@@ -961,14 +977,15 @@ describe('AdminApiSyncService', () => {
       sbEnvironment: mockSbEnvironmentV1 as SbEnvironment,
     };
 
-    const mockEdfiTenantV2WithEnvironment: Partial<EdfiTenant> & { sbEnvironment: SbEnvironment } = {
-      id: 2,
-      name: 'tenant-two',
-      sbEnvironmentId: 2,
-      created: new Date(),
-      odss: [],
-      sbEnvironment: mockSbEnvironmentV2 as SbEnvironment,
-    };
+    const mockEdfiTenantV2WithEnvironment: Partial<EdfiTenant> & { sbEnvironment: SbEnvironment } =
+      {
+        id: 2,
+        name: 'tenant-two',
+        sbEnvironmentId: 2,
+        created: new Date(),
+        odss: [],
+        sbEnvironment: mockSbEnvironmentV2 as SbEnvironment,
+      };
 
     beforeEach(() => {
       // Reset mocks for each test
@@ -1032,7 +1049,9 @@ describe('AdminApiSyncService', () => {
 
     describe('v1 tenant sync', () => {
       it('should return ERROR for v1 environments (single-tenant only)', async () => {
-        edfiTenantsRepository.findOne.mockResolvedValue(mockEdfiTenantWithEnvironment as EdfiTenant);
+        edfiTenantsRepository.findOne.mockResolvedValue(
+          mockEdfiTenantWithEnvironment as EdfiTenant,
+        );
 
         const result = await (service as any).syncTenantData(mockEdfiTenant as EdfiTenant);
 
@@ -1043,7 +1062,9 @@ describe('AdminApiSyncService', () => {
     });
 
     describe('v2 tenant sync', () => {
-      const mockEdfiTenantV2WithEnvironment: Partial<EdfiTenant> & { sbEnvironment: SbEnvironment } = {
+      const mockEdfiTenantV2WithEnvironment: Partial<EdfiTenant> & {
+        sbEnvironment: SbEnvironment;
+      } = {
         id: 2,
         name: 'tenant-two',
         sbEnvironmentId: 2,
@@ -1084,7 +1105,9 @@ describe('AdminApiSyncService', () => {
           ],
         };
 
-        edfiTenantsRepository.findOne.mockResolvedValue(mockEdfiTenantV2WithEnvironment as EdfiTenant);
+        edfiTenantsRepository.findOne.mockResolvedValue(
+          mockEdfiTenantV2WithEnvironment as EdfiTenant,
+        );
 
         const mockApiClient = {
           get: jest.fn().mockResolvedValue(tenantDetailsV2),
@@ -1100,7 +1123,10 @@ describe('AdminApiSyncService', () => {
           return callback(entityManager);
         });
 
-        const result = await (service as any).syncTenantData({ id: 2, name: 'tenant-two' } as EdfiTenant);
+        const result = await (service as any).syncTenantData({
+          id: 2,
+          name: 'tenant-two',
+        } as EdfiTenant);
 
         expect(result.status).toBe('SUCCESS');
         expect(result.message).toContain('Successfully synced 2 ODS instance');
@@ -1112,7 +1138,9 @@ describe('AdminApiSyncService', () => {
       });
 
       it('should use correct v2 endpoint format', async () => {
-        edfiTenantsRepository.findOne.mockResolvedValue(mockEdfiTenantV2WithEnvironment as EdfiTenant);
+        edfiTenantsRepository.findOne.mockResolvedValue(
+          mockEdfiTenantV2WithEnvironment as EdfiTenant,
+        );
 
         const mockApiClient = {
           get: jest.fn().mockResolvedValue({ odsInstances: [] }),
@@ -1128,7 +1156,9 @@ describe('AdminApiSyncService', () => {
 
     describe('error handling', () => {
       it('should return ERROR when Admin API call fails', async () => {
-        edfiTenantsRepository.findOne.mockResolvedValue(mockEdfiTenantV2WithEnvironment as EdfiTenant);
+        edfiTenantsRepository.findOne.mockResolvedValue(
+          mockEdfiTenantV2WithEnvironment as EdfiTenant,
+        );
 
         const apiError = new Error('Admin API connection failed');
         const mockApiClient = {
@@ -1137,7 +1167,10 @@ describe('AdminApiSyncService', () => {
 
         (adminApiServiceV2 as any)['getAdminApiClient'] = jest.fn().mockReturnValue(mockApiClient);
 
-        const result = await (service as any).syncTenantData({ id: 2, name: 'tenant-two' } as EdfiTenant);
+        const result = await (service as any).syncTenantData({
+          id: 2,
+          name: 'tenant-two',
+        } as EdfiTenant);
 
         expect(result.status).toBe('ERROR');
         expect(result.message).toContain('Admin API call failed');
@@ -1162,7 +1195,9 @@ describe('AdminApiSyncService', () => {
           ],
         };
 
-        edfiTenantsRepository.findOne.mockResolvedValue(mockEdfiTenantV2WithEnvironment as EdfiTenant);
+        edfiTenantsRepository.findOne.mockResolvedValue(
+          mockEdfiTenantV2WithEnvironment as EdfiTenant,
+        );
 
         const mockApiClient = {
           get: jest.fn().mockResolvedValue(tenantDetailsV2),
@@ -1177,7 +1212,10 @@ describe('AdminApiSyncService', () => {
           return callback(entityManager);
         });
 
-        const result = await (service as any).syncTenantData({ id: 2, name: 'tenant-two' } as EdfiTenant);
+        const result = await (service as any).syncTenantData({
+          id: 2,
+          name: 'tenant-two',
+        } as EdfiTenant);
 
         expect(result.status).toBe('ERROR');
         expect(result.error).toBe(persistError);
@@ -1202,15 +1240,19 @@ describe('AdminApiSyncService', () => {
           ],
         };
 
-        edfiTenantsRepository.findOne.mockResolvedValue(mockEdfiTenantV2WithEnvironment as EdfiTenant);
+        edfiTenantsRepository.findOne.mockResolvedValue(
+          mockEdfiTenantV2WithEnvironment as EdfiTenant,
+        );
 
         const mockApiClient = {
           get: jest.fn().mockResolvedValue(detailsWithPartialData),
         };
 
-        (adminApiServiceV2 as any)['getAdminApiClient'] = jest.fn().mockImplementation((_tenant) => {
-          return mockApiClient;
-        });
+        (adminApiServiceV2 as any)['getAdminApiClient'] = jest
+          .fn()
+          .mockImplementation((_tenant) => {
+            return mockApiClient;
+          });
 
         const persistSyncTenantSpy = jest
           .spyOn(syncOds, 'persistSyncTenant')
@@ -1220,11 +1262,14 @@ describe('AdminApiSyncService', () => {
           return callback(entityManager);
         });
 
-        const result = await (service as any).syncTenantData({ id: 2, name: 'tenant-two' } as EdfiTenant);
+        const result = await (service as any).syncTenantData({
+          id: 2,
+          name: 'tenant-two',
+        } as EdfiTenant);
 
         expect(result.status).toBe('SUCCESS');
         expect(persistSyncTenantSpy).toHaveBeenCalled();
-        
+
         // Verify the call arguments
         const callArgs = persistSyncTenantSpy.mock.calls[0][0];
         expect(callArgs.em).toBe(entityManager);
@@ -1278,7 +1323,9 @@ describe('AdminApiSyncService', () => {
 
     beforeEach(async () => {
       const adminApiServiceV3Mock = {
-        getTenants: jest.fn().mockResolvedValue([{ id: 'default', name: 'default', odsInstances: [] }]),
+        getTenants: jest
+          .fn()
+          .mockResolvedValue([{ id: 'default', name: 'default', odsInstances: [] }]),
         getAdminApiClient: jest.fn(),
         triggerEdOrgRefresh: jest.fn().mockResolvedValue(null),
         pollJobStatus: jest.fn().mockResolvedValue('timeout'),
@@ -1290,7 +1337,9 @@ describe('AdminApiSyncService', () => {
         bootstrapCredentials: jest.fn().mockResolvedValue(undefined),
         provisionCredentialsForNewTenants: jest.fn().mockResolvedValue(undefined),
         getTenantModeDefault: jest.fn(
-          (env: SbEnvironment) => (env?.configPublic?.values as { meta?: { mode?: string } })?.meta?.mode === 'MultiTenant'
+          (env: SbEnvironment) =>
+            (env?.configPublic?.values as { meta?: { mode?: string } })?.meta?.mode ===
+            'MultiTenant',
         ),
       };
       strategyFactory = { getStrategy: jest.fn().mockReturnValue(v3Strategy) };
@@ -1309,7 +1358,10 @@ describe('AdminApiSyncService', () => {
           { provide: AdminApiServiceV2, useValue: {} },
           { provide: getRepositoryToken(EdfiTenant), useValue: edfiTenantsRepository },
           { provide: getRepositoryToken(SbEnvironment), useValue: sbEnvironmentsRepository },
-          { provide: getEntityManagerToken(), useValue: { transaction: jest.fn((cb) => cb({ getRepository: jest.fn() })) } },
+          {
+            provide: getEntityManagerToken(),
+            useValue: { transaction: jest.fn((cb) => cb({ getRepository: jest.fn() })) },
+          },
           { provide: CacheService, useValue: cacheService },
           { provide: AdminApiVersionStrategyFactory, useValue: strategyFactory },
         ],
@@ -1331,7 +1383,10 @@ describe('AdminApiSyncService', () => {
         throw new Error('Invalid API version: v9');
       });
 
-      const result = await service.syncEnvironmentData({ ...mockSbEnvironmentV3, version: 'v9' } as any);
+      const result = await service.syncEnvironmentData({
+        ...mockSbEnvironmentV3,
+        version: 'v9',
+      } as any);
 
       expect(result.status).toBe('INVALID_VERSION');
     });

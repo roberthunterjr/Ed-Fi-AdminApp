@@ -320,7 +320,7 @@ describe('admin-api-data-adapter-utils', () => {
 
     it('should set created date to current date', () => {
       const beforeDate = new Date();
-      
+
       const apiTenant: TenantDto = {
         id: 'tenant-date',
         name: 'Date Test Tenant',
@@ -331,7 +331,7 @@ describe('admin-api-data-adapter-utils', () => {
       const result = transformTenantData(apiTenant, environment);
 
       const afterDate = new Date();
-      
+
       expect(result.created).toBeInstanceOf(Date);
       expect(result.created!.getTime()).toBeGreaterThanOrEqual(beforeDate.getTime());
       expect(result.created!.getTime()).toBeLessThanOrEqual(afterDate.getTime());

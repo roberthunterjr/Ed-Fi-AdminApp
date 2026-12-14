@@ -14,7 +14,7 @@ const OwnershipBreadcrumb = () => {
     ownershipQueries.getOne({
       id: params.ownershipId,
       teamId: params.asId,
-    })
+    }),
   );
   return ownership.data?.displayName ?? params.ownershipId;
 };

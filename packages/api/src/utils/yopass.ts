@@ -7,7 +7,8 @@ import { createMessage, encrypt } from 'openpgp';
 
 const logger = new Logger('Yopass');
 
-const YOPASS_ERROR_MESSAGE = 'Failed to create secure link for credentials. Please contact your administrator for assistance.';
+const YOPASS_ERROR_MESSAGE =
+  'Failed to create secure link for credentials. Please contact your administrator for assistance.';
 
 const randomString = (): string => {
   let text = '';
@@ -40,7 +41,7 @@ const getYopassResponse = async (body: object): Promise<{ uuid: string; password
         message: YOPASS_ERROR_MESSAGE,
         statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       },
-      HttpStatus.INTERNAL_SERVER_ERROR
+      HttpStatus.INTERNAL_SERVER_ERROR,
     );
   }
 
@@ -54,7 +55,7 @@ const getYopassResponse = async (body: object): Promise<{ uuid: string; password
   try {
     const yopassResponse = (await axios.post(
       [backendDomain, 'secret'].join('/'),
-      yopassBody
+      yopassBody,
     )) as AxiosResponse<{ message: string }>;
 
     return {
@@ -72,7 +73,7 @@ const getYopassResponse = async (body: object): Promise<{ uuid: string; password
         message: YOPASS_ERROR_MESSAGE,
         statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       },
-      HttpStatus.INTERNAL_SERVER_ERROR
+      HttpStatus.INTERNAL_SERVER_ERROR,
     );
   }
 };

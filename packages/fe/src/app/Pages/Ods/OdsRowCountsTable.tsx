@@ -19,7 +19,7 @@ export const OdsRowCountsTable = () => {
         teamId,
         enabled: hasQueriedData,
       },
-      params
+      params,
     ),
     // Set staleTime to 0 to never refetch data unless explicitly requested
     staleTime: 0,

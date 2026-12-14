@@ -6,16 +6,16 @@ export class AddIntegrationProviderToOwnership1744919046622 implements Migration
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
       `DELETE FROM "typeorm_metadata" WHERE [type] = $1 AND [name] = $2 AND "schema" = $3`,
-      ['VIEW', 'ownership_view', 'dbo']
+      ['VIEW', 'ownership_view', 'dbo'],
     );
     await queryRunner.query(`DROP VIEW "ownership_view"`);
     await queryRunner.query(`ALTER TABLE [ownership] ADD [integrationProviderId] integer`);
     // Use a filtered unique index to allow multiple rows where integrationProviderId is NULL
     await queryRunner.query(
-      `CREATE UNIQUE INDEX [UQ_15254869519459309bbe96ee64e] ON [ownership]([teamId], [integrationProviderId]) WHERE [integrationProviderId] IS NOT NULL`
+      `CREATE UNIQUE INDEX [UQ_15254869519459309bbe96ee64e] ON [ownership]([teamId], [integrationProviderId]) WHERE [integrationProviderId] IS NOT NULL`,
     );
     await queryRunner.query(
-      `ALTER TABLE [ownership] ADD CONSTRAINT [FK_a40bf59df64995289bf17b4ed3e] FOREIGN KEY ([integrationProviderId]) REFERENCES "integration_provider"([id]) ON DELETE CASCADE ON UPDATE NO ACTION`
+      `ALTER TABLE [ownership] ADD CONSTRAINT [FK_a40bf59df64995289bf17b4ed3e] FOREIGN KEY ([integrationProviderId]) REFERENCES "integration_provider"([id]) ON DELETE CASCADE ON UPDATE NO ACTION`,
     );
     await queryRunner.query(`CREATE VIEW "ownership_view" AS SELECT ownership.[id],
 ownership.[teamId],
@@ -49,22 +49,20 @@ FROM ownership
         'VIEW',
         'ownership_view',
         "SELECT ownership.[id],\nownership.[teamId],\nownership.[roleId],\nCASE\n    WHEN [ownership].[edorgId] IS NOT NULL THEN 'Edorg'\n    WHEN ownership.[odsId] IS NOT NULL THEN 'Ods'\n    WHEN ownership.[edfiTenantId] IS NOT NULL THEN 'EdfiTenant'\n    WHEN ownership.[integrationProviderId] IS NOT NULL THEN 'IntegrationProvider'\n    ELSE 'SbEnvironment' END \"resourceType\",\nCOALESCE(sb_environment.name, '') +\nCOALESCE(integration_provider.name, '') +\nCASE WHEN edfi_tenant.[name] IS NOT NULL THEN ' / ' + edfi_tenant.[name] ELSE '' END +\nCASE WHEN ods.\"dbName\" IS NOT NULL THEN ' / ' + ods.\"dbName\" ELSE '' END +\nCASE\n    WHEN edorg.[shortNameOfInstitution] IS NOT NULL THEN ' / ' + edorg.[shortNameOfInstitution]\n    WHEN edorg.[nameOfInstitution] IS NOT NULL THEN ' / ' + edorg.[nameOfInstitution]\n    ELSE ''\nEND \"resourceText\"\nFROM ownership\n  LEFT JOIN integration_provider ON ownership.[integrationProviderId] = integration_provider.id\n  LEFT JOIN edorg ON ownership.[edorgId] = edorg.id\n  LEFT JOIN ods ON ownership.[odsId] = ods.id OR edorg.[odsId] = ods.id\n  LEFT JOIN edfi_tenant ON ownership.[edfiTenantId] = edfi_tenant.id OR ods.[edfiTenantId] = edfi_tenant.id\n  LEFT JOIN sb_environment ON ownership.[sbEnvironmentId] = sb_environment.id\n            OR edfi_tenant.[sbEnvironmentId] = sb_environment.id",
-      ]
+      ],
     );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
       `DELETE FROM "typeorm_metadata" WHERE [type] = $1 AND [name] = $2 AND "schema" = $3`,
-      ['VIEW', 'ownership_view', 'dbo']
+      ['VIEW', 'ownership_view', 'dbo'],
     );
     await queryRunner.query(`DROP VIEW "ownership_view"`);
     await queryRunner.query(
-      `ALTER TABLE [ownership] DROP CONSTRAINT [FK_a40bf59df64995289bf17b4ed3e]`
+      `ALTER TABLE [ownership] DROP CONSTRAINT [FK_a40bf59df64995289bf17b4ed3e]`,
     );
-    await queryRunner.query(
-      `DROP INDEX [UQ_15254869519459309bbe96ee64e] ON [ownership]`
-    );
+    await queryRunner.query(`DROP INDEX [UQ_15254869519459309bbe96ee64e] ON [ownership]`);
     await queryRunner.query(`ALTER TABLE [ownership] DROP COLUMN [integrationProviderId]`);
     await queryRunner.query(`CREATE VIEW "ownership_view" AS SELECT ownership.[id],
 ownership.[teamId],
@@ -94,7 +92,7 @@ FROM ownership
         'VIEW',
         'ownership_view',
         "SELECT ownership.[id],\nownership.[teamId],\nownership.[roleId],\nCASE\n    WHEN [ownership].[edorgId] IS NOT NULL then 'Edorg'\n    WHEN ownership.[odsId] IS NOT NULL THEN 'Ods'\n    WHEN ownership.[edfiTenantId] IS NOT NULL THEN 'EdfiTenant'\n    ELSE 'SbEnvironment' END \"resourceType\",\nsb_environment.name +\nCASE WHEN edfi_tenant.[name] IS NOT NULL THEN ' / ' + edfi_tenant.[name] ELSE '' END +\nCASE WHEN ods.\"dbName\" IS NOT NULL THEN ' / ' + ods.\"dbName\" ELSE '' END +\nCASE\n    WHEN edorg.[shortNameOfInstitution] IS NOT NULL THEN ' / ' + edorg.[shortNameOfInstitution]\n    WHEN edorg.[nameOfInstitution] IS NOT NULL THEN ' / ' + edorg.[nameOfInstitution]\n    ELSE '' END              \"resourceText\"\nFROM ownership\n  LEFT JOIN edorg ON ownership.[edorgId] = edorg.id\n  LEFT JOIN ods ON ownership.[odsId] = ods.id OR edorg.[odsId] = ods.id\n  LEFT JOIN edfi_tenant ON ownership.[edfiTenantId] = edfi_tenant.id OR ods.[edfiTenantId] = edfi_tenant.id\n  LEFT JOIN sb_environment ON ownership.[sbEnvironmentId] = sb_environment.id or\n                              edfi_tenant.[sbEnvironmentId] = sb_environment.id",
-      ]
+      ],
     );
   }
 }

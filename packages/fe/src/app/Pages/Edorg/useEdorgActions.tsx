@@ -12,7 +12,8 @@ import { mutationErrCallback } from '../../helpers/mutationErrCallback';
 
 export const useEdorgActions = (edorg: Pick<GetEdorgDto, 'id'>): ActionsType => {
   const navigate = useNavigate();
-  const { edfiTenantId, edfiTenant, sbEnvironmentId, sbEnvironment, teamId } = useTeamEdfiTenantNavContextLoaded();
+  const { edfiTenantId, edfiTenant, sbEnvironmentId, sbEnvironment, teamId } =
+    useTeamEdfiTenantNavContextLoaded();
   const popBanner = usePopBanner();
   const { edorgId } = useParams();
 
@@ -21,8 +22,8 @@ export const useEdorgActions = (edorg: Pick<GetEdorgDto, 'id'>): ActionsType => 
       edorg.id,
       edfiTenantId,
       teamId,
-      'team.sb-environment.edfi-tenant.ods:delete-edorg'
-    )
+      'team.sb-environment.edfi-tenant.ods:delete-edorg',
+    ),
   );
   const deleteEdorg = edorgQueries.delete({ edfiTenant, teamId });
 
@@ -43,9 +44,9 @@ export const useEdorgActions = (edorg: Pick<GetEdorgDto, 'id'>): ActionsType => 
                   onSuccess: () =>
                     edorgId &&
                     navigate(
-                      `/as/${teamId}/sb-environments/${sbEnvironmentId}/edfi-tenants/${edfiTenantId}/edorgs`
+                      `/as/${teamId}/sb-environments/${sbEnvironmentId}/edfi-tenants/${edfiTenantId}/edorgs`,
                     ),
-                }
+                },
               ),
             confirm: true,
           },

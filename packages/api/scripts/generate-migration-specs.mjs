@@ -18,7 +18,7 @@ async function fileExists(filePath) {
 async function processDir(dirName) {
   const dirPath = join(migrationsRoot, dirName);
   const files = (await readdir(dirPath)).filter(
-    (f) => f.endsWith('.ts') && !f.endsWith('.spec.ts')
+    (f) => f.endsWith('.ts') && !f.endsWith('.spec.ts'),
   );
 
   let created = 0;

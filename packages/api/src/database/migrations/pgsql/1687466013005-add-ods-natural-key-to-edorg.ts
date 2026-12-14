@@ -7,10 +7,10 @@ export class AdOdsNaturalKeyToEdorg1687466013005 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`ALTER TABLE "edorg" ADD "odsDbName" character varying`);
     await queryRunner.query(
-      `ALTER TABLE "edorg" ADD CONSTRAINT "UQ_07c5479767d3c27eb0150fee1d9" UNIQUE ("sbeId", "odsId", "educationOrganizationId")`
+      `ALTER TABLE "edorg" ADD CONSTRAINT "UQ_07c5479767d3c27eb0150fee1d9" UNIQUE ("sbeId", "odsId", "educationOrganizationId")`,
     );
     await queryRunner.query(
-      `UPDATE edorg SET "odsDbName" = ods."dbName" FROM ods WHERE edorg."odsId" = ods."id"`
+      `UPDATE edorg SET "odsDbName" = ods."dbName" FROM ods WHERE edorg."odsId" = ods."id"`,
     );
     await queryRunner.query('ALTER TABLE "edorg" ALTER COLUMN "odsDbName" SET NOT NULL');
   }

@@ -22,7 +22,7 @@ import {
 } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { MutateOptions, UseQueryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { DefaultValues, Path, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
@@ -55,10 +55,22 @@ export const EditApplication = (props: {
 }) =>
   useApplicationConfig.match({
     v2: (cfg) => (
-      <EditApplicationForm<PutApplicationFormDtoV2> config={cfg} odsFieldName="odsInstanceId" {...props} />
+      <EditApplicationForm<PutApplicationFormDtoV2>
+        config={cfg}
+        odsFieldName="odsInstanceId"
+        submitOds
+        {...props}
+      />
     ),
     v3: (cfg) => (
-      <EditApplicationForm<PutApplicationFormDtoV3> config={cfg} odsFieldName="dataStoreId" {...props} />
+      // AC-630: data-store assignment is an apiClient concern as of
+      // ADMINAPI-1484 — Admin API rejects dataStoreId(s) on Application PUT.
+      <EditApplicationForm<PutApplicationFormDtoV3>
+        config={cfg}
+        odsFieldName="dataStoreId"
+        submitOds={false}
+        {...props}
+      />
     ),
   });
 
@@ -77,18 +89,21 @@ function EditApplicationForm<D extends PutApplicationFormDtoV2 | PutApplicationF
   // reads the resolved response.
   config: {
     queries: {
-      put: (
-        params: Parameters<typeof applicationQueriesV2.put>[0]
-      ) => {
+      put: (params: Parameters<typeof applicationQueriesV2.put>[0]) => {
         mutateAsync: (
           args: { entity: D },
-          options?: MutateOptions<unknown, unknown, { entity: D }, unknown>
+          options?: MutateOptions<unknown, unknown, { entity: D }, unknown>,
         ) => Promise<unknown>;
       };
     };
     PutFormDto: new () => D;
   };
   odsFieldName: 'odsInstanceId' | 'dataStoreId';
+  // AC-630: V2's odsInstanceId is a genuine write field, submitted via RHF as
+  // before. V3's dataStoreId is no longer accepted by Admin API on this PUT,
+  // so it's tracked as local UI state (still narrows the ed-org picker) but
+  // never fed into the submitted form data.
+  submitOds: boolean;
   application: ApplicationEntity;
   claimset: ClaimsetEntity | undefined;
 }) {
@@ -101,7 +116,7 @@ function EditApplicationForm<D extends PutApplicationFormDtoV2 | PutApplicationF
     edorgQueries.getAll({
       edfiTenant,
       teamId,
-    })
+    }),
   );
   const profiles = useQuery(profileQueriesV2.getAll({ edfiTenant, teamId }));
   const edorgsByEdorgId = useMemo(() => {
@@ -119,7 +134,7 @@ function EditApplicationForm<D extends PutApplicationFormDtoV2 | PutApplicationF
     claimsetQueries.getAll({
       edfiTenant,
       teamId,
-    }) as UseQueryOptions<Record<string | number, ClaimsetEntity>>
+    }) as UseQueryOptions<Record<string | number, ClaimsetEntity>>,
   );
 
   const { mutateAsync: putApplication } = queries.put({
@@ -132,13 +147,16 @@ function EditApplicationForm<D extends PutApplicationFormDtoV2 | PutApplicationF
   const navigate = useNavigate();
   const goToView = () => {
     navigate(
-      `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/applications/${application.id}`
+      `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/applications/${application.id}`,
     );
   };
 
   const resolver = classValidatorResolver(PutFormDto);
 
   const dataStoreIds = getDataStoreIds(application);
+  // V3's ODS isn't submitted (see submitOds above), so it's tracked here
+  // purely for the SelectOds control and ed-org filtering below.
+  const [localSelectedOds, setLocalSelectedOds] = useState<number | undefined>(dataStoreIds[0]);
   const defaultValues = new PutFormDto();
   defaultValues.id = application.id;
   defaultValues.applicationName = application.applicationName;
@@ -146,7 +164,9 @@ function EditApplicationForm<D extends PutApplicationFormDtoV2 | PutApplicationF
   defaultValues.profileIds = application.profileIds;
   defaultValues.vendorId = application.vendorId;
   defaultValues.educationOrganizationIds = application.educationOrganizationIds;
-  (defaultValues as unknown as Record<string, unknown>)[props.odsFieldName] = dataStoreIds[0];
+  if (props.submitOds) {
+    (defaultValues as unknown as Record<string, unknown>)[props.odsFieldName] = dataStoreIds[0];
+  }
   // Not registered via FormControl (Integration Provider stays unimplemented
   // for both V2 and V3 editing per this task's scope), but must still flow
   // through as an unregistered defaultValues field so react-hook-form
@@ -173,28 +193,33 @@ function EditApplicationForm<D extends PutApplicationFormDtoV2 | PutApplicationF
   // same shape as CreateApplicationForm — parameter type is the field-name
   // intersection of both branches (every field here except odsFieldName is
   // identical in name across V2/V3):
-  const field = (
-    name: keyof PutApplicationFormDtoV2 & keyof PutApplicationFormDtoV3
-  ) => name as Path<D>;
+  const field = (name: keyof PutApplicationFormDtoV2 & keyof PutApplicationFormDtoV3) =>
+    name as Path<D>;
   const errorMessage = (
-    name: keyof PutApplicationFormDtoV2 & keyof PutApplicationFormDtoV3
+    name: keyof PutApplicationFormDtoV2 & keyof PutApplicationFormDtoV3,
   ): string | undefined =>
-    (errors as Record<string, { message?: unknown } | undefined>)[name]?.message as string | undefined;
+    (errors as Record<string, { message?: unknown } | undefined>)[name]?.message as
+      string | undefined;
   // Scoped accessor for the one field whose *name* diverges (odsInstanceId
   // vs dataStoreId) — parameterized by props.odsFieldName instead of
   // hardcoded to one branch.
-  const odsField = () => props.odsFieldName as Path<D>;
+  const odsField = () => props.odsFieldName as unknown as Path<D>;
   const odsErrorMessage = (): string | undefined =>
     (errors as Record<string, { message?: unknown } | undefined>)[props.odsFieldName]?.message as
-      | string
-      | undefined;
+      string | undefined;
 
-  const selectedEdorgs = watch(field('educationOrganizationIds'), defaultValues.educationOrganizationIds as never) as number[];
-  const watchedProfileIds = watch(field('profileIds'), defaultValues.profileIds as never) as number[];
+  const selectedEdorgs = watch(
+    field('educationOrganizationIds'),
+    defaultValues.educationOrganizationIds as never,
+  ) as number[];
+  const watchedProfileIds = watch(
+    field('profileIds'),
+    defaultValues.profileIds as never,
+  ) as number[];
   // Stabilize the array reference so it doesn't change identity on every
   // render (which would otherwise defeat the filteredProfileOptions memo below).
   const selectedProfileIds = useMemo(() => watchedProfileIds || [], [watchedProfileIds]);
-  const selectedOds = watch(odsField()) as number;
+  const selectedOds = (props.submitOds ? watch(odsField()) : localSelectedOds) as number;
   const setSelectedEdorgs = (edorgs: number[]) => {
     setValue(field('educationOrganizationIds'), edorgs as never);
   };
@@ -229,7 +254,7 @@ function EditApplicationForm<D extends PutApplicationFormDtoV2 | PutApplicationF
           subLabel: `${v.educationOrganizationId} ${v.discriminatorShort}`,
           discriminator: v.discriminator,
         },
-      ])
+      ]),
     );
   }, [edorgsByEdorgId, selectedEdorgs, selectedOds]);
 
@@ -243,7 +268,7 @@ function EditApplicationForm<D extends PutApplicationFormDtoV2 | PutApplicationF
       }
     });
     return Object.fromEntries(
-      Object.entries(filteredProfiles).map(([, v]) => [v.id, { value: v.id, label: v.name }])
+      Object.entries(filteredProfiles).map(([, v]) => [v.id, { value: v.id, label: v.name }]),
     );
   }, [profiles.data, selectedProfileIds]);
 
@@ -274,7 +299,7 @@ function EditApplicationForm<D extends PutApplicationFormDtoV2 | PutApplicationF
           goToView();
         },
         ...mutationErrCallback({ popGlobalBanner, setFormError }),
-      }
+      },
       // Errors are already surfaced via mutationErrCallback's onError above;
       // this catch only prevents an unhandled promise rejection.
     ).catch(() => undefined);
@@ -304,15 +329,24 @@ function EditApplicationForm<D extends PutApplicationFormDtoV2 | PutApplicationF
             useInstanceId
             value={selectedOds}
             onChange={(value) => {
-              setValue(odsField(), value as never);
+              if (props.submitOds) {
+                setValue(odsField(), value as never);
+              } else {
+                setLocalSelectedOds(value as number);
+              }
               setValue(
                 field('educationOrganizationIds'),
                 selectedEdorgs.filter(
-                  (edorg) => !!edorgsByEdorgId.data[edorgKeyV2({ edorg, ods: value })]
-                ) as never
+                  (edorg) => !!edorgsByEdorgId.data[edorgKeyV2({ edorg, ods: value })],
+                ) as never,
               );
             }}
-            isDisabled={hasIntegrationProvider}
+            // AC-630 follow-up: for V3, selecting a different ODS here no
+            // longer does anything on save (data-store assignment is now an
+            // apiClient concern) — disabled so it doesn't look like a live
+            // control with no effect. Still shows the current value and
+            // still narrows the ed-org picker below.
+            isDisabled={hasIntegrationProvider || !props.submitOds}
           />
           <FormErrorMessage>{odsErrorMessage()}</FormErrorMessage>
         </FormControl>
@@ -328,7 +362,7 @@ function EditApplicationForm<D extends PutApplicationFormDtoV2 | PutApplicationF
                       <Text as="span" mr={2}>
                         {getRelationDisplayName(
                           edorgKeyV2({ edorg: edorgId, ods: selectedOds }),
-                          edorgsByEdorgId
+                          edorgsByEdorgId,
                         )}
                       </Text>
                       {!hasIntegrationProvider && (

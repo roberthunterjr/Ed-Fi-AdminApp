@@ -176,13 +176,13 @@ export class PostOwnershipDto
     return this.type === OWNERSHIP_RESOURCE_TYPE.sbEnvironment
       ? this.sbEnvironmentId !== undefined
       : this.type === OWNERSHIP_RESOURCE_TYPE.edfiTenant
-      ? this.edfiTenantId !== undefined
-      : this.type === OWNERSHIP_RESOURCE_TYPE.ods
-      ? this.odsId !== undefined
-      : this.type === OWNERSHIP_RESOURCE_TYPE.edorg
-      ? this.edorgId !== undefined
-      : this.type === OWNERSHIP_RESOURCE_TYPE.integrationProvider
-      ? this.integrationProviderId !== undefined
-      : false;
+        ? this.edfiTenantId !== undefined
+        : this.type === OWNERSHIP_RESOURCE_TYPE.ods
+          ? this.odsId !== undefined
+          : this.type === OWNERSHIP_RESOURCE_TYPE.edorg
+            ? this.edorgId !== undefined
+            : this.type === OWNERSHIP_RESOURCE_TYPE.integrationProvider
+              ? this.integrationProviderId !== undefined
+              : false;
   }
 }

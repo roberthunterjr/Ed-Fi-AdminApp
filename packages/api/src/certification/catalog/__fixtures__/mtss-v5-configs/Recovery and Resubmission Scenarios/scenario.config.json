@@ -1,0 +1,98 @@
+{
+  "$schema": "../../../../schemas/scenario-config.schema.json",
+  "version": 1,
+  "needs": [
+    {
+      "scenario": "Publish and Maintain Intervention Definitions",
+      "vars": [
+        "firstInterventionUniqueId",
+        "firstInterventionEducationOrganizationId",
+        "firstInterventionIdentificationCode",
+        "firstInterventionBeginDate",
+        "firstInterventionEndDate",
+        "firstInterventionMaxDosage",
+        "firstInterventionMinDosage",
+        "firstInterventionMeetingTimesKey",
+        "firstInterventionDiagnosesKey",
+        "secondInterventionEducationOrganizationId",
+        "secondInterventionIdentificationCode"
+      ]
+    },
+    {
+      "scenario": "Assign a Student to an Intervention",
+      "vars": [
+        "firstStudentInterventionAssociationUniqueId",
+        "firstStudentInterventionAssociationStudentUniqueId",
+        "firstStudentInterventionAssociationDiagnosticStatement",
+        "secondStudentInterventionAssociationStudentUniqueId"
+      ]
+    },
+    {
+      "scenario": "Record Intervention Participation Events",
+      "vars": [
+        "firstStudentInterventionAttendanceEventUniqueId",
+        "firstStudentInterventionAttendanceEventEventDate",
+        "firstStudentInterventionAttendanceEventCategory",
+        "secondStudentInterventionAttendanceEventUniqueId",
+        "secondStudentInterventionAttendanceEventEventDate",
+        "secondStudentInterventionAttendanceEventCategory",
+        "secondStudentInterventionAttendanceEventInterventionDuration",
+        "thirdStudentInterventionAttendanceEventUniqueId",
+        "thirdStudentInterventionAttendanceEventEventDate",
+        "thirdStudentInterventionAttendanceEventCategory",
+        "thirdStudentInterventionAttendanceEventReason",
+        "fourthStudentInterventionAttendanceEventEventDate",
+        "fourthStudentInterventionAttendanceEventCategory",
+        "fifthStudentInterventionAttendanceEventUniqueId",
+        "fifthStudentInterventionAttendanceEventEventDate",
+        "fifthStudentInterventionAttendanceEventCategory",
+        "fifthStudentInterventionAttendanceEventReason",
+        "sixthStudentInterventionAttendanceEventUniqueId",
+        "sixthStudentInterventionAttendanceEventEventDate",
+        "sixthStudentInterventionAttendanceEventCategory",
+        "sessionNotHeldCategory"
+      ]
+    },
+    {
+      "scenario": "Assigned Versus Delivered Dosage",
+      "vars": [
+        "dosageAssignedMinutes",
+        "dosageDeliveredMinutes",
+        "dosagePercentDelivered",
+        "dosageMinutesRemaining",
+        "dosageSessionsAttended",
+        "dosageSessionsMissed",
+        "dosageSessionsNotHeld"
+      ]
+    },
+    {
+      "scenario": "Associate Staff with Intervention Delivery - [PATH 1]",
+      "vars": ["firstInterventionStaffUniqueIds"]
+    },
+    {
+      "scenario": "Associate Staff with Intervention Delivery - [PATH 2]",
+      "vars": [
+        "firstCohortIdentifier",
+        "firstCohortEducationOrganizationId",
+        "firstStaffCohortAssociationUniqueId",
+        "firstStaffCohortAssociationStaffUniqueId",
+        "firstStaffCohortAssociationBeginDate",
+        "firstStaffCohortAssociationEndDate",
+        "firstStaffCohortAssociationStudentRecordAccess"
+      ]
+    }
+  ],
+  "provides": [],
+  "steps": {
+    "06 - [optional] - 6th StudentInterventionAttendanceEvent is deleted.bru": { "optional": true },
+    "08 - [PATH 2] 1st StaffCohortAssociation is deleted.bru": {
+      "path": { "group": "staff-delivery", "choice": 2 }
+    },
+    "13 - [PATH 1] 1st Intervention staffs is valid.bru": {
+      "path": { "group": "staff-delivery", "choice": 1 }
+    },
+    "14 - [PATH 2] 1st StaffCohortAssociation is valid.bru": {
+      "path": { "group": "staff-delivery", "choice": 2 }
+    }
+  }
+}

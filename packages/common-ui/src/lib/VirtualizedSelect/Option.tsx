@@ -14,7 +14,7 @@ type MenuItemStylesWithPseudo = SystemStyleObject & {
 };
 
 export const Option = <Option, IsMulti extends boolean, Group extends GroupBase<Option>>(
-  props: OptionProps<Option, IsMulti, Group>
+  props: OptionProps<Option, IsMulti, Group>,
 ) => {
   const {
     className,
@@ -52,7 +52,7 @@ export const Option = <Option, IsMulti extends boolean, Group extends GroupBase<
    */
   const selectedBg = useColorModeValue(
     `${selectedOptionColorScheme}.500`,
-    `${selectedOptionColorScheme}.300`
+    `${selectedOptionColorScheme}.300`,
   );
   const selectedColor = useColorModeValue('white', 'black');
 
@@ -94,7 +94,7 @@ export const Option = <Option, IsMulti extends boolean, Group extends GroupBase<
           'option--is-focused': isFocused,
           'option--is-selected': isSelected,
         },
-        className
+        className,
       )}
       sx={sx}
       ref={innerRef}

@@ -65,7 +65,8 @@ const setup = (version: 'v2' | 'v3') => {
     register: jest.fn(() => ({})),
     setError: jest.fn(),
     setValue,
-    handleSubmit: (submit: (data: Record<string, unknown>) => Promise<void>) => () => submit({ name: 'Updated Profile' }),
+    handleSubmit: (submit: (data: Record<string, unknown>) => Promise<void>) => () =>
+      submit({ name: 'Updated Profile' }),
     formState: { errors: {}, isSubmitting: false },
   });
   const config = {
@@ -78,7 +79,7 @@ const setup = (version: 'v2' | 'v3') => {
     },
   };
   mockMatch.mockImplementation((handlers: Record<string, (cfg: typeof config) => unknown>) =>
-    handlers[version](config)
+    handlers[version](config),
   );
   return { putMutateAsync, setValue };
 };
@@ -108,7 +109,7 @@ describe('EditProfile', () => {
 
     expect(putMutateAsync).toHaveBeenCalledWith(
       { entity: { name: 'Updated Profile' } },
-      expect.objectContaining({ onSuccess: expect.any(Function) })
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
   });
 
@@ -120,7 +121,7 @@ describe('EditProfile', () => {
 
     expect(putMutateAsync).toHaveBeenCalledWith(
       { entity: { name: 'Updated Profile' } },
-      expect.objectContaining({ onSuccess: expect.any(Function) })
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
   });
 

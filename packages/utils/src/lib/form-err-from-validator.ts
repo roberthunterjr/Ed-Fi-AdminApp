@@ -11,7 +11,7 @@ import { FieldError, FieldErrors } from 'react-hook-form';
 export const formErrFromValidator = (
   errors: ValidationError[],
   parsedErrors: FieldErrors = {},
-  path = ''
+  path = '',
 ) => {
   return errors.reduce((acc, error) => {
     const _path = path ? `${path}.${error.property}` : error.property;
@@ -88,7 +88,7 @@ export const flattenFieldErrors = (
   /** error state from react-hook-form */
   errors: FieldErrors,
   /** name of desired field, or property path (e.g. `'field.nestedField.nestedNestedField'`) */
-  fieldPath?: string | undefined
+  fieldPath?: string | undefined,
 ) => {
   const fieldErrors = fieldPath ? get(errors, fieldPath) : errors;
   return fieldErrors ? _flattenFieldErrors(fieldErrors) : undefined;
@@ -101,7 +101,7 @@ const isFieldError = (obj: any): obj is FieldError =>
 
 const _flattenFieldErrors = (
   errors: (FieldErrors | FieldError) | FieldErrors[],
-  propertyName?: string | undefined
+  propertyName?: string | undefined,
 ): string =>
   Array.isArray(errors)
     ? errors
@@ -110,25 +110,25 @@ const _flattenFieldErrors = (
             ? [
                 _flattenFieldErrors(
                   error as (FieldErrors | FieldError) | FieldErrors[],
-                  `${propertyName ?? ''}#${i + 1}`
+                  `${propertyName ?? ''}#${i + 1}`,
                 ),
               ]
-            : []
+            : [],
         )
         .flat(2)
         .join('.\n')
     : isFieldError(errors)
-    ? propertyName
-      ? `${propertyName}: ${errors.message}`
-      : errors.message ?? ''
-    : Object.entries(errors)
-        .map(([field, obj]) =>
-          _flattenFieldErrors(
-            obj as FieldError | FieldErrors,
-            propertyName ? `${propertyName}.${field}` : field
+      ? propertyName
+        ? `${propertyName}: ${errors.message}`
+        : (errors.message ?? '')
+      : Object.entries(errors)
+          .map(([field, obj]) =>
+            _flattenFieldErrors(
+              obj as FieldError | FieldErrors,
+              propertyName ? `${propertyName}.${field}` : field,
+            ),
           )
-        )
-        .join('.\n');
+          .join('.\n');
 
 export type StatusResponseForceDelete = {
   title: string;
@@ -157,9 +157,7 @@ export type StatusResponseGeneral = {
 };
 
 export type StatusResponse =
-  | StatusResponseGeneral
-  | StatusResponseFormValidation
-  | StatusResponseForceDelete;
+  StatusResponseGeneral | StatusResponseFormValidation | StatusResponseForceDelete;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const isExplicitStatusResponse = (obj: any): obj is StatusResponse =>

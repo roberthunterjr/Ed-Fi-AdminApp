@@ -18,7 +18,7 @@ export function createStorybookConstantsFile(iconGroups) {
           icons: [${icons.join(',')}] as IconType[],
           name: '${name}',
         };
-      `
+      `,
     )
     .join('\n\n');
 

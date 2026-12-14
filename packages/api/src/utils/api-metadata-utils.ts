@@ -49,7 +49,7 @@ export const determineVersionFromAdminApiMetadata = (adminApiVersion: string): '
  * @returns 'MultiTenant' or 'SingleTenant'
  */
 export const determineTenantModeFromOdsMetadata = (
-  odsApiMeta: OdsApiMeta
+  odsApiMeta: OdsApiMeta,
 ): 'MultiTenant' | 'SingleTenant' => {
   try {
     const urls = odsApiMeta.urls;
@@ -86,7 +86,7 @@ export const determineTenantModeFromOdsMetadata = (
  * fall back to ODS URL-pattern inference.
  */
 export const getAdminApiTenantMode = (
-  tenancy?: TenancyResult
+  tenancy?: TenancyResult,
 ): 'MultiTenant' | 'SingleTenant' | undefined => {
   if (tenancy?.supported) {
     logger.log(`Using tenant mode from Admin API tenancy endpoint: ${tenancy.mode}`);
@@ -105,7 +105,7 @@ export const getAdminApiTenantMode = (
  */
 export const determineTenantModeFromMetadata = (
   odsApiMeta: OdsApiMeta,
-  tenancy?: TenancyResult
+  tenancy?: TenancyResult,
 ): 'MultiTenant' | 'SingleTenant' => {
   // Priority 1: Admin API's explicit tenancy signal
   const adminMode = getAdminApiTenantMode(tenancy);
@@ -133,7 +133,7 @@ export const determineTenantModeFromMetadata = (
 export const checkTenantModeCompatibility = (
   odsApiMeta: OdsApiMeta,
   hasAdminApiInfo: boolean,
-  tenancy: TenancyResult | undefined
+  tenancy: TenancyResult | undefined,
 ): void => {
   if (!hasAdminApiInfo) return;
 
@@ -142,7 +142,9 @@ export const checkTenantModeCompatibility = (
     const odsTenantMode = determineTenantModeFromMetadata(odsApiMeta);
     validateTenantModeCompatibility(odsTenantMode, adminTenantMode);
   } else {
-    logger.log('Admin API does not expose a tenancy endpoint, skipping tenant mode compatibility check');
+    logger.log(
+      'Admin API does not expose a tenancy endpoint, skipping tenant mode compatibility check',
+    );
   }
 };
 
@@ -171,8 +173,7 @@ export const fetchOdsApiMetadata = async (createSbEnvironmentDto: PostSbEnvironm
         field: 'odsApiDiscoveryUrl',
         message: `Connection to Ed-Fi API Discovery URL timed out. Please ensure the URL is correct and the server is reachable.`,
       });
-    }
-    else {
+    } else {
       logger.warn(`Error fetching ODS API metadata from ${odsApiDiscoveryUrl}:`, error);
       throw new ValidationHttpException({
         field: 'odsApiDiscoveryUrl',
@@ -241,7 +242,7 @@ export const resolveTenantNames = async (adminApiUrl: string): Promise<string[]>
 
   if (tenancy.supported && tenancy.tenants.length > 0) {
     logger.log(
-      `Multi-tenant mode detected with ${tenancy.tenants.length} tenants: ${tenancy.tenants.join(', ')}`
+      `Multi-tenant mode detected with ${tenancy.tenants.length} tenants: ${tenancy.tenants.join(', ')}`,
     );
     return tenancy.tenants;
   }
@@ -270,7 +271,7 @@ export const resolveTenantNames = async (adminApiUrl: string): Promise<string[]>
 
 export const validateAdminApiUrl = async (
   adminApiUrl: string,
-  odsApiDiscoveryUrl: string
+  odsApiDiscoveryUrl: string,
 ): Promise<AdminApiInfo & { tenancy?: TenancyResult }> => {
   try {
     // Fetch Admin API info (reuses shared fetch function)
@@ -298,7 +299,7 @@ export const validateAdminApiUrl = async (
 
     // const adminDetectedVersion = determineVersionFromAdminApiMetadata(adminApiVersion);
     const adminDetectedVersion = metadata.specificationVersion;
-    
+
     // Extract version from metadata
     const odsDetectedVersion = odsMetadata.version;
 
@@ -313,8 +314,8 @@ export const validateAdminApiUrl = async (
     // Parse the major version number correctly from semantic version string
     const majorOdsDetectedVersion = parseInt(odsDetectedVersion.split('.')[0], 10);
 
-     if (Number.isNaN(majorOdsDetectedVersion)) {
-       logger.warn(`Failed to parse ODS API version from metadata: ${odsDetectedVersion}`);
+    if (Number.isNaN(majorOdsDetectedVersion)) {
+      logger.warn(`Failed to parse ODS API version from metadata: ${odsDetectedVersion}`);
       throw new ValidationHttpException({
         field: 'odsApiDiscoveryUrl',
         message: `ODS API metadata does not contain a valid version.`,
@@ -323,7 +324,8 @@ export const validateAdminApiUrl = async (
 
     if (
       (majorOdsDetectedVersion >= 7 && adminDetectedVersion === 'v1') ||
-      (majorOdsDetectedVersion < 7 && (adminDetectedVersion === 'v2' || adminDetectedVersion === 'v3'))
+      (majorOdsDetectedVersion < 7 &&
+        (adminDetectedVersion === 'v2' || adminDetectedVersion === 'v3'))
     ) {
       throw new ValidationHttpException({
         field: 'adminApiUrl',
@@ -344,7 +346,9 @@ export const validateAdminApiUrl = async (
     if (adminTenantMode !== undefined) {
       validateTenantModeCompatibility(odsTenantMode, adminTenantMode);
     } else {
-      logger.log('Admin API does not expose a tenancy endpoint, skipping tenant mode compatibility check');
+      logger.log(
+        'Admin API does not expose a tenancy endpoint, skipping tenant mode compatibility check',
+      );
     }
 
     // Return the fetched metadata and tenancy result so callers can reuse them and avoid a duplicate network call
@@ -374,7 +378,7 @@ export const validateAdminApiUrl = async (
  */
 export const validateTenantModeCompatibility = (
   odsApiTenantMode: 'MultiTenant' | 'SingleTenant',
-  adminApiTenantMode: 'MultiTenant' | 'SingleTenant'
+  adminApiTenantMode: 'MultiTenant' | 'SingleTenant',
 ): void => {
   if (odsApiTenantMode !== adminApiTenantMode) {
     throw new ValidationHttpException({
@@ -394,4 +398,3 @@ const isTimeoutError = (error: unknown): boolean => {
     (typeof message === 'string' && message.toLowerCase().includes('timeout'))
   );
 };
-

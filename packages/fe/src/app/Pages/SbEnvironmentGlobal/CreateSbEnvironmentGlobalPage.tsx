@@ -42,7 +42,7 @@ export const CreateSbEnvironmentGlobalPage = () => {
       metaArn: undefined,
       version: undefined,
       startingBlocks: false,
-      tenants: []
+      tenants: [],
     }),
   });
 
@@ -55,7 +55,14 @@ export const CreateSbEnvironmentGlobalPage = () => {
     setValue('startingBlocks', checked);
 
     // Clear validation errors when switching modes to prevent stale errors
-    clearErrors(['metaArn', 'odsApiDiscoveryUrl', 'adminApiUrl', 'environmentLabel', 'edOrgIds', 'tenants']);
+    clearErrors([
+      'metaArn',
+      'odsApiDiscoveryUrl',
+      'adminApiUrl',
+      'environmentLabel',
+      'edOrgIds',
+      'tenants',
+    ]);
 
     // Clear field values when switching modes to prevent stale data
     if (checked) {
@@ -72,7 +79,8 @@ export const CreateSbEnvironmentGlobalPage = () => {
   };
 
   const validateVersionAndTenantMode = (odsApiDiscoveryUrl: string) => {
-    const errorMessage = 'Could not fetch version from API Discovery URL. Please check the URL and try again.';
+    const errorMessage =
+      'Could not fetch version from API Discovery URL. Please check the URL and try again.';
     const adminApiUrl = getValues('adminApiUrl');
     if (
       !isStartingBlocks &&
@@ -88,7 +96,11 @@ export const CreateSbEnvironmentGlobalPage = () => {
           onSuccess: (result) => {
             if (result) {
               // Handle the new response structure with version and isMultiTenant
-              const response = result as { version: string; isMultiTenant: boolean; odsVersion?: string };
+              const response = result as {
+                version: string;
+                isMultiTenant: boolean;
+                odsVersion?: string;
+              };
               const version = response.version;
               const isMultiTenant = response.isMultiTenant;
 
@@ -120,17 +132,20 @@ export const CreateSbEnvironmentGlobalPage = () => {
             }
           },
           ...mutationErrCallback({ setFormError: setError, popGlobalBanner: popBanner }),
-        }
+        },
       );
-    };
-  }
+    }
+  };
 
   const validateAdminApiUrl = (adminApiUrl: string) => {
     if (!isStartingBlocks && adminApiUrl && adminApiUrl.trim() !== '') {
       const currentOdsApiUrl = getValues('odsApiDiscoveryUrl');
       // To validate Admin API URL availability
       checkAdminApiUrl.mutateAsync(
-        { entity: { adminApiUrl: adminApiUrl, odsApiDiscoveryUrl: currentOdsApiUrl }, pathParams: null },
+        {
+          entity: { adminApiUrl: adminApiUrl, odsApiDiscoveryUrl: currentOdsApiUrl },
+          pathParams: null,
+        },
         {
           onSuccess: (result) => {
             if (result) {
@@ -142,13 +157,15 @@ export const CreateSbEnvironmentGlobalPage = () => {
             }
           },
           ...mutationErrCallback({ setFormError: setError, popGlobalBanner: popBanner }),
-        }
+        },
       );
-    };
-  }
+    }
+  };
 
   // Helper function to validate that the first tenant has at least one ODS instance
-  const validateFirstTenantHasOds = (tenants: PostSbEnvironmentTenantDTO[] | undefined): boolean => {
+  const validateFirstTenantHasOds = (
+    tenants: PostSbEnvironmentTenantDTO[] | undefined,
+  ): boolean => {
     return Boolean(tenants?.length && tenants[0]?.odss?.length);
   };
 
@@ -175,11 +192,10 @@ export const CreateSbEnvironmentGlobalPage = () => {
       if (!data.odsApiDiscoveryUrl || data.odsApiDiscoveryUrl.trim() === '') {
         setError('odsApiDiscoveryUrl', { message: 'Ed-Fi API Discovery URL is required' });
         isValid = false;
-      }
-      else {
+      } else {
         const adminApiUrl = data.adminApiUrl?.trim();
         if (!currentVersion && adminApiUrl) {
-            validateVersionAndTenantMode(data.odsApiDiscoveryUrl);
+          validateVersionAndTenantMode(data.odsApiDiscoveryUrl);
         }
       }
       if (!data.adminApiUrl || data.adminApiUrl.trim() === '') {
@@ -194,7 +210,9 @@ export const CreateSbEnvironmentGlobalPage = () => {
       if (currentVersion === 'v1') {
         // v1 is always single-tenant, ensure we have at least one tenant with ODS instances
         if (!validateFirstTenantHasOds(tenants)) {
-          setError('tenants.0.odss', { message: 'At least one ODS instance is required for v1 deployment' });
+          setError('tenants.0.odss', {
+            message: 'At least one ODS instance is required for v1 deployment',
+          });
           isValid = false;
         }
       }
@@ -208,28 +226,37 @@ export const CreateSbEnvironmentGlobalPage = () => {
           }
 
           if (!tenant.odss || tenant.odss.length === 0) {
-            setError(`tenants.${tenantIndex}.odss`, { message: 'At least one ODS instance is required' });
+            setError(`tenants.${tenantIndex}.odss`, {
+              message: 'At least one ODS instance is required',
+            });
             isValid = false;
           }
 
           tenant.odss?.forEach((ods, odsIndex) => {
             if (!ods.name || ods.name.trim() === '') {
-              setError(`tenants.${tenantIndex}.odss.${odsIndex}.name`, { message: 'ODS name is required' });
+              setError(`tenants.${tenantIndex}.odss.${odsIndex}.name`, {
+                message: 'ODS name is required',
+              });
               isValid = false;
             }
             if (!ods.dbName || ods.dbName.trim() === '') {
-              setError(`tenants.${tenantIndex}.odss.${odsIndex}.dbName`, { message: 'DB name is required' });
+              setError(`tenants.${tenantIndex}.odss.${odsIndex}.dbName`, {
+                message: 'DB name is required',
+              });
               isValid = false;
             }
             if (!ods.allowedEdOrgs || ods.allowedEdOrgs.trim() === '') {
-              setError(`tenants.${tenantIndex}.odss.${odsIndex}.allowedEdOrgs`, { message: 'Education Organization Identifier(s) is required' });
+              setError(`tenants.${tenantIndex}.odss.${odsIndex}.allowedEdOrgs`, {
+                message: 'Education Organization Identifier(s) is required',
+              });
               isValid = false;
             } else {
               // Validate that allowedEdOrgs contains only numbers separated by commas
               const edOrgPattern = /^\s*\d+(\s*,\s*\d+)*\s*$/;
               if (!edOrgPattern.test(ods.allowedEdOrgs.trim())) {
                 setError(`tenants.${tenantIndex}.odss.${odsIndex}.allowedEdOrgs`, {
-                  message: 'Education Organization Identifier(s) must be numbers separated by commas (e.g., "1, 255901, 25590100")'
+                  message:
+                    'Education Organization Identifier(s) must be numbers separated by commas (e.g., "1, 255901, 25590100")',
                 });
                 isValid = false;
               }
@@ -264,7 +291,7 @@ export const CreateSbEnvironmentGlobalPage = () => {
             }
           },
           ...mutationErrCallback({ setFormError: setError, popGlobalBanner: popBanner }),
-        }
+        },
       )
       .catch((error) => {
         console.error('Error creating environment:', error);
@@ -328,7 +355,9 @@ export const CreateSbEnvironmentGlobalPage = () => {
                     </chakra.span>
                   </Tooltip>
                 </FormLabel>
-                <Input {...register('odsApiDiscoveryUrl')} placeholder="https://..."
+                <Input
+                  {...register('odsApiDiscoveryUrl')}
+                  placeholder="https://..."
                   onBlur={async (e) => {
                     const value = e.target.value;
                     setValue('odsApiDiscoveryUrl', value);
@@ -350,9 +379,11 @@ export const CreateSbEnvironmentGlobalPage = () => {
                   </Tooltip>
                 </FormLabel>
                 <Text fontSize="sm" color="orange.600" mb={1}>
-                    ⚠️ Ensure Management API version and tenant mode are compatible with Ed-Fi API
+                  ⚠️ Ensure Management API version and tenant mode are compatible with Ed-Fi API
                 </Text>
-                <Input {...register('adminApiUrl')} placeholder="https://..."
+                <Input
+                  {...register('adminApiUrl')}
+                  placeholder="https://..."
                   onBlur={async (e) => {
                     const value = e.target.value;
                     setValue('adminApiUrl', value);
@@ -381,20 +412,18 @@ export const CreateSbEnvironmentGlobalPage = () => {
                 <Input {...register('environmentLabel')} placeholder="production" />
                 <FormErrorMessage>{errors.environmentLabel?.message}</FormErrorMessage>
               </FormControl>
-              {
-                currentVersion === 'v1' ? (
-                  <TenantManagementSection
-                    isMultitenant={false}
-                    tenants={tenants}
-                    register={register}
-                    setValue={setValue}
-                    getValues={getValues}
-                    errors={errors}
-                    clearErrors={clearErrors}
-                    setError={setError}
-                  />
-                ) : null
-              }
+              {currentVersion === 'v1' ? (
+                <TenantManagementSection
+                  isMultitenant={false}
+                  tenants={tenants}
+                  register={register}
+                  setValue={setValue}
+                  getValues={getValues}
+                  errors={errors}
+                  clearErrors={clearErrors}
+                  setError={setError}
+                />
+              ) : null}
             </Box>
           ) : null}
           <ButtonGroup mt={4} colorScheme="primary">
@@ -418,7 +447,7 @@ export const CreateSbEnvironmentGlobalPage = () => {
             </Text>
           ) : null}
         </form>
-      </Box >
-    </PageTemplate >
+      </Box>
+    </PageTemplate>
   );
 };

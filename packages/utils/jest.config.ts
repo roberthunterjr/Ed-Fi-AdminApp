@@ -1,4 +1,5 @@
-export default {
+// CommonJS export: this package's package.json sets "type": "commonjs", so Node won't load `export default` here.
+module.exports = {
   displayName: 'utils',
   preset: '../../jest.preset.js',
   transform: {
@@ -7,13 +8,13 @@ export default {
   moduleFileExtensions: ['ts', 'js', 'html'],
   coverageDirectory: '../../coverage/packages/utils',
   reporters: [
-     'default',
-     [
-       'jest-junit',
-       {
-         outputDirectory: './test-results',
-         outputName: 'junit-utils.xml',
-       },
-     ],
-   ],
+    'default',
+    [
+      'jest-junit',
+      {
+        outputDirectory: '<rootDir>/../../test-results',
+        outputName: 'junit-utils.xml',
+      },
+    ],
+  ],
 };

@@ -6,7 +6,7 @@ import { Text } from '@chakra-ui/react';
 import { SingleValueProps } from 'chakra-react-select';
 
 export const SingleValue = <Option, IsMulti extends boolean, Group extends GroupBase<Option>>(
-  props: SingleValueProps<Option, IsMulti, Group>
+  props: SingleValueProps<Option, IsMulti, Group>,
 ) => {
   const {
     children,
@@ -38,7 +38,7 @@ export const SingleValue = <Option, IsMulti extends boolean, Group extends Group
           'single-value': true,
           'single-value--is-disabled': isDisabled,
         },
-        className
+        className,
       )}
       sx={sx}
       {...innerProps}

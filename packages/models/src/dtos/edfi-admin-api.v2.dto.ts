@@ -114,11 +114,15 @@ export class GetApiClientDtoV2 {
     return this.name;
   }
 
-  static apiUrl(startingBlocks: boolean, domain: string, apiClientName: string, tenantName: string) {
+  static apiUrl(
+    startingBlocks: boolean,
+    domain: string,
+    apiClientName: string,
+    tenantName: string,
+  ) {
     const url = new URL(domain);
     url.protocol = 'https:';
-    if (startingBlocks)
-    {
+    if (startingBlocks) {
       const appName = sanitizeForUrl(apiClientName).slice(0, 40);
       const pathname = trimTrailingSlashes(url.pathname);
 
@@ -216,11 +220,15 @@ export class GetApplicationDtoV2 {
     return this.applicationName;
   }
 
-  static apiUrl(startingBlocks: boolean, domain: string, applicationName: string, tenantName: string) {
+  static apiUrl(
+    startingBlocks: boolean,
+    domain: string,
+    applicationName: string,
+    tenantName: string,
+  ) {
     const url = new URL(domain);
     url.protocol = 'https:';
-    if (startingBlocks)
-    {
+    if (startingBlocks) {
       const appName = sanitizeForUrl(applicationName).slice(0, 40);
       const pathname = trimTrailingSlashes(url.pathname);
 
@@ -609,7 +617,7 @@ export class GetApplicationAssignedToOdsInstanceDtoV2 {
 }
 
 export const toGetApplicationAssignedToOdsInstanceDtoV2 = makeSerializer(
-  GetApplicationAssignedToOdsInstanceDtoV2
+  GetApplicationAssignedToOdsInstanceDtoV2,
 );
 
 export class PutUpdateOdsInstanceContextDtoV2 extends PostOdsInstanceContextDtoV2 {}

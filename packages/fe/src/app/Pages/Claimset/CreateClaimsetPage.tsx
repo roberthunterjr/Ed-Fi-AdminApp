@@ -13,7 +13,7 @@ import {
 import { Icons, PageTemplate } from '@edanalytics/common-ui';
 import { PostClaimsetDto } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { noop } from '@tanstack/react-table';
+import noop from 'lodash/noop';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
@@ -30,7 +30,7 @@ export const CreateClaimset = () => {
   const navigate = useNavigate();
   const goToView = (id: string | number) =>
     navigate(
-      `/as/${params.asId}/sb-environments/${params.sbEnvironmentId}/edfi-tenants/${params.edfiTenantId}/claimsets/${id}`
+      `/as/${params.asId}/sb-environments/${params.sbEnvironmentId}/edfi-tenants/${params.edfiTenantId}/claimsets/${id}`,
     );
   const parentPath = useNavToParent();
   const postClaimset = claimsetQueriesV1.post({
@@ -58,9 +58,9 @@ export const CreateClaimset = () => {
               {
                 ...mutationErrCallback({ popGlobalBanner: popBanner, setFormError: setError }),
                 onSuccess: (result) => goToView(result.id),
-              }
+              },
             )
-            .catch(noop)
+            .catch(noop),
         )}
       >
         <FormControl w="form-width" isInvalid={!!errors.name}>

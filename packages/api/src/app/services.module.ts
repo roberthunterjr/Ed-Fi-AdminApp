@@ -25,6 +25,7 @@ import {
 } from '@edanalytics/models-server';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthService } from '../auth/auth.service';
+import { PrivilegeGrantGuardService } from '../auth/authorization/privilege-grant-guard.service';
 import { SessionSerializer } from '../auth/helpers/session.serializer';
 import { OidcIdpBootstrapper } from '../auth/login/oidc.strategy';
 import { OidcProviderRegistry } from '../auth/login/oidc-provider.registry';
@@ -36,6 +37,7 @@ import { SbEnvironmentsGlobalService } from '../sb-environments-global/sb-enviro
 import { SbEnvironmentsEdFiService } from '../sb-environments-global/sb-environments-edfi.services';
 import { AdminApiSyncService } from '../sb-sync/edfi/adminapi-sync.service';
 import { SbSyncConsumer } from '../sb-sync/sb-sync.consumer';
+import { OdsManageJobService } from '../sb-sync/ods-manage-job.service';
 import { EdfiTenantsService } from '../teams/edfi-tenants/edfi-tenants.service';
 import { EdorgsService } from '../teams/edfi-tenants/edorgs/edorgs.service';
 import { OdssService } from '../teams/edfi-tenants/odss/odss.service';
@@ -105,12 +107,14 @@ const providers = [
   OwnershipsService,
   OidcIdpBootstrapper,
   OidcProviderRegistry,
+  PrivilegeGrantGuardService,
   RolesGlobalService,
   RolesService,
   SbEnvironmentsGlobalService,
   SbEnvironmentsEdFiService,
   SbEnvironmentsService,
   SbSyncConsumer,
+  OdsManageJobService,
   SessionSerializer,
   StartingBlocksServiceV1,
   StartingBlocksServiceV2,

@@ -8,10 +8,7 @@ import {
   Text,
   chakra,
 } from '@chakra-ui/react';
-import {
-  GetIntegrationProviderDto,
-  PutIntegrationProviderDto,
-} from '@edanalytics/models';
+import { GetIntegrationProviderDto, PutIntegrationProviderDto } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePopBanner } from '../../Layout/FeedbackBanner';

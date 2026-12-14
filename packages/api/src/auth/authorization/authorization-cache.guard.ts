@@ -8,7 +8,7 @@ import { IS_PUBLIC_KEY } from './public.decorator';
 export class AuthCacheGuard implements CanActivate {
   constructor(
     private reflector: Reflector,
-    @Inject(AuthService) private readonly authService: AuthService
+    @Inject(AuthService) private readonly authService: AuthService,
   ) {}
   async canActivate(context: ExecutionContext) {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
@@ -33,7 +33,7 @@ export class AuthCacheGuard implements CanActivate {
     const teamIdStr = request.params?.teamId;
     const userPrivileges = await this.authService.getUserPrivileges(
       request.user.id,
-      teamIdStr === undefined ? undefined : Number(teamIdStr)
+      teamIdStr === undefined ? undefined : Number(teamIdStr),
     );
     userPrivileges.forEach((userPrivilege) => {
       if (isGlobalPrivilege(userPrivilege)) {

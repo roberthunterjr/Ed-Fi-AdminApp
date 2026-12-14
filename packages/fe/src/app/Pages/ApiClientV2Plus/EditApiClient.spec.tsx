@@ -8,7 +8,6 @@ import { useApiClientConfig } from './apiClientConfig';
 
 jest.mock('react-router', () => ({ useNavigate: jest.fn() }));
 jest.mock('react-hook-form', () => ({ useForm: jest.fn() }));
-jest.mock('@tanstack/react-table', () => ({ noop: () => undefined }));
 jest.mock('@hookform/resolvers/class-validator', () => ({
   classValidatorResolver: jest.fn((Dto) => Dto),
 }));
@@ -17,7 +16,9 @@ jest.mock('../../helpers', () => ({
   useTeamEdfiTenantNavContextLoaded: jest.fn(),
   useOdsTerminology: jest.fn(),
 }));
-jest.mock('../../helpers/mutationErrCallback', () => ({ mutationErrCallback: jest.fn(() => ({})) }));
+jest.mock('../../helpers/mutationErrCallback', () => ({
+  mutationErrCallback: jest.fn(() => ({})),
+}));
 jest.mock('../../helpers/EntitySelectors', () => ({ SelectOds: () => null }));
 // Only referenced in a type position (`Parameters<typeof apiClientQueriesV2.put>`),
 // so babel elides the import — mocked anyway so a future value-level use can't
@@ -82,7 +83,10 @@ const getFormElement = (apiClient: Record<string, unknown>) => {
   return (outer.type as (props: unknown) => React.ReactElement)(outer.props);
 };
 
-const setup = (version: 'v2' | 'v3', terminology = version === 'v3' ? v3Terminology : v2Terminology) => {
+const setup = (
+  version: 'v2' | 'v3',
+  terminology = version === 'v3' ? v3Terminology : v2Terminology,
+) => {
   const putMutateAsync = jest.fn().mockResolvedValue(undefined);
   mockUseNavigate.mockReturnValue(jest.fn());
   mockUseOdsTerminology.mockReturnValue(terminology);
@@ -111,7 +115,7 @@ const setup = (version: 'v2' | 'v3', terminology = version === 'v3' ? v3Terminol
     PutFormDto: class PutFormDtoStub {},
   };
   mockMatch.mockImplementation((handlers: Record<string, (cfg: typeof config) => unknown>) =>
-    handlers[version](config)
+    handlers[version](config),
   );
   return { putMutateAsync };
 };
@@ -127,7 +131,7 @@ describe('EditApiClient', () => {
 
     expect(putMutateAsync).toHaveBeenCalledWith(
       { entity: expect.objectContaining({ odsInstanceIds: [9] }), pathParams: {} },
-      expect.anything()
+      expect.anything(),
     );
     // The V3-only field name must never appear on a V2 payload.
     const [[{ entity }]] = putMutateAsync.mock.calls;
@@ -142,7 +146,7 @@ describe('EditApiClient', () => {
 
     expect(putMutateAsync).toHaveBeenCalledWith(
       { entity: expect.objectContaining({ dataStoreIds: [9] }), pathParams: {} },
-      expect.anything()
+      expect.anything(),
     );
     // The V2-only field name must never appear on a V3 payload.
     const [[{ entity }]] = putMutateAsync.mock.calls;

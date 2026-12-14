@@ -2,7 +2,9 @@ import axios from 'axios';
 import { ClassConstructor, instanceToPlain, plainToInstance } from 'class-transformer';
 import { config } from '../../config/config';
 
-export const API_URL: string = config.apiUrl.endsWith("/api") ? config.apiUrl : `${config.apiUrl}/api`;
+export const API_URL: string = config.apiUrl.endsWith('/api')
+  ? config.apiUrl
+  : `${config.apiUrl}/api`;
 export const IDP_ACCOUNT_URL: string | undefined = config.idpAccountUrl;
 axios.defaults.baseURL = API_URL;
 
@@ -29,37 +31,40 @@ apiClient.interceptors.response.use(
 
       // Redirect to the API auth login endpoint with the OIDC ID
       window.location.href = `${API_URL}/auth/login/${oidcId}?redirect=${encodeURIComponent(
-        currentPath + window.location.search
+        currentPath + window.location.search,
       )}`;
     } else {
       throw error?.response?.data ?? error;
     }
-  }
+  },
 );
 
 async function getManyMap<R extends object>(
   url: string,
   dto: ClassConstructor<R>,
   params: object | undefined,
-  key: keyof R
+  key: keyof R,
 ): Promise<Record<string | number, R>>;
 async function getManyMap<R extends { id: number }>(
   url: string,
   dto: ClassConstructor<R>,
-  params?: object | undefined
+  params?: object | undefined,
 ): Promise<Record<string | number, R>>;
 async function getManyMap<R extends object>(
   url: string,
   dto: ClassConstructor<R>,
   params?: object | undefined,
-  key?: keyof R
+  key?: keyof R,
 ): Promise<Record<string | number, R>> {
   const res = (await apiClient.get<R>(url, params)) as unknown as R[];
-  return (res ?? []).reduce((map, o) => {
-    const instance = plainToInstance(dto, o);
-    map[instance[key ?? ('id' as keyof R)] as string | number] = instance;
-    return map;
-  }, {} as Record<string | number, R>);
+  return (res ?? []).reduce(
+    (map, o) => {
+      const instance = plainToInstance(dto, o);
+      map[instance[key ?? ('id' as keyof R)] as string | number] = instance;
+      return map;
+    },
+    {} as Record<string | number, R>,
+  );
 }
 
 export const methods = {
@@ -76,7 +81,7 @@ export const methods = {
     url: string,
     dtoReq: ClassConstructor<R>,
     dtoRes: ClassConstructor<P>,
-    data: R
+    data: R,
   ) => {
     const res = await apiClient.put<R>(url, instanceToPlain(plainToInstance(dtoReq, data)));
     return plainToInstance(dtoRes, res);
@@ -85,7 +90,7 @@ export const methods = {
     url: string,
     dtoReq: ClassConstructor<R>,
     dtoRes: ClassConstructor<P>,
-    data: R
+    data: R,
   ) => {
     const res = await apiClient.post<R>(url, instanceToPlain(plainToInstance(dtoReq, data)));
     return plainToInstance(dtoRes, res);

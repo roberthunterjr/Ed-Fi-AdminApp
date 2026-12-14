@@ -24,7 +24,7 @@ export class SbEnvironmentEdfiTenantInterceptor implements NestInterceptor {
     private edfiTenantsRepository: Repository<EdfiTenant>,
     @InjectRepository(SbEnvironment)
     private sbEnvironmentsRepository: Repository<SbEnvironment>,
-    private reflector: Reflector
+    private reflector: Reflector,
   ) {}
   async intercept(context: ExecutionContext, next: CallHandler) {
     const request = context.switchToHttp().getRequest();
@@ -62,7 +62,7 @@ export class SbEnvironmentEdfiTenantInterceptor implements NestInterceptor {
 
     if (sbVersions?.length && !sbVersions.includes(request.sbEnvironment.version)) {
       throw new NotFoundException(
-        `${operation} is not supported in ${request.sbEnvironment.version} environments`
+        `${operation} is not supported in ${request.sbEnvironment.version} environments`,
       );
     }
     return next.handle();

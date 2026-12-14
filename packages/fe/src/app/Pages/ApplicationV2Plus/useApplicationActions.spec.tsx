@@ -84,7 +84,7 @@ describe('useSingleApplicationActions', () => {
     const actions = useSingleApplicationActions({ application: buildApplication() as never });
     expect(actions.Manage).toBeDefined();
     expect(actions.Manage?.to).toBe(
-      '/as/1/sb-environments/2/edfi-tenants/3/applications/7/apiClients'
+      '/as/1/sb-environments/2/edfi-tenants/3/applications/7/apiClients',
     );
   });
 
@@ -94,7 +94,7 @@ describe('useSingleApplicationActions', () => {
     actions.Delete!.onClick();
     expect(deleteMutate).toHaveBeenCalledWith(
       { id: 7 },
-      expect.objectContaining({ onSuccess: expect.any(Function) })
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
   });
 });

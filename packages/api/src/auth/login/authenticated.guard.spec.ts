@@ -25,10 +25,12 @@ describe('AuthenticatedGuard (machine / Bearer path)', () => {
           headers: { authorization: 'Bearer token' },
         }),
       }),
-    } as unknown as ExecutionContext);
+    }) as unknown as ExecutionContext;
 
   const makeGuard = (payload: JwtPayload) => {
-    const reflector = { getAllAndOverride: jest.fn().mockReturnValue(false) } as unknown as Reflector;
+    const reflector = {
+      getAllAndOverride: jest.fn().mockReturnValue(false),
+    } as unknown as Reflector;
     const validateUser = jest.fn().mockResolvedValue(activeUser);
     const authService = {
       verifyBearerJwt: jest.fn().mockResolvedValue({ status: 'success', data: payload }),

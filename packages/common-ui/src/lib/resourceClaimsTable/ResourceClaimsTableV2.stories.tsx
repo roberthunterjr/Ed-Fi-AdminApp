@@ -13,7 +13,7 @@ let nextId = 1;
 const allowed = (
   name: string,
   actions: string[],
-  children: GetResourceClaimDtoV2[] = []
+  children: GetResourceClaimDtoV2[] = [],
 ): GetResourceClaimDtoV2 =>
   ({
     id: String(nextId++),
@@ -46,12 +46,16 @@ const exampleClaimset = {
   id: 2,
   name: 'Ed-Fi Sandbox',
   resourceClaims: [
-    allowed('types', ['Read'], [
-      denied('schoolYearType'),
-      denied('gradeLevelDescriptor'),
-      denied('academicSubjectDescriptor'),
-      denied('interventionEffectivenessRatingDescriptor'),
-    ]),
+    allowed(
+      'types',
+      ['Read'],
+      [
+        denied('schoolYearType'),
+        denied('gradeLevelDescriptor'),
+        denied('academicSubjectDescriptor'),
+        denied('interventionEffectivenessRatingDescriptor'),
+      ],
+    ),
     allowed('identity', ['Create', 'Read', 'Update']),
     allowed('schools', ['Create', 'Read', 'Update', 'Delete']),
     allowed('students', ['Create', 'Read', 'Update', 'Delete']),

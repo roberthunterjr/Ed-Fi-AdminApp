@@ -15,15 +15,15 @@ export const useVendorActions = (vendor: VendorEntity | undefined): ActionsType 
   const deleteVendor = queries.delete({ edfiTenant, teamId: asId });
   const popBanner = usePopBanner();
   const canView = useAuthorize(
-    vendorAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.vendor:read')
+    vendorAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.vendor:read'),
   );
 
   const canEdit = useAuthorize(
-    vendorAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.vendor:update')
+    vendorAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.vendor:update'),
   );
 
   const canDelete = useAuthorize(
-    vendorAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.vendor:delete')
+    vendorAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.vendor:delete'),
   );
 
   return vendor === undefined
@@ -66,9 +66,9 @@ export const useVendorActions = (vendor: VendorEntity | undefined): ActionsType 
                       ...mutationErrCallback({ popGlobalBanner: popBanner }),
                       onSuccess: () =>
                         navigate(
-                          `/as/${asId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/vendors`
+                          `/as/${asId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/vendors`,
                         ),
-                    }
+                    },
                   ),
                 confirm: true,
               },
@@ -83,7 +83,7 @@ export const useManyVendorActions = (): ActionsType => {
   const navigate = useNavigate();
   const to = `/as/${asId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/vendors/create`;
   const canCreate = useAuthorize(
-    vendorAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.vendor:create')
+    vendorAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.vendor:create'),
   );
 
   return canCreate

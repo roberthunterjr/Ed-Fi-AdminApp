@@ -18,7 +18,7 @@ export const EdfiTenantPage = () => {
       id: params.edfiTenantId,
       sbEnvironmentId: params.sbEnvironmentId,
       teamId,
-    })
+    }),
   ).data;
 
   const actions = useEdfiTenantActions(edfiTenant);

@@ -31,7 +31,7 @@ export const isIAdminApiValidationError = (error: any): error is IAdminApiValida
     error?.title === 'Validation failed' &&
     typeof error.errors === 'object' &&
     Object.values(error.errors).every(
-      (v) => Array.isArray(v) && v.every((v) => typeof v === 'string')
+      (v) => Array.isArray(v) && v.every((v) => typeof v === 'string'),
     )
   );
 };
@@ -42,7 +42,7 @@ export class CustomHttpException extends HttpException {
   constructor(info: StatusResponse, status?: number) {
     super(
       info.type === 'ValidationError' ? { ...info, title: 'Invalid submission.' } : info,
-      info.type === 'ValidationError' ? 400 : info.type === 'RequiresForceDelete' ? 409 : status
+      info.type === 'ValidationError' ? 400 : info.type === 'RequiresForceDelete' ? 409 : status,
     );
   }
 }

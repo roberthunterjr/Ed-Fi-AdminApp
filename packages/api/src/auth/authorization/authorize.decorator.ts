@@ -11,10 +11,8 @@ export const AUTHORIZE_KEY = 'authorize_rule';
 
 export type AuthorizeMetadata<
   PrivilegeType extends
-    | BasePrivilege
-    | TeamBasePrivilege
-    | TeamEdfiTenantPrivilege
-    | TeamSbEnvironmentPrivilege = PrivilegeCode
+    BasePrivilege | TeamBasePrivilege | TeamEdfiTenantPrivilege | TeamSbEnvironmentPrivilege =
+    PrivilegeCode,
 > = {
   privilege: PrivilegeType;
   subject: (PrivilegeType extends BasePrivilege ? object : { teamId: 'teamId' }) &
@@ -28,12 +26,9 @@ export type AuthorizeMetadata<
 
 export const Authorize = <
   PrivilegeType extends
-    | BasePrivilege
-    | TeamBasePrivilege
-    | TeamEdfiTenantPrivilege
-    | TeamSbEnvironmentPrivilege
+    BasePrivilege | TeamBasePrivilege | TeamEdfiTenantPrivilege | TeamSbEnvironmentPrivilege,
 >(
-  config: AuthorizeMetadata<PrivilegeType>
+  config: AuthorizeMetadata<PrivilegeType>,
 ) => SetMetadata(AUTHORIZE_KEY, config);
 
 export const NoAuthorization = () => SetMetadata(AUTHORIZE_KEY, null);

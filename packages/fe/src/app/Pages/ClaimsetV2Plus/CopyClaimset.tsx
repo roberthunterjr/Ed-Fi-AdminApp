@@ -20,7 +20,7 @@ import {
 } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { UseQueryOptions, useQuery } from '@tanstack/react-query';
-import { noop } from '@tanstack/react-table';
+import noop from 'lodash/noop';
 import { useMemo } from 'react';
 import { DefaultValues, Path, useForm } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router';
@@ -63,7 +63,7 @@ function CopyClaimsetFormInner<D extends CopyClaimsetDtoV2 | CopyClaimsetDtoV3>(
   const { teamId, edfiTenant } = useTeamEdfiTenantNavContextLoaded();
   const goToView = (id: string | number) =>
     navigate(
-      `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/claimsets/${id}`
+      `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/claimsets/${id}`,
     );
   const postClaimsetCopy = queries.copy({ edfiTenant, teamId });
 
@@ -83,10 +83,11 @@ function CopyClaimsetFormInner<D extends CopyClaimsetDtoV2 | CopyClaimsetDtoV3>(
   });
 
   const field = (name: keyof CopyClaimsetDtoV2 & keyof CopyClaimsetDtoV3) => name as Path<D>;
-  const errorMessage = (name: keyof CopyClaimsetDtoV2 & keyof CopyClaimsetDtoV3): string | undefined =>
+  const errorMessage = (
+    name: keyof CopyClaimsetDtoV2 & keyof CopyClaimsetDtoV3,
+  ): string | undefined =>
     (errors as Record<string, { message?: unknown } | undefined>)[name]?.message as
-      | string
-      | undefined;
+      string | undefined;
 
   return (
     <Box w="form-width">
@@ -100,9 +101,9 @@ function CopyClaimsetFormInner<D extends CopyClaimsetDtoV2 | CopyClaimsetDtoV3>(
                   goToView(result.id);
                 },
                 ...mutationErrCallback({ setFormError: setError, popGlobalBanner: popBanner }),
-              }
+              },
             )
-            .catch(noop)
+            .catch(noop),
         )}
       >
         <FormControl isInvalid={!!errors.name}>
@@ -151,8 +152,11 @@ export const CopyClaimsetPage = () => {
   // ClaimsetPage.tsx.
   const claimset = useQuery(
     queries.getOne({ id: Number(claimsetId), edfiTenant, teamId }) as UseQueryOptions<
-      GetClaimsetSingleDtoV2 | GetClaimsetMultipleDtoV2 | GetClaimsetSingleDtoV3 | GetClaimsetMultipleDtoV3
-    >
+      | GetClaimsetSingleDtoV2
+      | GetClaimsetMultipleDtoV2
+      | GetClaimsetSingleDtoV3
+      | GetClaimsetMultipleDtoV3
+    >,
   );
   return (
     <PageTemplate title={'Copy ' + (claimset.data?.name ?? 'claimset')} actions={undefined}>

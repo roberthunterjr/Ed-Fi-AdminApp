@@ -13,7 +13,7 @@ export const useSbSyncQueueActions = (sbSyncQueue: SbSyncQueueDto | undefined): 
       subject: {
         id: sbSyncQueue.id,
       },
-    }
+    },
   );
 
   return sbSyncQueue === undefined

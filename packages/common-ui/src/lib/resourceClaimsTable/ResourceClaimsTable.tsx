@@ -1,7 +1,6 @@
 import { Badge, BadgeProps, Box, Flex, IconButton, StyleProps, Text } from '@chakra-ui/react';
 import { GetClaimsetDto, ResourceClaimDto131 } from '@edanalytics/models';
-import { CellContext } from '@tanstack/react-table';
-import { SbaaTableAllInOne, useSbaaTableContext } from '../sbaaTable';
+import { SbaaTableAllInOne, useSbaaTableContext, SbaaCellContext } from '../sbaaTable';
 import { Icons } from '../Icons';
 
 const AuthStrategyBadge = (props: {
@@ -14,16 +13,16 @@ const AuthStrategyBadge = (props: {
     ? authOverride.length
       ? { colorScheme: 'blue' }
       : authDefault.length
-      ? { colorScheme: 'gray', color: 'gray.600', fontStyle: 'italic' }
-      : { colorScheme: 'orange' }
+        ? { colorScheme: 'gray', color: 'gray.600', fontStyle: 'italic' }
+        : { colorScheme: 'orange' }
     : { colorScheme: 'red' };
   const values = (
     hasAtAll
       ? authOverride.length
         ? authOverride
         : authDefault.length
-        ? authDefault
-        : ['Auth strategy unknown']
+          ? authDefault
+          : ['Auth strategy unknown']
       : ['Denied']
   ).filter((v) => v !== null);
   return (
@@ -65,44 +64,44 @@ const mapRc = (rc: ResourceClaimDto131): ResourceClaimRow => {
     ...rc,
     id: rc.name,
     createDefault: rc.create
-      ? defaults?.[0]?.authorizationStrategies?.map((as) => as.authStrategyName) ?? []
+      ? (defaults?.[0]?.authorizationStrategies?.map((as) => as.authStrategyName) ?? [])
       : [],
     readDefault: rc.read
-      ? defaults?.[1]?.authorizationStrategies?.map((as) => as.authStrategyName) ?? []
+      ? (defaults?.[1]?.authorizationStrategies?.map((as) => as.authStrategyName) ?? [])
       : [],
     updateDefault: rc.update
-      ? defaults?.[2]?.authorizationStrategies?.map((as) => as.authStrategyName) ?? []
+      ? (defaults?.[2]?.authorizationStrategies?.map((as) => as.authStrategyName) ?? [])
       : [],
     deleteDefault: rc.delete
-      ? defaults?.[3]?.authorizationStrategies?.map((as) => as.authStrategyName) ?? []
+      ? (defaults?.[3]?.authorizationStrategies?.map((as) => as.authStrategyName) ?? [])
       : [],
     readChangesDefault: rc.readChanges
-      ? defaults?.[4]?.authorizationStrategies?.map((as) => as.authStrategyName) ?? []
+      ? (defaults?.[4]?.authorizationStrategies?.map((as) => as.authStrategyName) ?? [])
       : [],
     createOverride: rc.create
-      ? rc.authStrategyOverridesForCRUD[0]?.authorizationStrategies?.map(
-          (as) => as.authStrategyName
-        ) ?? []
+      ? (rc.authStrategyOverridesForCRUD[0]?.authorizationStrategies?.map(
+          (as) => as.authStrategyName,
+        ) ?? [])
       : [],
     readOverride: rc.read
-      ? rc.authStrategyOverridesForCRUD[1]?.authorizationStrategies?.map(
-          (as) => as.authStrategyName
-        ) ?? []
+      ? (rc.authStrategyOverridesForCRUD[1]?.authorizationStrategies?.map(
+          (as) => as.authStrategyName,
+        ) ?? [])
       : [],
     updateOverride: rc.update
-      ? rc.authStrategyOverridesForCRUD[2]?.authorizationStrategies?.map(
-          (as) => as.authStrategyName
-        ) ?? []
+      ? (rc.authStrategyOverridesForCRUD[2]?.authorizationStrategies?.map(
+          (as) => as.authStrategyName,
+        ) ?? [])
       : [],
     deleteOverride: rc.delete
-      ? rc.authStrategyOverridesForCRUD[3]?.authorizationStrategies?.map(
-          (as) => as.authStrategyName
-        ) ?? []
+      ? (rc.authStrategyOverridesForCRUD[3]?.authorizationStrategies?.map(
+          (as) => as.authStrategyName,
+        ) ?? [])
       : [],
     readChangesOverride: rc.readChanges
-      ? rc.authStrategyOverridesForCRUD[4]?.authorizationStrategies?.map(
-          (as) => as.authStrategyName
-        ) ?? []
+      ? (rc.authStrategyOverridesForCRUD[4]?.authorizationStrategies?.map(
+          (as) => as.authStrategyName,
+        ) ?? [])
       : [],
     subRows: rc.children?.map(mapRc),
   };
@@ -116,7 +115,7 @@ const NameHeader = () => {
     </Text>
   );
 };
-const NameCell = (props: CellContext<ResourceClaimRow, unknown>) => {
+const NameCell = (props: SbaaCellContext<ResourceClaimRow>) => {
   const table = useSbaaTableContext().table;
   const canAnyExpand = table?.getCanSomeRowsExpand();
   const canThisRowExpand = props.row.getCanExpand();
@@ -172,7 +171,7 @@ export const ResourceClaimsTable = ({ claimset }: { claimset: GetClaimsetDto }) 
             id: 'read',
             header: 'Read',
             accessorFn: (rc) =>
-              rc.read ? rc.readOverride ?? rc.readDefault ?? 'Auth strategy unknown' : 'Denied',
+              rc.read ? (rc.readOverride ?? rc.readDefault ?? 'Auth strategy unknown') : 'Denied',
             cell: ({ row: { original } }) => (
               <AuthStrategyBadge
                 authOverride={original.readOverride}
@@ -189,7 +188,7 @@ export const ResourceClaimsTable = ({ claimset }: { claimset: GetClaimsetDto }) 
             header: 'Create',
             accessorFn: (rc) =>
               rc.create
-                ? rc.createOverride ?? rc.createDefault ?? 'Auth strategy unknown'
+                ? (rc.createOverride ?? rc.createDefault ?? 'Auth strategy unknown')
                 : 'Denied',
             cell: ({ row: { original } }) => (
               <AuthStrategyBadge
@@ -207,7 +206,7 @@ export const ResourceClaimsTable = ({ claimset }: { claimset: GetClaimsetDto }) 
             header: 'Update',
             accessorFn: (rc) =>
               rc.update
-                ? rc.updateOverride ?? rc.updateDefault ?? 'Auth strategy unknown'
+                ? (rc.updateOverride ?? rc.updateDefault ?? 'Auth strategy unknown')
                 : 'Denied',
             cell: ({ row: { original } }) => (
               <AuthStrategyBadge
@@ -225,7 +224,7 @@ export const ResourceClaimsTable = ({ claimset }: { claimset: GetClaimsetDto }) 
             header: 'Delete',
             accessorFn: (rc) =>
               rc.delete
-                ? rc.deleteOverride ?? rc.deleteDefault ?? 'Auth strategy unknown'
+                ? (rc.deleteOverride ?? rc.deleteDefault ?? 'Auth strategy unknown')
                 : 'Denied',
             cell: ({ row: { original } }) => (
               <AuthStrategyBadge
@@ -246,7 +245,7 @@ export const ResourceClaimsTable = ({ claimset }: { claimset: GetClaimsetDto }) 
                   // eslint-disable-next-line @typescript-eslint/no-explicit-any
                   accessorFn: (rc: any) =>
                     rc.readChanges
-                      ? rc.readChangesOverride ?? rc.readChangesDefault ?? 'Auth strategy unknown'
+                      ? (rc.readChangesOverride ?? rc.readChangesDefault ?? 'Auth strategy unknown')
                       : 'Denied',
                   // eslint-disable-next-line @typescript-eslint/no-explicit-any
                   cell: ({ row: { original } }: any) => (

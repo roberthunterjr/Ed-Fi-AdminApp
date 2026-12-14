@@ -31,7 +31,7 @@ describe('useIsStartingBlocksDeployment', () => {
     jest.clearAllMocks();
   });
 
-  it('returns false when the deployment\'s environment has startingBlocks: false', () => {
+  it("returns false when the deployment's environment has startingBlocks: false", () => {
     mockUseQuery.mockReturnValue({
       data: { 1: { id: 1, startingBlocks: false } },
     });
@@ -39,7 +39,7 @@ describe('useIsStartingBlocksDeployment', () => {
     expect(useIsStartingBlocksDeployment()).toBe(false);
   });
 
-  it('returns true when the deployment\'s environment has startingBlocks: true', () => {
+  it("returns true when the deployment's environment has startingBlocks: true", () => {
     mockUseQuery.mockReturnValue({
       data: { 1: { id: 1, startingBlocks: true } },
     });
@@ -59,9 +59,7 @@ describe('useIsStartingBlocksDeployment', () => {
       privilege: 'sb-environment:read',
       subject: { id: '__filtered__' },
     });
-    expect(mockUseQuery).toHaveBeenCalledWith(
-      expect.objectContaining({ enabled: true })
-    );
+    expect(mockUseQuery).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }));
   });
 
   it('disables the SbEnvironment query for a role lacking sb-environment:read, falling back to false', () => {
@@ -69,9 +67,7 @@ describe('useIsStartingBlocksDeployment', () => {
 
     const result = useIsStartingBlocksDeployment();
 
-    expect(mockUseQuery).toHaveBeenCalledWith(
-      expect.objectContaining({ enabled: false })
-    );
+    expect(mockUseQuery).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }));
     expect(result).toBe(false);
   });
 });

@@ -19,6 +19,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { AuditDelete } from '../audit/audit-delete.decorator';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Authorize, CheckAbility, CheckAbilityType } from '../auth/authorization';
@@ -33,7 +34,7 @@ export class RolesGlobalController {
   constructor(
     private readonly roleService: RolesGlobalService,
     @InjectRepository(Role)
-    private rolesRepository: Repository<Role>
+    private rolesRepository: Repository<Role>,
   ) {}
 
   @Post()
@@ -53,7 +54,9 @@ export class RolesGlobalController {
         message: 'Minimum privileges not present (me:read).',
       });
     }
-    return toGetRoleDto(await this.roleService.create(addUserCreating(createRoleDto, user)));
+    return toGetRoleDto(
+      await this.roleService.create(addUserCreating(createRoleDto, user), user.id),
+    );
   }
 
   @Get()
@@ -88,7 +91,7 @@ export class RolesGlobalController {
   async update(
     @Param('roleId', new ParseIntPipe()) roleId: number,
     @Body() updateRoleDto: PutRoleDto,
-    @ReqUser() user: GetSessionDataDto
+    @ReqUser() user: GetSessionDataDto,
   ) {
     const existing = await this.rolesRepository
       .findOneByOrFail({ id: roleId })
@@ -101,11 +104,12 @@ export class RolesGlobalController {
     }
 
     return toGetRoleDto(
-      await this.roleService.update(roleId, addUserModifying(updateRoleDto, user))
+      await this.roleService.update(roleId, addUserModifying(updateRoleDto, user), user.id),
     );
   }
 
   @Delete(':roleId')
+  @AuditDelete(Role, 'roleId')
   @Authorize({
     privilege: 'role:delete',
     subject: {
@@ -116,7 +120,7 @@ export class RolesGlobalController {
     @Param('roleId', new ParseIntPipe()) roleId: number,
     @Query('force', new ParseBoolPipe({ optional: true })) force: boolean | undefined,
     @ReqUser() user: GetSessionDataDto,
-    @CheckAbility() checkAbility: CheckAbilityType
+    @CheckAbility() checkAbility: CheckAbilityType,
   ) {
     return this.roleService.remove(roleId, user, !!force, checkAbility);
   }

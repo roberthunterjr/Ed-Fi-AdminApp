@@ -36,12 +36,15 @@ function lowercaseFirstLetterOfKeys(input: any): any {
     return input.map(lowercaseFirstLetterOfKeys);
   }
 
-  return Object.keys(input).reduce((acc, key) => {
-    const newKey = key.charAt(0).toLowerCase() + key.slice(1);
-    acc[newKey] = lowercaseFirstLetterOfKeys(input[key]);
-    return acc;
+  return Object.keys(input).reduce(
+    (acc, key) => {
+      const newKey = key.charAt(0).toLowerCase() + key.slice(1);
+      acc[newKey] = lowercaseFirstLetterOfKeys(input[key]);
+      return acc;
+    },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  }, {} as { [key: string]: any });
+    {} as { [key: string]: any },
+  );
 }
 
 export const ImportClaimsetsPageV2 = () => {
@@ -146,7 +149,7 @@ const ClaimsetItem = ({
       } else {
         const claimset = plainToInstance(
           ImportClaimsetSingleDtoV2,
-          lowercaseFirstLetterOfKeys(maybeClaimset)
+          lowercaseFirstLetterOfKeys(maybeClaimset),
         );
         validate(claimset).then((errors) => {
           if (errors.length > 0) {
@@ -193,7 +196,7 @@ const ClaimsetItem = ({
                   onSuccess: () => {
                     setError(undefined);
                   },
-                }
+                },
               );
             }}
           >
@@ -243,7 +246,7 @@ const ClaimsetItem = ({
                           {JSON.stringify(
                             isExplicitStatusResponse(error) ? error.data : error,
                             null,
-                            2
+                            2,
                           )}
                         </chakra.pre>
                       </Box>

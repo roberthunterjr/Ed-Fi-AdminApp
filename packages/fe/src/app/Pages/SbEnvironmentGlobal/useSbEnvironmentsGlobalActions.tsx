@@ -6,7 +6,7 @@ export const useSbEnvironmentsGlobalActions = (): ActionsType => {
   const navigate = useNavigate();
 
   const canCreate = useAuthorize(
-    globalSbEnvironmentAuthConfig('__filtered__', 'sb-environment:create')
+    globalSbEnvironmentAuthConfig('__filtered__', 'sb-environment:create'),
   );
 
   return canCreate

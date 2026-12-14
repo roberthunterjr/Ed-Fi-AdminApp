@@ -25,14 +25,14 @@ from sb_environment
         'VIEW',
         'env_nav',
         'select [name] [sbEnvironmentName], [id] [sbEnvironmentId], null [edfiTenantName], null [edfiTenantId]\nfrom sb_environment\nunion\nselect sb_environment.[name],\n       sb_environment.[id],\n       edfi_tenant.[name],\n       edfi_tenant.[id]\nfrom sb_environment\n         right join edfi_tenant on sb_environment.id = edfi_tenant.[sbEnvironmentId]',
-      ]
+      ],
     );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
       `DELETE FROM [typeorm_metadata] WHERE [type] = $1 AND [name] = $2 AND [schema] = $3`,
-      ['VIEW', 'env_nav', 'dbo']
+      ['VIEW', 'env_nav', 'dbo'],
     );
     await queryRunner.query(`DROP VIEW [env_nav]`);
   }

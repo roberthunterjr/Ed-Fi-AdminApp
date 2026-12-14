@@ -56,7 +56,13 @@ const mockUseForm = useForm as jest.Mock;
 const mockUseTeamEdfiTenantNavContextLoaded = useTeamEdfiTenantNavContextLoaded as jest.Mock;
 const mockMatch = useVendorConfig.match as jest.Mock;
 
-const vendor = { id: 5, company: 'Acme', namespacePrefixes: '', contactName: '', contactEmailAddress: '' };
+const vendor = {
+  id: 5,
+  company: 'Acme',
+  namespacePrefixes: '',
+  contactName: '',
+  contactEmailAddress: '',
+};
 
 const setup = (version: 'v2' | 'v3') => {
   const putMutateAsync = jest.fn().mockResolvedValue(vendor);
@@ -69,7 +75,8 @@ const setup = (version: 'v2' | 'v3') => {
   mockUseForm.mockReturnValue({
     register: jest.fn(() => ({})),
     setError: jest.fn(),
-    handleSubmit: (submit: (data: Record<string, unknown>) => Promise<void>) => () => submit({ company: 'Updated' }),
+    handleSubmit: (submit: (data: Record<string, unknown>) => Promise<void>) => () =>
+      submit({ company: 'Updated' }),
     formState: { errors: {}, isSubmitting: false },
   });
   const config = {
@@ -82,7 +89,7 @@ const setup = (version: 'v2' | 'v3') => {
     },
   };
   mockMatch.mockImplementation((handlers: Record<string, (cfg: typeof config) => unknown>) =>
-    handlers[version](config)
+    handlers[version](config),
   );
   return { putMutateAsync };
 };
@@ -107,7 +114,7 @@ describe('EditVendor', () => {
 
     expect(putMutateAsync).toHaveBeenCalledWith(
       { entity: { company: 'Updated' } },
-      expect.objectContaining({ onSuccess: expect.any(Function) })
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
   });
 
@@ -119,7 +126,7 @@ describe('EditVendor', () => {
 
     expect(putMutateAsync).toHaveBeenCalledWith(
       { entity: { company: 'Updated' } },
-      expect.objectContaining({ onSuccess: expect.any(Function) })
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
   });
 });

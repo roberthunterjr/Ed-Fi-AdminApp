@@ -1,4 +1,9 @@
-import { PageActions, PageTemplate, ResourceClaimsTableV2, ResourceClaimsTableV3 } from '@edanalytics/common-ui';
+import {
+  PageActions,
+  PageTemplate,
+  ResourceClaimsTableV2,
+  ResourceClaimsTableV3,
+} from '@edanalytics/common-ui';
 import { GetClaimsetSingleDtoV2, GetClaimsetSingleDtoV3 } from '@edanalytics/models';
 import { UseQueryOptions, useQuery } from '@tanstack/react-query';
 import omit from 'lodash/omit';
@@ -54,7 +59,7 @@ export const ClaimsetPageTitle = () => {
       id: params.claimsetId,
       edfiTenant,
       teamId,
-    }) as UseQueryOptions<GetClaimsetSingleDtoV2 | GetClaimsetSingleDtoV3>
+    }) as UseQueryOptions<GetClaimsetSingleDtoV2 | GetClaimsetSingleDtoV3>,
   ).data;
 
   return <>{claimset?.displayName || 'Claimset'}</>;
@@ -111,7 +116,7 @@ export const ClaimsetPageActions = () => {
       id: params.claimsetId,
       edfiTenant,
       teamId,
-    }) as UseQueryOptions<GetClaimsetSingleDtoV2 | GetClaimsetSingleDtoV3>
+    }) as UseQueryOptions<GetClaimsetSingleDtoV2 | GetClaimsetSingleDtoV3>,
   ).data;
 
   const actions = useClaimsetActions({

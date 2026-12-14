@@ -19,16 +19,17 @@ export const ViewOds = () => {
       id: params.odsId,
       edfiTenant,
       teamId,
-    })
+    }),
   ).data;
   const edfiTenants = useQuery(
     edfiTenantQueries.getAll({
       teamId,
       sbEnvironmentId,
-    })
+    }),
   );
 
-  const { label, colorScheme } = (odsStatusDisplayMap[ods?.status ?? 'null'] ?? odsStatusDisplayMap['null']);
+  const { label, colorScheme } =
+    odsStatusDisplayMap[ods?.status ?? 'null'] ?? odsStatusDisplayMap['null'];
 
   return ods ? (
     <ContentSection>

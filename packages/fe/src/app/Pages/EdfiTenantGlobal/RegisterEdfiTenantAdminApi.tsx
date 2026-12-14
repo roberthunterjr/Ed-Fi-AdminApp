@@ -25,7 +25,7 @@ export const RegisterEdfiTenantAdminApi = (props: { edfiTenant: GetEdfiTenantDto
             regarding: regarding(sbEnvironment),
           });
         },
-      }
+      },
     );
     // checkConnection, popBanner, props.edfiTenant, and sbEnvironment are
     // intentionally omitted: this should only check the connection once on

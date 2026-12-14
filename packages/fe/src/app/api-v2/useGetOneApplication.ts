@@ -30,7 +30,7 @@ export function useGetOneApplication({ queryArgs, queryKey, ...rest }: Props) {
         params.append('getIntegrationAppDetails', getIntegrationAppDetails.toString());
 
       const response = await apiClient.get(
-        `teams/${teamId}/edfi-tenants/${edfiTenantId}/admin-api/v2/applications/${applicationId}?${params}`
+        `teams/${teamId}/edfi-tenants/${edfiTenantId}/admin-api/v2/applications/${applicationId}?${params}`,
       );
       return response;
     },

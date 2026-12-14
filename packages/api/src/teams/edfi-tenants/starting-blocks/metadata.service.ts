@@ -9,7 +9,7 @@ import { Injectable, Logger } from '@nestjs/common';
 export class MetadataService {
   private readonly logger = new Logger(this.constructor.name);
   async getMetadata<MetaType extends SbV1MetaEnv | SbV2MetaEnv = SbV1MetaEnv | SbV2MetaEnv>(
-    sbEnvironment: SbEnvironment
+    sbEnvironment: SbEnvironment,
   ) {
     if (!validate(sbEnvironment.configPublic?.sbEnvironmentMetaArn ?? '')) {
       this.logger.warn(`ARN sbEnvironmentMetaArn in ${sbEnvironment.envLabel} is not valid`);
@@ -28,7 +28,7 @@ export class MetadataService {
         new InvokeCommand({
           FunctionName: sbEnvironment.configPublic.sbEnvironmentMetaArn,
           InvocationType: 'RequestResponse',
-        })
+        }),
       );
       const payload = JSON.parse(Buffer.from(result.Payload).toString('utf8'));
       if ('errorMessage' in payload) {

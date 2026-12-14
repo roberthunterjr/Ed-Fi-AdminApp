@@ -14,9 +14,7 @@ export interface BuildConfigPublicInput {
   tenantMode: 'MultiTenant' | 'SingleTenant';
 }
 
-export type DispatchSyncResult =
-  | { kind: 'inline' }
-  | { kind: 'queued'; syncQueue: SbSyncQueue };
+export type DispatchSyncResult = { kind: 'inline' } | { kind: 'queued'; syncQueue: SbSyncQueue };
 
 /**
  * One implementation per Admin API specification version ('v1' | 'v2' | 'v3').
@@ -39,7 +37,7 @@ export interface AdminApiVersionStrategy {
    */
   applyOdsUrlUpdate(
     existingConfigPublic: SbEnvironmentConfigPublic,
-    newOdsApiDiscoveryUrl: string
+    newOdsApiDiscoveryUrl: string,
   ): Record<string, unknown>;
 
   /** Resolves the tenant-mode value the update-time lock check must match. */
@@ -55,7 +53,7 @@ export interface AdminApiVersionStrategy {
    */
   dispatchSync(
     sbEnvironment: SbEnvironment,
-    createSbEnvironmentDto?: PostSbEnvironmentDto
+    createSbEnvironmentDto?: PostSbEnvironmentDto,
   ): Promise<DispatchSyncResult>;
 
   /** Builds the headers for the /connect/register call (adds `tenant` only when applicable). */
@@ -73,6 +71,6 @@ export interface AdminApiVersionStrategy {
   /** Registers credentials for tenants discovered by the API but not yet configured. No-op for v1. */
   provisionCredentialsForNewTenants(
     sbEnvironment: SbEnvironment,
-    discoveredTenants: TenantDto[]
+    discoveredTenants: TenantDto[],
   ): Promise<void>;
 }

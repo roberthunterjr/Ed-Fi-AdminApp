@@ -22,6 +22,7 @@ import {
   vendorQueriesV2,
 } from '../api';
 import { ClaimsetEntity, useClaimsetConfig } from '../Pages/ClaimsetV2Plus/claimsetConfig';
+import { buildOdsSelectOptions } from './odsSelectableOptions';
 import { SelectWrapper, StandardSelector } from './StandardSelector';
 import {
   useEdfiTenantNavContextLoaded,
@@ -46,7 +47,7 @@ export const SelectRole: StandardSelector<{ types: RoleType[] }> = (props) => {
             value: role.id,
             label: role.displayName,
           },
-        ])
+        ]),
     );
   return (
     <SelectWrapper {...others} options={options} isLoading={roles.isPending || roles.isStale} />
@@ -72,7 +73,7 @@ export const SelectClaimset: StandardSelector<{
           value: props.useName ? claimset.name : claimset.id,
           label: claimset.displayName,
         },
-      ])
+      ]),
     );
   return (
     <SelectWrapper
@@ -95,7 +96,7 @@ export const SelectClaimsetV2: StandardSelector<{
   const claimsets = useQuery(
     claimsetQueries.getAll({ teamId, edfiTenant }) as UseQueryOptions<
       Record<string | number, ClaimsetEntity>
-    >
+    >,
   );
   const claimsetsArr = props.noReserved
     ? Object.values(claimsets.data ?? {}).filter((claimset) => !claimset._isSystemReserved)
@@ -109,7 +110,7 @@ export const SelectClaimsetV2: StandardSelector<{
           value: props.useName ? claimset.name : claimset.id,
           label: claimset.displayName,
         },
-      ])
+      ]),
     );
 
   return (
@@ -134,7 +135,7 @@ export const SelectSbEnvironment: StandardSelector = (props) => {
           value: sbEnvironment.id,
           label: sbEnvironment.displayName,
         },
-      ])
+      ]),
     );
   return (
     <SelectWrapper
@@ -150,7 +151,7 @@ export const SelectEdfiTenant: StandardSelector = (props) => {
   const edfiTenants = useQuery(
     teamId === undefined
       ? edfiTenantQueriesGlobal.getAll({ sbEnvironmentId })
-      : edfiTenantQueries.getAll({ teamId, sbEnvironmentId })
+      : edfiTenantQueries.getAll({ teamId, sbEnvironmentId }),
   );
   const options =
     externalOptions ??
@@ -161,7 +162,7 @@ export const SelectEdfiTenant: StandardSelector = (props) => {
           value: edfiTenant.id,
           label: edfiTenant.displayName,
         },
-      ])
+      ]),
     );
   return (
     <SelectWrapper
@@ -184,7 +185,7 @@ export const SelectOdsTemplate: StandardSelector = (props) => {
           value: template.id,
           label: template.displayName,
         },
-      ])
+      ]),
     );
   return (
     <SelectWrapper
@@ -206,7 +207,7 @@ export const SelectTeam: StandardSelector = (props) => {
           value: team.id,
           label: team.displayName,
         },
-      ])
+      ]),
     );
   return (
     <SelectWrapper {...others} options={options} isLoading={teams.isPending || teams.isStale} />
@@ -225,7 +226,7 @@ export const SelectUser: StandardSelector = (props) => {
           value: user.id,
           label: user.displayName + ' (' + user.username + ')',
         },
-      ])
+      ]),
     );
   return (
     <SelectWrapper {...others} options={options} isLoading={users.isPending || users.isStale} />
@@ -245,7 +246,7 @@ export const SelectVendor: StandardSelector = (props) => {
           value: vendor.id,
           label: vendor.displayName,
         },
-      ])
+      ]),
     );
   return (
     <SelectWrapper {...others} options={options} isLoading={vendors.isPending || vendors.isStale} />
@@ -264,7 +265,7 @@ export const SelectVendorV2: StandardSelector = (props) => {
           value: vendor.id,
           label: vendor.displayName,
         },
-      ])
+      ]),
     );
   return (
     <SelectWrapper {...others} options={options} isLoading={vendors.isPending || vendors.isStale} />
@@ -284,7 +285,7 @@ export const SelectProfile: StandardSelector = (props) => {
           value: profile.id,
           label: profile.name,
         },
-      ])
+      ]),
     );
   return (
     <SelectWrapper
@@ -308,7 +309,7 @@ export const SelectApplication: StandardSelector = (props) => {
           value: application.id,
           label: application.displayName,
         },
-      ])
+      ]),
     );
   return (
     <SelectWrapper
@@ -332,7 +333,7 @@ export const SelectApplicationV2: StandardSelector = (props) => {
           value: application.id,
           label: application.displayName,
         },
-      ])
+      ]),
     );
   return (
     <SelectWrapper
@@ -351,28 +352,20 @@ export const SelectOds: StandardSelector<{
   const { useDbName, useInstanceId, useInstanceName, options: externalOptions, ...others } = props;
   const { teamId, edfiTenant } = useEdfiTenantNavContextLoaded();
   const odss = useQuery(odsQueries.getAll({ teamId, edfiTenant }));
+  const selectedValue = 'value' in others ? others.value : undefined;
   const options =
     externalOptions ??
-    Object.fromEntries(
-      Object.values(odss.data ?? {}).map((ods) => [
+    buildOdsSelectOptions(
+      Object.values(odss.data ?? {}),
+      (ods) =>
         useDbName
           ? ods.dbName
           : useInstanceId
-          ? ods.odsInstanceId
-          : useInstanceName
-          ? ods.odsInstanceName
-          : ods.id,
-        {
-          value: useDbName
-            ? ods.dbName
-            : useInstanceId
             ? ods.odsInstanceId
             : useInstanceName
-            ? ods.odsInstanceName
-            : ods.id,
-          label: ods.displayName,
-        },
-      ])
+              ? ods.odsInstanceName
+              : ods.id,
+      selectedValue,
     );
   return <SelectWrapper {...others} options={options} isLoading={odss.isPending || odss.isStale} />;
 };
@@ -380,7 +373,7 @@ export const SelectOds: StandardSelector<{
 export const SelectEdorgCategory: StandardSelector = (props) => {
   const { options: _externalOptions, ...others } = props;
   const options = Object.fromEntries(
-    edorgCategories.map((catName) => [catName, { label: catName, value: catName }])
+    edorgCategories.map((catName) => [catName, { label: catName, value: catName }]),
   );
   return <SelectWrapper {...others} options={options} />;
 };
@@ -391,7 +384,7 @@ export const SelectEdorg: StandardSelector<{ useEdorgId?: boolean }, true> = (pr
   const edorgs = useQuery(edorgQueries.getAll({ teamId, edfiTenant }));
   const discriminators = useMemo(
     () => uniq(Object.values(edorgs.data ?? {}).map((edorg) => edorg.discriminator)),
-    [edorgs]
+    [edorgs],
   );
   const [include, setInclude] = useState<string[]>(enumValues(EdorgType));
   const options = useMemo(
@@ -410,13 +403,13 @@ export const SelectEdorg: StandardSelector<{ useEdorgId?: boolean }, true> = (pr
             ])
         )
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .filter(([_key, value]) => include.includes((value as any).discriminator))
+          .filter(([_key, value]) => include.includes((value as any).discriminator)),
       ),
-    [edorgs, externalOptions, include, useEdorgId]
+    [edorgs, externalOptions, include, useEdorgId],
   );
   const filterApplied = useMemo(
     () => !discriminators.every((d) => include.includes(d)),
-    [discriminators, include]
+    [discriminators, include],
   );
   return (
     <SelectWrapper
@@ -433,7 +426,7 @@ export const SelectEdorg: StandardSelector<{ useEdorgId?: boolean }, true> = (pr
               isChecked={include.includes(d)}
               onChange={() =>
                 setInclude((old): string[] =>
-                  old.includes(d) ? old.filter((di) => di !== d) : [...old, d]
+                  old.includes(d) ? old.filter((di) => di !== d) : [...old, d],
                 )
               }
             >

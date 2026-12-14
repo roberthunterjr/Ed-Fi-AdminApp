@@ -1,4 +1,11 @@
-import { Icons, PageActions, PageTemplate, SbaaTableAllInOne, TableRowActions } from '@edanalytics/common-ui';
+import {
+  Icons,
+  PageActions,
+  PageTemplate,
+  SbaaTableAllInOne,
+  TableRowActions,
+  SbaaCellContext,
+} from '@edanalytics/common-ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { instancesV2, odsQueries } from '../../api';
 import {
@@ -7,13 +14,13 @@ import {
   useOdsTerminology,
   useTeamEdfiTenantNavContextLoaded,
 } from '../../helpers';
-import { CellContext } from '@tanstack/react-table';
 import { useOdssActions } from './useOdssActions';
 import { Badge, HStack, Link } from '@chakra-ui/react';
 import { Link as RouterLink, useNavigate } from 'react-router';
-import { GetOdsDto } from '@edanalytics/models';
+import { DeleteInstanceResponseDto, GetOdsDto } from '@edanalytics/models';
 import { odsStatusDisplayMap } from './Utils';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
+import { popSyncBanner } from '../../helpers/popSyncBanner';
 import { mutationErrCallback } from '../../helpers/mutationErrCallback';
 
 const withPendingDeleteStatus = <T extends { status: string | null }>(value: T): T =>
@@ -26,14 +33,21 @@ const useOdsRowActions = (ods: GetOdsDto) => {
   const queryClient = useQueryClient();
   const terminology = useOdsTerminology();
   const canDelete = useAuthorize(
-    teamEdfiTenantAuthConfig(ods.id, edfiTenant.id, teamId, 'team.sb-environment.edfi-tenant:delete-ods')
+    teamEdfiTenantAuthConfig(
+      ods.id,
+      edfiTenant.id,
+      teamId,
+      'team.sb-environment.edfi-tenant:delete-ods',
+    ),
   );
   const to = `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/odss/${ods.id}/`;
   const deleteOds = odsQueries.delete({ edfiTenant, teamId });
   const deleteInstance = instancesV2.delete({ edfiTenant, teamId });
   const isStartingBlocks = sbEnvironment.startingBlocks;
   const canDeleteInstance =
-    typeof ods.instanceManageId === 'number' && ods.instanceManageId > 0 && ods.status === 'Created';
+    typeof ods.instanceManageId === 'number' &&
+    ods.instanceManageId > 0 &&
+    ods.status === 'Created';
   const deleteAction = isStartingBlocks
     ? {
         icon: Icons.Delete,
@@ -42,7 +56,10 @@ const useOdsRowActions = (ods: GetOdsDto) => {
         confirmBody: `This will permanently delete the ${terminology.singular}.`,
         confirm: true,
         onClick: () =>
-          deleteOds.mutateAsync({ id: ods.id }, mutationErrCallback({ popGlobalBanner: popBanner })),
+          deleteOds.mutateAsync(
+            { id: ods.id },
+            mutationErrCallback({ popGlobalBanner: popBanner }),
+          ),
       }
     : canDelete && canDeleteInstance
       ? {
@@ -59,11 +76,24 @@ const useOdsRowActions = (ods: GetOdsDto) => {
                 const current = prev[ods.id];
                 if (!current) return prev;
                 return { ...prev, [ods.id]: withPendingDeleteStatus(current) };
-              }
+              },
             );
             return deleteInstance.mutateAsync(
               { id: ods.instanceManageId! },
-              mutationErrCallback({ popGlobalBanner: popBanner })
+              {
+                ...mutationErrCallback({ popGlobalBanner: popBanner }),
+                onSuccess: (data: unknown) => {
+                  const syncQueue = (data as DeleteInstanceResponseDto | undefined)?.syncQueue;
+                  if (syncQueue) {
+                    popSyncBanner({
+                      popBanner,
+                      syncQueue,
+                      linkTo: `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/odss/jobs/delete/${syncQueue.id}`,
+                      subject: `${terminology.singular} deletion`,
+                    });
+                  }
+                },
+              },
             );
           },
         }
@@ -85,7 +115,7 @@ const useOdsRowActions = (ods: GetOdsDto) => {
   };
 };
 
-const NameCell = (info: CellContext<GetOdsDto, unknown>) => {
+const NameCell = (info: SbaaCellContext<GetOdsDto>) => {
   const { teamId, edfiTenant } = useTeamEdfiTenantNavContextLoaded();
   const terminology = useOdsTerminology();
   const { id, displayName } = info.row.original;
@@ -124,7 +154,7 @@ export const OdssTable = () => {
     gcTime: 0,
   });
   const sortedOdss = Object.values(odss?.data || {}).sort((a, b) =>
-    a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' })
+    a.displayName.localeCompare(b.displayName, undefined, { sensitivity: 'base' }),
   );
 
   return (
@@ -133,8 +163,13 @@ export const OdssTable = () => {
       columns={[
         { accessorKey: 'displayName', cell: NameCell, header: 'Name' },
         { accessorKey: 'instanceType', header: 'Type' },
-        { accessorKey: 'status', header: 'Status', cell: (info) => {
-            const { label, colorScheme } = (odsStatusDisplayMap[info.row.original.status ?? 'null'] ?? odsStatusDisplayMap['null']);
+        {
+          accessorKey: 'status',
+          header: 'Status',
+          cell: (info) => {
+            const { label, colorScheme } =
+              odsStatusDisplayMap[info.row.original.status ?? 'null'] ??
+              odsStatusDisplayMap['null'];
             return <Badge colorScheme={colorScheme}>{label}</Badge>;
           },
         },

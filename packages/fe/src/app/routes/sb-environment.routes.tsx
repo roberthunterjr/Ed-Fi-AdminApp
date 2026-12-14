@@ -14,7 +14,7 @@ const SbEnvironmentBreadcrumb = () => {
     sbEnvironmentQueries.getOne({
       id: params.sbEnvironmentId,
       teamId: params.asId,
-    })
+    }),
   );
   return sbEnvironment.data?.displayName ?? params.sbEnvironmentId;
 };

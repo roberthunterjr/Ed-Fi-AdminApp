@@ -37,21 +37,24 @@ export function lowercaseFirstLetterOfKeys(input: any): any {
     return input.map(lowercaseFirstLetterOfKeys);
   }
 
-  return Object.keys(input).reduce((acc, key) => {
-    const newKey = key.charAt(0).toLowerCase() + key.slice(1);
-    // Reject __proto__/constructor/prototype keys instead of assigning them:
-    // JSON.parse makes `__proto__` an own enumerable key (not the special
-    // object-literal form), so `acc[newKey] = ...` would reassign the
-    // accumulator's prototype rather than set a property, letting an
-    // attacker-supplied import file taint this object before it is
-    // serialized to the API.
-    if (newKey === '__proto__' || newKey === 'constructor' || newKey === 'prototype') {
+  return Object.keys(input).reduce(
+    (acc, key) => {
+      const newKey = key.charAt(0).toLowerCase() + key.slice(1);
+      // Reject __proto__/constructor/prototype keys instead of assigning them:
+      // JSON.parse makes `__proto__` an own enumerable key (not the special
+      // object-literal form), so `acc[newKey] = ...` would reassign the
+      // accumulator's prototype rather than set a property, letting an
+      // attacker-supplied import file taint this object before it is
+      // serialized to the API.
+      if (newKey === '__proto__' || newKey === 'constructor' || newKey === 'prototype') {
+        return acc;
+      }
+      acc[newKey] = lowercaseFirstLetterOfKeys(input[key]);
       return acc;
-    }
-    acc[newKey] = lowercaseFirstLetterOfKeys(input[key]);
-    return acc;
+    },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  }, {} as { [key: string]: any });
+    {} as { [key: string]: any },
+  );
 }
 
 export const ImportClaimsetsPageV3 = () => {
@@ -167,7 +170,7 @@ export const ClaimsetItemV3 = ({
       } else {
         const claimset = plainToInstance(
           ImportClaimsetSingleDtoV3,
-          lowercaseFirstLetterOfKeys(maybeClaimset)
+          lowercaseFirstLetterOfKeys(maybeClaimset),
         );
         validate(claimset).then((errors) => {
           if (cancelled) return;
@@ -226,7 +229,7 @@ export const ClaimsetItemV3 = ({
                   onSuccess: () => {
                     setError(undefined);
                   },
-                }
+                },
               );
             }}
           >
@@ -247,9 +250,7 @@ export const ClaimsetItemV3 = ({
       ) : null}
       {error ? (
         <>
-          <Text color="red.500">
-            {isExplicitStatusResponse(error) ? error.title : 'Error '}
-          </Text>
+          <Text color="red.500">{isExplicitStatusResponse(error) ? error.title : 'Error '}</Text>
           {typeof error === 'object' && 'data' in error && error?.data ? (
             <Popover trigger="click" autoFocus={false}>
               {({ isOpen }) => (
@@ -276,7 +277,7 @@ export const ClaimsetItemV3 = ({
                           {JSON.stringify(
                             isExplicitStatusResponse(error) ? error.data : error,
                             null,
-                            2
+                            2,
                           )}
                         </chakra.pre>
                       </Box>

@@ -31,7 +31,7 @@ export class OdssGlobalController {
   })
   async findOne(
     @Param('odsId', new ParseIntPipe()) odsId: number,
-    @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number
+    @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number,
   ) {
     return toGetOdsDto(await this.odsService.findOne(edfiTenantId, +odsId));
   }

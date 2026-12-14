@@ -21,7 +21,7 @@ export class SbEnvironmentsController {
   constructor(
     private readonly sbEnvironmentService: SbEnvironmentsService,
     @InjectRepository(SbEnvironment)
-    private sbEnvironmentsRepository: Repository<SbEnvironment>
+    private sbEnvironmentsRepository: Repository<SbEnvironment>,
   ) {}
 
   @Get()
@@ -34,12 +34,12 @@ export class SbEnvironmentsController {
   })
   async findAll(
     @Param('teamId', new ParseIntPipe()) teamId: number,
-    @InjectFilter('team.sb-environment:read') validIds: Ids
+    @InjectFilter('team.sb-environment:read') validIds: Ids,
   ) {
     return toGetSbEnvironmentDto(
       await this.sbEnvironmentsRepository.findBy({
         ...whereIds(validIds),
-      })
+      }),
     );
   }
 
@@ -54,10 +54,10 @@ export class SbEnvironmentsController {
   async findOne(
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @Param('sbEnvironmentId', new ParseIntPipe())
-    sbEnvironmentId: number
+    sbEnvironmentId: number,
   ) {
     return toGetSbEnvironmentDto(
-      await this.sbEnvironmentService.findOne(sbEnvironmentId).catch(throwNotFound)
+      await this.sbEnvironmentService.findOne(sbEnvironmentId).catch(throwNotFound),
     );
   }
 
@@ -75,7 +75,7 @@ export class SbEnvironmentsController {
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @Param('sbEnvironmentId', new ParseIntPipe())
     sbEnvironmentId: number,
-    @ReqSbEnvironment() sbEnvironment: SbEnvironment
+    @ReqSbEnvironment() sbEnvironment: SbEnvironment,
   ) {
     return this.sbEnvironmentService.getOdsTemplates(sbEnvironment);
   }

@@ -1,12 +1,12 @@
 import 'reflect-metadata';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { Edorg, EdfiTenant, Ods, SbEnvironment } from '@edanalytics/models-server';
-import { Ids, PostInstanceDtoV2, PostProfileDtoV2 } from '@edanalytics/models';
+import { Edorg, EdfiTenant, Ods, SbEnvironment, SbSyncQueue } from '@edanalytics/models-server';
+import { Ids, PostInstanceDtoV2, PostProfileDtoV2, PutProfileDtoV2 } from '@edanalytics/models';
 import { Repository } from 'typeorm';
 import { AdminApiControllerV2 } from './admin-api.v2.controller';
 import { AdminApiServiceV2 } from './admin-api.v2.service';
 import { CustomHttpException, ValidationHttpException } from '../../../../utils';
-import { ENV_SYNC_CHNL } from '../../../../sb-sync/sb-sync.module';
+import { ENV_SYNC_CHNL, ODS_MANAGE_CHNL } from '../../../../sb-sync/sb-sync.module';
 import { IntegrationAppsTeamService } from '../../../../integration-apps-team/integration-apps-team.service';
 import { IJobQueueService } from '../../../../sb-sync/job-queue/job-queue.interface';
 
@@ -32,7 +32,8 @@ describe('AdminApiControllerV2 - exportClaimset', () => {
       mockSbService as unknown as AdminApiServiceV2,
       null as unknown as Repository<Edorg>,
       null as unknown as Repository<Ods>,
-      null as unknown as IJobQueueService
+      null as unknown as IJobQueueService,
+      null as unknown as Repository<SbSyncQueue>,
     );
   });
 
@@ -55,31 +56,31 @@ describe('AdminApiControllerV2 - exportClaimset', () => {
   it('throws ForbiddenException when one requested ID is outside the authorized set', async () => {
     const validIds: Ids = new Set([1]);
     await expect(
-      controller.exportClaimset(1, 1, mockEdfiTenant, ['1', '2'], validIds)
+      controller.exportClaimset(1, 1, mockEdfiTenant, ['1', '2'], validIds),
     ).rejects.toThrow(new ForbiddenException('Access denied to claimset ID: 2'));
     expect(mockSbService.exportClaimset).not.toHaveBeenCalled();
   });
 
   it('throws ForbiddenException when the authorized set is empty', async () => {
     const validIds: Ids = new Set<number>();
-    await expect(
-      controller.exportClaimset(1, 1, mockEdfiTenant, ['1'], validIds)
-    ).rejects.toThrow(new ForbiddenException('Access denied to claimset ID: 1'));
+    await expect(controller.exportClaimset(1, 1, mockEdfiTenant, ['1'], validIds)).rejects.toThrow(
+      new ForbiddenException('Access denied to claimset ID: 1'),
+    );
     expect(mockSbService.exportClaimset).not.toHaveBeenCalled();
   });
 
   it('throws BadRequestException for an empty-string ID', async () => {
     const validIds: Ids = true;
-    await expect(
-      controller.exportClaimset(1, 1, mockEdfiTenant, [''], validIds)
-    ).rejects.toThrow(new BadRequestException('Invalid claimset ID: '));
+    await expect(controller.exportClaimset(1, 1, mockEdfiTenant, [''], validIds)).rejects.toThrow(
+      new BadRequestException('Invalid claimset ID: '),
+    );
     expect(mockSbService.exportClaimset).not.toHaveBeenCalled();
   });
 
   it('throws BadRequestException for a non-integer string ID', async () => {
     const validIds: Ids = true;
     await expect(
-      controller.exportClaimset(1, 1, mockEdfiTenant, ['abc'], validIds)
+      controller.exportClaimset(1, 1, mockEdfiTenant, ['abc'], validIds),
     ).rejects.toThrow(new BadRequestException('Invalid claimset ID: abc'));
     expect(mockSbService.exportClaimset).not.toHaveBeenCalled();
   });
@@ -87,31 +88,31 @@ describe('AdminApiControllerV2 - exportClaimset', () => {
   it('throws BadRequestException when no id is provided (undefined)', async () => {
     const validIds: Ids = true;
     await expect(
-      controller.exportClaimset(1, 1, mockEdfiTenant, undefined, validIds)
+      controller.exportClaimset(1, 1, mockEdfiTenant, undefined, validIds),
     ).rejects.toThrow(new BadRequestException('At least one claimset ID must be provided'));
     expect(mockSbService.exportClaimset).not.toHaveBeenCalled();
   });
 
   it('throws BadRequestException for a zero ID', async () => {
     const validIds: Ids = true;
-    await expect(
-      controller.exportClaimset(1, 1, mockEdfiTenant, ['0'], validIds)
-    ).rejects.toThrow(new BadRequestException('Invalid claimset ID: 0'));
+    await expect(controller.exportClaimset(1, 1, mockEdfiTenant, ['0'], validIds)).rejects.toThrow(
+      new BadRequestException('Invalid claimset ID: 0'),
+    );
     expect(mockSbService.exportClaimset).not.toHaveBeenCalled();
   });
 
   it('throws BadRequestException for a negative ID', async () => {
     const validIds: Ids = true;
-    await expect(
-      controller.exportClaimset(1, 1, mockEdfiTenant, ['-1'], validIds)
-    ).rejects.toThrow(new BadRequestException('Invalid claimset ID: -1'));
+    await expect(controller.exportClaimset(1, 1, mockEdfiTenant, ['-1'], validIds)).rejects.toThrow(
+      new BadRequestException('Invalid claimset ID: -1'),
+    );
     expect(mockSbService.exportClaimset).not.toHaveBeenCalled();
   });
 
   it('throws BadRequestException for a decimal ID', async () => {
     const validIds: Ids = true;
     await expect(
-      controller.exportClaimset(1, 1, mockEdfiTenant, ['1.5'], validIds)
+      controller.exportClaimset(1, 1, mockEdfiTenant, ['1.5'], validIds),
     ).rejects.toThrow(new BadRequestException('Invalid claimset ID: 1.5'));
     expect(mockSbService.exportClaimset).not.toHaveBeenCalled();
   });
@@ -119,7 +120,7 @@ describe('AdminApiControllerV2 - exportClaimset', () => {
   it('throws BadRequestException when one ID in a mixed array is invalid', async () => {
     const validIds: Ids = true;
     await expect(
-      controller.exportClaimset(1, 1, mockEdfiTenant, ['1', 'abc', '3'], validIds)
+      controller.exportClaimset(1, 1, mockEdfiTenant, ['1', 'abc', '3'], validIds),
     ).rejects.toThrow(new BadRequestException('Invalid claimset ID: abc'));
     expect(mockSbService.exportClaimset).not.toHaveBeenCalled();
   });
@@ -154,7 +155,8 @@ describe('AdminApiControllerV2 - postProfile', () => {
       mockSbService as unknown as AdminApiServiceV2,
       null as unknown as Repository<Edorg>,
       null as unknown as Repository<Ods>,
-      null as unknown as IJobQueueService
+      null as unknown as IJobQueueService,
+      null as unknown as Repository<SbSyncQueue>,
     );
   });
 
@@ -164,14 +166,14 @@ describe('AdminApiControllerV2 - postProfile', () => {
         title: 'Validation failed',
         status: 400,
         errors: { Name: ['this name already exists'] },
-      })
+      }),
     );
 
     await expect(controller.postProfile(1, 1, mockEdfiTenant, mockProfile)).rejects.toThrow(
       new ValidationHttpException({
         field: 'name',
         message: 'A profile with this name already exists. Please choose a different name.',
-      })
+      }),
     );
   });
 
@@ -182,14 +184,14 @@ describe('AdminApiControllerV2 - postProfile', () => {
         title: 'Validation failed',
         status: 400,
         errors: { Definition: [definitionError] },
-      })
+      }),
     );
 
     await expect(controller.postProfile(1, 1, mockEdfiTenant, mockProfile)).rejects.toThrow(
       new ValidationHttpException({
         field: 'definition',
         message: `Invalid XML format for definition: ${definitionError}`,
-      })
+      }),
     );
   });
 
@@ -208,8 +210,8 @@ describe('AdminApiControllerV2 - postProfile', () => {
           type: 'Error',
           data: errorData,
         },
-        400
-      )
+        400,
+      ),
     );
   });
 
@@ -218,7 +220,7 @@ describe('AdminApiControllerV2 - postProfile', () => {
     mockSbService.postProfile.mockRejectedValue(otherError);
 
     await expect(controller.postProfile(1, 1, mockEdfiTenant, mockProfile)).rejects.toThrow(
-      otherError
+      otherError,
     );
   });
 });
@@ -247,7 +249,8 @@ describe('AdminApiControllerV2 - claimset validation call site', () => {
       mockSbService as unknown as AdminApiServiceV2,
       null as unknown as Repository<Edorg>,
       null as unknown as Repository<Ods>,
-      null as unknown as IJobQueueService
+      null as unknown as IJobQueueService,
+      null as unknown as Repository<SbSyncQueue>,
     );
   });
 
@@ -257,12 +260,12 @@ describe('AdminApiControllerV2 - claimset validation call site', () => {
     >[4];
 
     await expect(
-      controller.putApplication(1, 1, mockEdfiTenant, 1, application, true)
+      controller.putApplication(1, 1, mockEdfiTenant, 1, application, true),
     ).rejects.toThrow(
       new ValidationHttpException({
         field: 'claimsetId',
         message: 'Cannot use system-reserved claimset',
-      })
+      }),
     );
     expect(mockSbService.getClaimsetBasic).toHaveBeenCalledWith(mockEdfiTenant, 5);
     expect(mockSbService.getClaimset).not.toHaveBeenCalled();
@@ -281,13 +284,13 @@ describe('AdminApiControllerV2 - claimset validation call site', () => {
         {} as unknown as SbEnvironment,
         undefined,
         application,
-        true
-      )
+        true,
+      ),
     ).rejects.toThrow(
       new ValidationHttpException({
         field: 'claimsetId',
         message: 'Cannot use system-reserved claimset',
-      })
+      }),
     );
     expect(mockSbService.getClaimsetBasic).toHaveBeenCalledWith(mockEdfiTenant, 5);
     expect(mockSbService.getClaimset).not.toHaveBeenCalled();
@@ -299,6 +302,7 @@ describe('AdminApiControllerV2 - postInstance', () => {
   let mockSbService: { postInstance: jest.Mock };
   let mockOdsRepository: { save: jest.Mock };
   let mockJobQueue: { send: jest.Mock };
+  let mockQueueRepository: { findOneBy: jest.Mock };
 
   const mockEdfiTenant = {
     id: 1,
@@ -326,12 +330,14 @@ describe('AdminApiControllerV2 - postInstance', () => {
     mockJobQueue = {
       send: jest.fn(),
     };
+    mockQueueRepository = { findOneBy: jest.fn() };
     controller = new AdminApiControllerV2(
       null as unknown as IntegrationAppsTeamService,
       mockSbService as unknown as AdminApiServiceV2,
       null as unknown as Repository<Edorg>,
       mockOdsRepository as unknown as Repository<Ods>,
-      mockJobQueue as unknown as IJobQueueService
+      mockJobQueue as unknown as IJobQueueService,
+      mockQueueRepository as unknown as Repository<SbSyncQueue>,
     );
   });
 
@@ -357,8 +363,80 @@ describe('AdminApiControllerV2 - postInstance', () => {
     expect(mockJobQueue.send).toHaveBeenCalledWith(
       ENV_SYNC_CHNL,
       { sbEnvironmentId: mockEdfiTenant.sbEnvironmentId },
-      { expireInHours: 2 }
+      { expireInHours: 2 },
     );
+  });
+
+  it('queues ods-manage job with operation create and returns syncQueue', async () => {
+    const edfiTenant = { id: 1, sbEnvironmentId: 2 } as unknown as EdfiTenant;
+    mockSbService.postInstance.mockResolvedValue({ id: 55, jobId: 'CreateInstanceJob-7_abc' });
+    mockOdsRepository.save.mockResolvedValue({ id: 901 });
+    mockJobQueue.send.mockResolvedValueOnce('sync-1').mockResolvedValueOnce('manage-1');
+    mockQueueRepository.findOneBy.mockResolvedValue({
+      id: 'manage-1',
+      state: 'created',
+      type: 'OdsManage',
+    });
+
+    const result = await controller.postInstance(1, 1, edfiTenant, {
+      ...mockInstance,
+      name: 'my-ods',
+    });
+
+    expect(mockJobQueue.send).toHaveBeenCalledWith(
+      ODS_MANAGE_CHNL,
+      {
+        sbEnvironmentId: 2,
+        edfiTenantId: 1,
+        adminApiJobId: 'CreateInstanceJob-7_abc',
+        operation: 'create',
+        odsName: 'my-ods',
+        odsId: 901,
+      },
+      { expireInSeconds: 7200, retryLimit: 0 },
+    );
+    expect(result.id).toBe(901);
+    expect(result.syncQueue).toMatchObject({ id: 'manage-1', state: 'created' });
+  });
+
+  it('returns { id } when queueing the ods-manage job fails', async () => {
+    mockSbService.postInstance.mockResolvedValue({ id: 55, jobId: 'CreateInstanceJob-7_abc' });
+    mockOdsRepository.save.mockResolvedValue({ id: 901 });
+    mockJobQueue.send.mockImplementation((channel: string) =>
+      channel === ODS_MANAGE_CHNL
+        ? Promise.reject(new Error('queue down'))
+        : Promise.resolve('sync-1'),
+    );
+
+    await expect(controller.postInstance(1, 1, mockEdfiTenant, mockInstance)).resolves.toEqual({
+      id: 901,
+    });
+  });
+
+  it('without jobId returns { id } and queues no ods-manage job', async () => {
+    mockSbService.postInstance.mockResolvedValue({ id: 55, jobId: undefined });
+    mockOdsRepository.save.mockResolvedValue({ id: 901 });
+    mockJobQueue.send.mockResolvedValue('sync-1');
+
+    await expect(controller.postInstance(1, 1, mockEdfiTenant, mockInstance)).resolves.toEqual({
+      id: 901,
+    });
+    expect(mockJobQueue.send).toHaveBeenCalledTimes(1);
+    expect(mockJobQueue.send.mock.calls[0][0]).toBe(ENV_SYNC_CHNL);
+  });
+
+  it('still maps Admin API name validation error to ValidationHttpException and queues nothing', async () => {
+    mockSbService.postInstance.mockRejectedValue(
+      makeAxiosError({
+        title: 'Validation failed',
+        status: 400,
+        errors: { Name: ['name is required'] },
+      }),
+    );
+    await expect(controller.postInstance(1, 1, mockEdfiTenant, mockInstance)).rejects.toThrow(
+      new ValidationHttpException({ field: 'name', message: 'name is required' }),
+    );
+    expect(mockJobQueue.send).not.toHaveBeenCalled();
   });
 
   it('throws ValidationHttpException for name validation errors', async () => {
@@ -367,14 +445,14 @@ describe('AdminApiControllerV2 - postInstance', () => {
         title: 'Validation failed',
         status: 400,
         errors: { Name: ['name is required'] },
-      })
+      }),
     );
 
     await expect(controller.postInstance(1, 1, mockEdfiTenant, mockInstance)).rejects.toThrow(
       new ValidationHttpException({
         field: 'name',
         message: 'name is required',
-      })
+      }),
     );
   });
 
@@ -384,14 +462,14 @@ describe('AdminApiControllerV2 - postInstance', () => {
         title: 'Validation failed',
         status: 400,
         errors: { DatabaseTemplate: ['database template is required'] },
-      })
+      }),
     );
 
     await expect(controller.postInstance(1, 1, mockEdfiTenant, mockInstance)).rejects.toThrow(
       new ValidationHttpException({
         field: 'databaseTemplate',
         message: 'database template is required',
-      })
+      }),
     );
   });
 
@@ -410,8 +488,8 @@ describe('AdminApiControllerV2 - postInstance', () => {
           type: 'Error',
           data: errorData,
         },
-        400
-      )
+        400,
+      ),
     );
   });
 
@@ -420,7 +498,7 @@ describe('AdminApiControllerV2 - postInstance', () => {
     mockSbService.postInstance.mockRejectedValue(otherError);
 
     await expect(controller.postInstance(1, 1, mockEdfiTenant, mockInstance)).rejects.toThrow(
-      otherError
+      otherError,
     );
   });
 });
@@ -430,6 +508,7 @@ describe('AdminApiControllerV2 - deleteInstance', () => {
   let mockSbService: { deleteInstance: jest.Mock };
   let mockOdsRepository: { findOneBy: jest.Mock; save: jest.Mock };
   let mockJobQueue: { send: jest.Mock };
+  let mockQueueRepository: { findOneBy: jest.Mock };
 
   const mockEdfiTenant = {
     id: 1,
@@ -456,19 +535,23 @@ describe('AdminApiControllerV2 - deleteInstance', () => {
     mockJobQueue = {
       send: jest.fn().mockResolvedValue('job-123'),
     };
+    mockQueueRepository = { findOneBy: jest.fn() };
     controller = new AdminApiControllerV2(
       null as unknown as IntegrationAppsTeamService,
       mockSbService as unknown as AdminApiServiceV2,
       null as unknown as Repository<Edorg>,
       mockOdsRepository as unknown as Repository<Ods>,
-      mockJobQueue as unknown as IJobQueueService
+      mockJobQueue as unknown as IJobQueueService,
+      mockQueueRepository as unknown as Repository<SbSyncQueue>,
     );
   });
 
   it('finds local ODS, calls sbService delete, sets PendingDelete, and enqueues sync', async () => {
     const instanceManageId = 55;
 
-    await expect(controller.deleteInstance(1, 1, mockEdfiTenant, instanceManageId)).resolves.toBeUndefined();
+    await expect(
+      controller.deleteInstance(1, 1, mockEdfiTenant, instanceManageId),
+    ).resolves.toEqual({});
 
     expect(mockOdsRepository.findOneBy).toHaveBeenCalledWith({
       edfiTenantId: mockEdfiTenant.id,
@@ -483,14 +566,65 @@ describe('AdminApiControllerV2 - deleteInstance', () => {
     expect(mockJobQueue.send).toHaveBeenCalledWith(
       ENV_SYNC_CHNL,
       { sbEnvironmentId: mockEdfiTenant.sbEnvironmentId },
-      { expireInHours: 2 }
+      { expireInHours: 2 },
     );
     expect(mockSbService.deleteInstance.mock.invocationCallOrder[0]).toBeLessThan(
-      mockOdsRepository.save.mock.invocationCallOrder[0]
+      mockOdsRepository.save.mock.invocationCallOrder[0],
     );
     expect(mockOdsRepository.save.mock.invocationCallOrder[0]).toBeLessThan(
-      mockJobQueue.send.mock.invocationCallOrder[0]
+      mockJobQueue.send.mock.invocationCallOrder[0],
     );
+  });
+
+  it('queues ods-manage job with operation delete and returns syncQueue', async () => {
+    mockSbService.deleteInstance.mockResolvedValue({ jobId: 'DeleteInstanceJob-8_xyz' });
+    mockOdsRepository.findOneBy.mockResolvedValue({
+      id: 901,
+      instanceManageId: 55,
+      status: 'Created',
+      odsInstanceName: 'named-ods',
+      dbName: 'db-name',
+    });
+    mockJobQueue.send.mockResolvedValueOnce('sync-1').mockResolvedValueOnce('manage-1');
+    mockQueueRepository.findOneBy.mockResolvedValue({
+      id: 'manage-1',
+      state: 'created',
+      type: 'OdsManage',
+    });
+
+    const result = await controller.deleteInstance(1, 1, mockEdfiTenant, 55);
+
+    expect(mockJobQueue.send).toHaveBeenCalledWith(
+      ODS_MANAGE_CHNL,
+      {
+        sbEnvironmentId: 2,
+        edfiTenantId: 1,
+        adminApiJobId: 'DeleteInstanceJob-8_xyz',
+        operation: 'delete',
+        odsName: 'named-ods',
+        odsId: 901,
+      },
+      { expireInSeconds: 7200, retryLimit: 0 },
+    );
+    expect(result.syncQueue).toMatchObject({ id: 'manage-1', state: 'created' });
+  });
+
+  it('returns {} when queueing the ods-manage job fails', async () => {
+    mockSbService.deleteInstance.mockResolvedValue({ jobId: 'DeleteInstanceJob-8_xyz' });
+    mockJobQueue.send.mockImplementation((channel: string) =>
+      channel === ODS_MANAGE_CHNL
+        ? Promise.reject(new Error('queue down'))
+        : Promise.resolve('sync-1'),
+    );
+
+    await expect(controller.deleteInstance(1, 1, mockEdfiTenant, 55)).resolves.toEqual({});
+  });
+
+  it('without jobId returns {} and queues no ods-manage job', async () => {
+    mockSbService.deleteInstance.mockResolvedValue({ jobId: undefined });
+    await expect(controller.deleteInstance(1, 1, mockEdfiTenant, 55)).resolves.toEqual({});
+    expect(mockJobQueue.send).toHaveBeenCalledTimes(1);
+    expect(mockJobQueue.send.mock.calls[0][0]).toBe(ENV_SYNC_CHNL);
   });
 
   it("throws BadRequestException when the local ODS is not in 'Created' status", async () => {
@@ -502,7 +636,7 @@ describe('AdminApiControllerV2 - deleteInstance', () => {
     });
 
     await expect(controller.deleteInstance(1, 1, mockEdfiTenant, instanceManageId)).rejects.toThrow(
-      new BadRequestException("ODS must be in 'Created' status to delete by instanceManageId")
+      new BadRequestException("ODS must be in 'Created' status to delete by instanceManageId"),
     );
 
     expect(mockSbService.deleteInstance).not.toHaveBeenCalled();
@@ -512,7 +646,7 @@ describe('AdminApiControllerV2 - deleteInstance', () => {
 
   it('throws BadRequestException when instanceManageId is less than or equal to zero', async () => {
     await expect(controller.deleteInstance(1, 1, mockEdfiTenant, 0)).rejects.toThrow(
-      new BadRequestException('instanceManageId must be greater than zero')
+      new BadRequestException('instanceManageId must be greater than zero'),
     );
     expect(mockOdsRepository.findOneBy).not.toHaveBeenCalled();
     expect(mockOdsRepository.save).not.toHaveBeenCalled();
@@ -525,7 +659,7 @@ describe('AdminApiControllerV2 - deleteInstance', () => {
     mockOdsRepository.findOneBy.mockResolvedValue(null);
 
     await expect(controller.deleteInstance(1, 1, mockEdfiTenant, instanceManageId)).rejects.toThrow(
-      new NotFoundException('ODS not found for instanceManageId')
+      new NotFoundException('ODS not found for instanceManageId'),
     );
     expect(mockOdsRepository.findOneBy).toHaveBeenCalledWith({
       edfiTenantId: mockEdfiTenant.id,
@@ -547,7 +681,7 @@ describe('AdminApiControllerV2 - deleteInstance', () => {
     });
 
     await expect(controller.deleteInstance(1, 1, mockEdfiTenant, instanceManageId)).rejects.toThrow(
-      deleteError
+      deleteError,
     );
     expect(mockSbService.deleteInstance).toHaveBeenCalledWith(mockEdfiTenant, instanceManageId);
     expect(mockOdsRepository.save).not.toHaveBeenCalled();
@@ -583,7 +717,8 @@ describe('AdminApiControllerV2 - deleteApiClient last-credential guard', () => {
       mockSbService as unknown as AdminApiServiceV2,
       null as unknown as Repository<Edorg>,
       null as unknown as Repository<Ods>,
-      null as unknown as IJobQueueService
+      null as unknown as IJobQueueService,
+      null as unknown as Repository<SbSyncQueue>,
     );
   });
 
@@ -596,11 +731,11 @@ describe('AdminApiControllerV2 - deleteApiClient last-credential guard', () => {
     expect(mockSbService.deleteApiClient).toHaveBeenCalledWith(mockEdfiTenant, 4);
   });
 
-  it('rejects with 409 when it is the Application\'s only credential', async () => {
+  it("rejects with 409 when it is the Application's only credential", async () => {
     mockSbService.getApiClients.mockResolvedValue([{ id: 4 }]);
 
     await expect(
-      controller.deleteApiClient(3, 1, mockEdfiTenant, 4, validIds)
+      controller.deleteApiClient(3, 1, mockEdfiTenant, 4, validIds),
     ).rejects.toMatchObject({ status: 409 });
   });
 
@@ -613,7 +748,7 @@ describe('AdminApiControllerV2 - deleteApiClient last-credential guard', () => {
     const unauthorized: Ids = new Set<number | string>();
 
     await expect(
-      controller.deleteApiClient(3, 1, mockEdfiTenant, 4, unauthorized)
+      controller.deleteApiClient(3, 1, mockEdfiTenant, 4, unauthorized),
     ).rejects.toMatchObject({ status: 403 });
 
     expect(mockSbService.getApiClients).not.toHaveBeenCalled();
@@ -628,7 +763,7 @@ describe('AdminApiControllerV2 - deleteApiClient last-credential guard', () => {
     mockSbService.getApiClients.mockResolvedValue([]);
 
     await expect(
-      controller.deleteApiClient(3, 1, mockEdfiTenant, 4, validIds)
+      controller.deleteApiClient(3, 1, mockEdfiTenant, 4, validIds),
     ).rejects.toMatchObject({ status: 409 });
 
     expect(mockSbService.deleteApiClient).not.toHaveBeenCalled();
@@ -638,8 +773,54 @@ describe('AdminApiControllerV2 - deleteApiClient last-credential guard', () => {
     mockSbService.getApiClients.mockResolvedValue([{ id: 4 }]);
 
     await expect(
-      controller.deleteApiClient(3, 1, mockEdfiTenant, 4, validIds)
+      controller.deleteApiClient(3, 1, mockEdfiTenant, 4, validIds),
     ).rejects.toBeInstanceOf(CustomHttpException);
     expect(mockSbService.deleteApiClient).not.toHaveBeenCalled();
+  });
+});
+
+describe('AdminApiControllerV2 - putProfile', () => {
+  let controller: AdminApiControllerV2;
+  let mockSbService: { putProfile: jest.Mock };
+
+  const mockEdfiTenant = {
+    id: 1,
+    sbEnvironment: { envLabel: 'Test Env' },
+  } as unknown as EdfiTenant;
+
+  beforeEach(() => {
+    mockSbService = {
+      putProfile: jest.fn().mockResolvedValue({ id: 42, name: 'Test Profile' }),
+    };
+    controller = new AdminApiControllerV2(
+      null as unknown as IntegrationAppsTeamService,
+      mockSbService as unknown as AdminApiServiceV2,
+      null as unknown as Repository<Edorg>,
+      null as unknown as Repository<Ods>,
+      null as unknown as IJobQueueService,
+      null as unknown as Repository<SbSyncQueue>,
+    );
+  });
+
+  it('forwards the route profileId as the payload id when the transformed body has none', async () => {
+    // The global ValidationPipe strips the unexposed `id` from the body (AC-642).
+    const profile = { name: 'Test Profile', definition: '<Profile />' } as PutProfileDtoV2;
+
+    await controller.putProfile(1, 1, mockEdfiTenant, 42, profile);
+
+    expect(mockSbService.putProfile).toHaveBeenCalledWith(mockEdfiTenant, 42, {
+      name: 'Test Profile',
+      definition: '<Profile />',
+      id: 42,
+    });
+  });
+
+  it('uses the route profileId even if the body carries a different id', async () => {
+    const profile = { id: 7, name: 'Test Profile', definition: '<Profile />' } as PutProfileDtoV2;
+
+    await controller.putProfile(1, 1, mockEdfiTenant, 42, profile);
+
+    const [, , sentProfile] = mockSbService.putProfile.mock.calls[0];
+    expect(sentProfile).toHaveProperty('id', 42);
   });
 });

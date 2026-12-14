@@ -78,13 +78,13 @@ export const AttributeContainer = chakraForwardRef<{ label: string } & StyleProp
         {children}
       </Box>
     );
-  }
+  },
 );
 
 function _Attribute(
   props: AttributeProps,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ref: any
+  ref: any,
 ): ReactElement {
   const {
     isUrl,
@@ -102,14 +102,14 @@ function _Attribute(
     value === '' || value === undefined || value === null
       ? undefined
       : typeof value === 'object'
-      ? value
-      : String(value);
+        ? value
+        : String(value);
   const clipValue =
     resultValue === undefined
       ? ''
       : typeof resultValue === 'string'
-      ? resultValue
-      : resultValue.toISOString();
+        ? resultValue
+        : resultValue.toISOString();
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const clip = useClipboard(clipValue);
@@ -184,7 +184,7 @@ export function CopyButton(
   props: {
     value: string;
     isMasked?: boolean;
-  } & StyleProps
+  } & StyleProps,
 ) {
   const { value, ...styles } = props;
 

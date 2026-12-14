@@ -5,10 +5,10 @@ export class AddMachineUserColumns1742186909224 implements MigrationInterface {
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
-      `CREATE TYPE "public"."user_usertype_enum" AS ENUM('human', 'machine')`
+      `CREATE TYPE "public"."user_usertype_enum" AS ENUM('human', 'machine')`,
     );
     await queryRunner.query(
-      `ALTER TABLE "user" ADD "userType" "public"."user_usertype_enum" NOT NULL DEFAULT 'human'`
+      `ALTER TABLE "user" ADD "userType" "public"."user_usertype_enum" NOT NULL DEFAULT 'human'`,
     );
     await queryRunner.query(`ALTER TABLE "user" ADD "clientId" character varying`);
     await queryRunner.query(`ALTER TABLE "user" ADD "description" character varying`);

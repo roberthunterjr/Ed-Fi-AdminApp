@@ -144,7 +144,9 @@ describe('api-metadata-utils', () => {
     });
 
     it('should fall back to ODS API URL pattern when tenancy is not supported (v1)', () => {
-      const result = determineTenantModeFromMetadata(mockOdsApiMetaMultiTenant, { supported: false });
+      const result = determineTenantModeFromMetadata(mockOdsApiMetaMultiTenant, {
+        supported: false,
+      });
       expect(result).toBe('MultiTenant');
     });
 
@@ -214,13 +216,23 @@ describe('api-metadata-utils', () => {
     });
 
     it('should throw ValidationHttpException when urls is undefined', () => {
-      const metaWithNoUrls = { ...mockOdsApiMetaMultiTenant, urls: undefined } as unknown as OdsApiMeta;
-      expect(() => determineTenantModeFromOdsMetadata(metaWithNoUrls)).toThrow(ValidationHttpException);
+      const metaWithNoUrls = {
+        ...mockOdsApiMetaMultiTenant,
+        urls: undefined,
+      } as unknown as OdsApiMeta;
+      expect(() => determineTenantModeFromOdsMetadata(metaWithNoUrls)).toThrow(
+        ValidationHttpException,
+      );
     });
 
     it('should throw ValidationHttpException when urls is null', () => {
-      const metaWithNullUrls = { ...mockOdsApiMetaMultiTenant, urls: null } as unknown as OdsApiMeta;
-      expect(() => determineTenantModeFromOdsMetadata(metaWithNullUrls)).toThrow(ValidationHttpException);
+      const metaWithNullUrls = {
+        ...mockOdsApiMetaMultiTenant,
+        urls: null,
+      } as unknown as OdsApiMeta;
+      expect(() => determineTenantModeFromOdsMetadata(metaWithNullUrls)).toThrow(
+        ValidationHttpException,
+      );
     });
   });
 
@@ -257,7 +269,7 @@ describe('api-metadata-utils', () => {
     it('should return v2 for Admin API version "2"', () => {
       expect(determineVersionFromAdminApiMetadata('2')).toBe('v2');
     });
-    
+
     it('should return v2 for Admin API version "3" (major >= 2)', () => {
       expect(determineVersionFromAdminApiMetadata('3')).toBe('v2');
     });
@@ -287,12 +299,16 @@ describe('api-metadata-utils', () => {
       expect(result).toEqual(mockData);
       expect(mockedAxios.get).toHaveBeenCalledWith(
         dto.odsApiDiscoveryUrl,
-        expect.objectContaining({ headers: { Accept: 'application/json' } })
+        expect.objectContaining({ headers: { Accept: 'application/json' } }),
       );
     });
 
     it('should throw ValidationHttpException on a non-200 response status', async () => {
-      mockedAxios.get.mockResolvedValue({ status: 500, statusText: 'Internal Server Error', data: {} });
+      mockedAxios.get.mockResolvedValue({
+        status: 500,
+        statusText: 'Internal Server Error',
+        data: {},
+      });
 
       await expect(fetchOdsApiMetadata(dto)).rejects.toThrow(ValidationHttpException);
     });
@@ -340,7 +356,9 @@ describe('api-metadata-utils', () => {
     });
 
     it('should throw ValidationHttpException when URL is null', async () => {
-      await expect(fetchAdminApiInfo(null as unknown as string)).rejects.toThrow(ValidationHttpException);
+      await expect(fetchAdminApiInfo(null as unknown as string)).rejects.toThrow(
+        ValidationHttpException,
+      );
     });
 
     it('should return response data on a successful fetch', async () => {
@@ -352,7 +370,7 @@ describe('api-metadata-utils', () => {
       expect(result).toEqual(mockData);
       expect(mockedAxios.get).toHaveBeenCalledWith(
         adminApiUrl,
-        expect.objectContaining({ headers: { Accept: 'application/json' } })
+        expect.objectContaining({ headers: { Accept: 'application/json' } }),
       );
     });
 
@@ -414,13 +432,18 @@ describe('api-metadata-utils', () => {
     const makeAdminMeta = (specVersion: 'v1' | 'v2' | 'v3', tenancyUrl?: string) => ({
       version: specVersion === 'v1' ? '1.4' : specVersion === 'v2' ? '2.0' : '3.0',
       specificationVersion: specVersion,
-      urls: { tenancy: tenancyUrl ?? (specVersion === 'v1' ? '' : `${adminApiUrl}/${specVersion}/tenancy`) },
+      urls: {
+        tenancy:
+          tenancyUrl ?? (specVersion === 'v1' ? '' : `${adminApiUrl}/${specVersion}/tenancy`),
+      },
     });
 
     it('should throw ValidationHttpException when admin metadata has no version', async () => {
       mockedAxios.get.mockResolvedValueOnce({ status: 200, data: {} });
 
-      await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).rejects.toThrow(ValidationHttpException);
+      await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).rejects.toThrow(
+        ValidationHttpException,
+      );
     });
 
     it('should throw ValidationHttpException when odsApiDiscoveryUrl is empty', async () => {
@@ -430,12 +453,17 @@ describe('api-metadata-utils', () => {
     });
 
     it('should throw ValidationHttpException when ODS metadata has no version', async () => {
-      const odsMetaNoVersion = { ...makeOdsMeta('7.0'), version: undefined } as unknown as OdsApiMeta;
+      const odsMetaNoVersion = {
+        ...makeOdsMeta('7.0'),
+        version: undefined,
+      } as unknown as OdsApiMeta;
       mockedAxios.get
         .mockResolvedValueOnce({ status: 200, data: makeAdminMeta('v2') })
         .mockResolvedValueOnce({ status: 200, data: odsMetaNoVersion });
 
-      await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).rejects.toThrow(ValidationHttpException);
+      await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).rejects.toThrow(
+        ValidationHttpException,
+      );
     });
 
     it('should throw ValidationHttpException when ODS version cannot be parsed as a number', async () => {
@@ -444,7 +472,9 @@ describe('api-metadata-utils', () => {
         .mockResolvedValueOnce({ status: 200, data: makeAdminMeta('v2') })
         .mockResolvedValueOnce({ status: 200, data: odsMetaBadVersion });
 
-      await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).rejects.toThrow(ValidationHttpException);
+      await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).rejects.toThrow(
+        ValidationHttpException,
+      );
     });
 
     // Compatible version combinations: ODS 6.2 + Admin v1
@@ -466,7 +496,7 @@ describe('api-metadata-utils', () => {
           .mockResolvedValueOnce({ status: 200, data: { tenants: [] } });
 
         await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).resolves.toBeDefined();
-      }
+      },
     );
 
     // Compatible version combinations: ODS 7.x + Admin v3
@@ -479,7 +509,7 @@ describe('api-metadata-utils', () => {
           .mockResolvedValueOnce({ status: 200, data: { tenants: [] } });
 
         await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).resolves.toBeDefined();
-      }
+      },
     );
 
     // Incompatible: ODS 7.x + Admin v1
@@ -490,8 +520,10 @@ describe('api-metadata-utils', () => {
           .mockResolvedValueOnce({ status: 200, data: makeAdminMeta('v1') })
           .mockResolvedValueOnce({ status: 200, data: makeOdsMeta(odsVersion) });
 
-        await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).rejects.toThrow(ValidationHttpException);
-      }
+        await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).rejects.toThrow(
+          ValidationHttpException,
+        );
+      },
     );
 
     // Incompatible: ODS 6.2 + Admin v2
@@ -500,7 +532,9 @@ describe('api-metadata-utils', () => {
         .mockResolvedValueOnce({ status: 200, data: makeAdminMeta('v2') })
         .mockResolvedValueOnce({ status: 200, data: makeOdsMeta('6.2') });
 
-      await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).rejects.toThrow(ValidationHttpException);
+      await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).rejects.toThrow(
+        ValidationHttpException,
+      );
     });
 
     // Incompatible: ODS 6.2 + Admin v3
@@ -509,7 +543,9 @@ describe('api-metadata-utils', () => {
         .mockResolvedValueOnce({ status: 200, data: makeAdminMeta('v3') })
         .mockResolvedValueOnce({ status: 200, data: makeOdsMeta('6.2') });
 
-      await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).rejects.toThrow(ValidationHttpException);
+      await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).rejects.toThrow(
+        ValidationHttpException,
+      );
     });
 
     // Tenant mode compatibility checks
@@ -528,7 +564,9 @@ describe('api-metadata-utils', () => {
         .mockResolvedValueOnce({ status: 200, data: makeOdsMeta('7.2', false) })
         .mockResolvedValueOnce({ status: 200, data: { tenants: ['tenant-a'] } });
 
-      await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).rejects.toThrow(ValidationHttpException);
+      await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).rejects.toThrow(
+        ValidationHttpException,
+      );
     });
 
     it('should throw ValidationHttpException when Admin API is SingleTenant but ODS is MultiTenant', async () => {
@@ -537,7 +575,9 @@ describe('api-metadata-utils', () => {
         .mockResolvedValueOnce({ status: 200, data: makeOdsMeta('7.2', true) })
         .mockResolvedValueOnce({ status: 200, data: { tenants: [] } });
 
-      await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).rejects.toThrow(ValidationHttpException);
+      await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).rejects.toThrow(
+        ValidationHttpException,
+      );
     });
 
     it('should skip tenant mode check when Admin API does not expose a tenancy endpoint (ODS 7.0 + Admin v2)', async () => {
@@ -584,7 +624,7 @@ describe('api-metadata-utils', () => {
       });
 
       await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).rejects.toThrow(
-        ValidationHttpException
+        ValidationHttpException,
       );
     });
 
@@ -618,7 +658,7 @@ describe('api-metadata-utils', () => {
       await expect(validateAdminApiUrl(adminApiUrl, odsApiDiscoveryUrl)).resolves.toBeDefined();
       expect(mockedAxios.get).not.toHaveBeenCalledWith(
         expect.stringContaining('/tenancy'),
-        expect.anything()
+        expect.anything(),
       );
     });
   });

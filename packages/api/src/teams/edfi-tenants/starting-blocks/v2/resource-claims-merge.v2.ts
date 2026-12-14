@@ -26,7 +26,7 @@ const buildDeniedNode = (detail: GetResourceClaimDetailDtoV2): GetResourceClaimD
 
 export const mergeResourceClaimsV2 = (
   existing: GetResourceClaimDtoV2[],
-  detail: GetResourceClaimDetailDtoV2[]
+  detail: GetResourceClaimDetailDtoV2[],
 ): GetResourceClaimDtoV2[] => {
   const existingById = new Map(existing.map((rc) => [String(rc.id), rc]));
   const matchedIds = new Set<string>();

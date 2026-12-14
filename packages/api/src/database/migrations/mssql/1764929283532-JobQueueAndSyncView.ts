@@ -7,7 +7,7 @@ export class JobQueueAndSyncView1764929283532 implements MigrationInterface {
     // Drop the dummy placeholder sb_sync_queue view created in v7-changes (D-05)
     await queryRunner.query(`DROP VIEW IF EXISTS [sb_sync_queue]`);
     await queryRunner.query(
-      `DELETE FROM [typeorm_metadata] WHERE [type] IN ('VIEW', 'MATERIALIZED_VIEW') AND [name] = 'sb_sync_queue'`
+      `DELETE FROM [typeorm_metadata] WHERE [type] IN ('VIEW', 'MATERIALIZED_VIEW') AND [name] = 'sb_sync_queue'`,
     );
 
     // Create job_queue table with all required columns (T2-01, D-02, D-06)
@@ -36,7 +36,7 @@ export class JobQueueAndSyncView1764929283532 implements MigrationInterface {
 
     // Composite index for polling queries (T2-01)
     await queryRunner.query(
-      `CREATE INDEX [IX_job_queue_name_state] ON [job_queue] ([name], [state])`
+      `CREATE INDEX [IX_job_queue_name_state] ON [job_queue] ([name], [state])`,
     );
 
     // Filtered unique index for singleton deduplication (D-11)
@@ -80,17 +80,19 @@ export class JobQueueAndSyncView1764929283532 implements MigrationInterface {
         'VIEW',
         'sb_sync_queue',
         `SELECT jq.[id], CASE WHEN jq.[name] = 'sbe-sync' THEN 'SbEnvironment' ELSE 'EdfiTenant' END AS [type], COALESCE(sbe.[name], et.[name], 'resource no longer exists') AS [name], COALESCE(sbe.[id], et.[sbEnvironmentId]) AS [sbEnvironmentId], et.[id] AS [edfiTenantId], jq.[data] AS [dataText], jq.[data], jq.[state], jq.[createdon], jq.[completedon], jq.[output], CASE WHEN JSON_VALUE(jq.[output], '$.hasChanges') = 'true' THEN CAST(1 AS BIT) ELSE CAST(0 AS BIT) END AS [hasChanges] FROM [job_queue] jq LEFT JOIN [sb_environment] sbe ON JSON_VALUE(jq.[data], '$.sbEnvironmentId') = CAST(sbe.[id] AS NVARCHAR) LEFT JOIN [edfi_tenant] et ON JSON_VALUE(jq.[data], '$.edfiTenantId') = CAST(et.[id] AS NVARCHAR) WHERE jq.[name] IN ('sbe-sync', 'edfi-tenant-sync')`,
-      ]
+      ],
     );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
-      `DELETE FROM [typeorm_metadata] WHERE [type] = 'VIEW' AND [name] = 'sb_sync_queue'`
+      `DELETE FROM [typeorm_metadata] WHERE [type] = 'VIEW' AND [name] = 'sb_sync_queue'`,
     );
     await queryRunner.query(`DROP VIEW IF EXISTS [sb_sync_queue]`);
 
-    await queryRunner.query(`DROP INDEX IF EXISTS [UX_job_queue_singletonKey_active] ON [job_queue]`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS [UX_job_queue_singletonKey_active] ON [job_queue]`,
+    );
     await queryRunner.query(`DROP INDEX IF EXISTS [IX_job_queue_name_state] ON [job_queue]`);
     await queryRunner.query(`DROP TABLE IF EXISTS [job_queue]`);
 
@@ -102,7 +104,7 @@ export class JobQueueAndSyncView1764929283532 implements MigrationInterface {
               '1900-01-01 00:00:00' as [createdon], '1900-01-02 00:00:00' as [completedon],
               '' as output, 0 as hasChanges
        FROM sys.views
-       WHERE 1=0`
+       WHERE 1=0`,
     );
     await queryRunner.query(
       `INSERT INTO [typeorm_metadata] ([schema], [type], [name], [value]) VALUES (@0, @1, @2, @3)`,
@@ -111,7 +113,7 @@ export class JobQueueAndSyncView1764929283532 implements MigrationInterface {
         'MATERIALIZED_VIEW',
         'sb_sync_queue',
         `SELECT 1 as [id], '1' as [type], '1' as [name], 1 as [sbEnvironmentId], 1 as [edfiTenantId], '' as [dataText], '' as [data], '' as [state], '1900-01-01 00:00:00' as [createdon], '1900-01-02 00:00:00' as [completedon], '' as output, 0 as hasChanges FROM sys.views WHERE 1=0`,
-      ]
+      ],
     );
   }
 }

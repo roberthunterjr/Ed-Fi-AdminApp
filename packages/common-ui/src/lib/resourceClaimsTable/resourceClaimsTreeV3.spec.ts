@@ -10,7 +10,7 @@ const rc = (overrides: Partial<GetResourceClaimDtoV3> = {}): GetResourceClaimDto
     authorizationStrategyOverrides: [],
     _defaultAuthorizationStrategies: [],
     ...overrides,
-  } as GetResourceClaimDtoV3);
+  }) as GetResourceClaimDtoV3;
 
 describe('groupByParent', () => {
   it('groups resource claims by their parentClaimName', () => {

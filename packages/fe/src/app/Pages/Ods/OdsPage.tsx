@@ -31,7 +31,7 @@ export const OdsPage = () => {
       id: params.odsId,
       edfiTenant,
       teamId,
-    })
+    }),
   ).data;
 
   const actions = useOdsActions({

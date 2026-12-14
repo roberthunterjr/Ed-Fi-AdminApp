@@ -1,9 +1,13 @@
+import { CertModel } from '@edanalytics/models';
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity({ schema: 'cert', name: 'catalog_version' })
 export class CatalogVersion {
   @PrimaryGeneratedColumn()
   catalogVersionId: number;
+
+  @Column({ type: 'varchar', length: 20, default: 'SIS' })
+  certificationType: CertModel;
 
   @Column({ type: 'varchar', length: 255 })
   artifactVersion: string;

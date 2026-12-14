@@ -1,4 +1,8 @@
-import { GetApplicationDtoV2, GetApplicationDtoV3, GetIntegrationAppDto } from '@edanalytics/models';
+import {
+  GetApplicationDtoV2,
+  GetApplicationDtoV3,
+  GetIntegrationAppDto,
+} from '@edanalytics/models';
 
 // Split out from applicationConfig.ts so this type and its one pure helper
 // have zero dependency on the query-builder chain (`../../api/queries/queries.v7`,
@@ -15,7 +19,8 @@ import { GetApplicationDtoV2, GetApplicationDtoV3, GetIntegrationAppDto } from '
 // (packages/fe/src/app/api/methods.ts) runs without `excludeExtraneousValues`,
 // so they reach the deserialized instance anyway — this type just makes that
 // runtime reality explicit instead of forcing every consumer to `'x' in application`.
-export type ApplicationEntity = (GetApplicationDtoV2 & GetIntegrationAppDto) | (GetApplicationDtoV3 & GetIntegrationAppDto);
+export type ApplicationEntity =
+  (GetApplicationDtoV2 & GetIntegrationAppDto) | (GetApplicationDtoV3 & GetIntegrationAppDto);
 
 // V2 applications carry `odsInstanceIds`; V3 applications carry `dataStoreIds`
 // for the same concept. Centralized here so every consumer probes the field

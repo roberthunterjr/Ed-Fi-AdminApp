@@ -13,7 +13,7 @@ export const UtmGlobalPage = () => {
   const userTeamMembership = useQuery(
     userTeamMembershipQueries.getOne({
       id: params.userTeamMembershipId,
-    })
+    }),
   ).data;
   const { edit } = useSearchParamsObject() as { edit?: boolean };
   const actions = useUtmActionsGlobal(userTeamMembership);

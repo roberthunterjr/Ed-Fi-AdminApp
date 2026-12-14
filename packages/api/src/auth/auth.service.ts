@@ -14,7 +14,7 @@ import { InjectEntityManager, InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, IsNull, Not, Repository, TreeRepository } from 'typeorm';
 import * as jose from 'jose';
 import { type ProtectedHeaderParameters, type JWTPayload } from 'jose';
-import { Issuer } from 'openid-client';
+import * as oidcClient from 'openid-client';
 import { CacheService } from '../app/cache.module';
 import {
   cacheAccordingToPrivileges,
@@ -25,6 +25,28 @@ import {
   initializeSbEnvironmentPrivilegeCache,
 } from './authorization/helpers';
 import config from 'config';
+
+/**
+ * MSSQL query-builder `IN (:...x)` needs real array parameters (a comma-joined string is bound
+ * as one nvarchar and fails to convert to int). SQL Server also caps a statement at 2,100
+ * parameters and the queries below expand the same list twice, so ids are sent in batches of
+ * this size (at most ~1,000 parameters per statement) and the results merged.
+ */
+const MSSQL_ID_BATCH_SIZE = 500;
+
+/**
+ * Ids are identity values, so -1 never matches a row; it stands in for an empty list because
+ * an empty array would render invalid `IN ()`.
+ */
+const NO_MATCH_IDS = [-1];
+
+const chunkIds = (ids: number[], size = MSSQL_ID_BATCH_SIZE) => {
+  const chunks: number[][] = [];
+  for (let i = 0; i < ids.length; i += size) {
+    chunks.push(ids.slice(i, i + size));
+  }
+  return chunks;
+};
 
 @Injectable()
 export class AuthService {
@@ -46,7 +68,7 @@ export class AuthService {
     private utmRepo: Repository<UserTeamMembership>,
     @InjectEntityManager()
     private entityManager: EntityManager,
-    @Inject(CacheService) private cacheManager: CacheService
+    @Inject(CacheService) private cacheManager: CacheService,
   ) {
     this.edorgsTreeRepository = this.entityManager.getTreeRepository(Edorg);
   }
@@ -60,7 +82,7 @@ export class AuthService {
   async getUserPrivileges(
     userId: number,
     /** Optionally look up a team membership, if one exists, whose privileges will be added to the Set */
-    teamId?: number
+    teamId?: number,
   ) {
     const privileges = new Set<PrivilegeCode>();
 
@@ -261,7 +283,7 @@ export class AuthService {
           }
           edfiTenantPrivileges.set(
             o.edfiTenant.id,
-            new Set([...edfiTenantPrivileges.get(o.edfiTenant.id), ...o.role.privilegeIds])
+            new Set([...edfiTenantPrivileges.get(o.edfiTenant.id), ...o.role.privilegeIds]),
           );
           allEdfiTenants.set(o.edfiTenant.id, o.edfiTenant);
         } else if (o.ods) {
@@ -275,7 +297,7 @@ export class AuthService {
         } else if (o.integrationProvider) {
           integrationProviderPrivileges.set(
             o.integrationProvider.id,
-            new Set(o.role?.privilegeIds ?? [])
+            new Set(o.role?.privilegeIds ?? []),
           );
         }
       });
@@ -307,34 +329,48 @@ export class AuthService {
     const allEdfiTenantIds = [...allEdfiTenants.keys()];
 
     const dbSpecificEdOrgQuery = {
-      mssql: () => {
-        return this.edorgsRepository
-          .createQueryBuilder('edorg')
-          .leftJoin(
-            'edorg_closure',
-            'descendants',
-            'descendants.id_ancestor IN (:edorgs) AND descendants.id_descendant = edorg.id',
-            {
-              edorgs: [...edorgPrivileges.keys()].join(','),
-            }
-          )
-          .leftJoin(
-            'edorg_closure',
-            'ancestors',
-            'ancestors.id_descendant IN (:edorgs) AND ancestors.id_ancestor = edorg.id',
-            {
-              edorgs: [...edorgPrivileges.keys()].join(','),
-            }
-          )
-          .where(
-            `descendants.id_ancestor IS NOT NULL OR
+      mssql: async () => {
+        const queryBatch = (edorgs: number[], odss: number[]) =>
+          this.edorgsRepository
+            .createQueryBuilder('edorg')
+            .leftJoin(
+              'edorg_closure',
+              'descendants',
+              'descendants.id_ancestor IN (:...edorgs) AND descendants.id_descendant = edorg.id',
+              { edorgs },
+            )
+            .leftJoin(
+              'edorg_closure',
+              'ancestors',
+              'ancestors.id_descendant IN (:...edorgs) AND ancestors.id_ancestor = edorg.id',
+              { edorgs },
+            )
+            .where(
+              `descendants.id_ancestor IS NOT NULL OR
               ancestors.id_descendant IS NOT NULL OR
-              edorg.odsId IN (:odss)`,
-            {
-              odss: ownedOdss.map((o) => o.ods.id).join(','),
-            }
-          )
-          .getMany();
+              edorg.odsId IN (:...odss)`,
+              { odss },
+            )
+            .getMany();
+
+        // The conditions are OR-ed, so the union of per-batch results equals the full query.
+        const batches = [
+          ...chunkIds([...edorgPrivileges.keys()]).map((edorgs) => ({
+            edorgs,
+            odss: NO_MATCH_IDS,
+          })),
+          ...chunkIds(ownedOdss.map((o) => o.ods.id)).map((odss) => ({
+            edorgs: NO_MATCH_IDS,
+            odss,
+          })),
+        ];
+        if (!batches.length) batches.push({ edorgs: NO_MATCH_IDS, odss: NO_MATCH_IDS });
+
+        const edorgsById = new Map<number, Edorg>();
+        for (const { edorgs, odss } of batches) {
+          (await queryBatch(edorgs, odss)).forEach((edorg) => edorgsById.set(edorg.id, edorg));
+        }
+        return [...edorgsById.values()];
       },
       pgsql: () => {
         return this.edorgsRepository
@@ -345,7 +381,7 @@ export class AuthService {
             'descendants.id_ancestor = ANY (:edorgs) AND descendants.id_descendant = edorg.id',
             {
               edorgs: [...edorgPrivileges.keys()],
-            }
+            },
           )
           .leftJoin(
             'edorg_closure',
@@ -353,7 +389,7 @@ export class AuthService {
             'ancestors.id_descendant = ANY (:edorgs) AND ancestors.id_ancestor = edorg.id',
             {
               edorgs: [...edorgPrivileges.keys()],
-            }
+            },
           )
           .where(
             `descendants.id_ancestor IS NOT NULL OR
@@ -362,7 +398,7 @@ export class AuthService {
            edorg.odsId = ANY (:odss)`,
             {
               odss: ownedOdss.map((o) => o.ods.id),
-            }
+            },
           )
           .getMany();
       },
@@ -397,7 +433,7 @@ export class AuthService {
     });
 
     const odssPerEdfiTenant = Object.fromEntries(
-      allEdfiTenantIds.map((edfiTenantId) => [edfiTenantId, [] as Ods[]])
+      allEdfiTenantIds.map((edfiTenantId) => [edfiTenantId, [] as Ods[]]),
     );
     allOdssRaw.forEach((ods) => {
       if (!(ods.edfiTenantId in odssPerEdfiTenant)) {
@@ -445,7 +481,7 @@ export class AuthService {
       initializeEdfiTenantPrivilegeCache(cache, myPrivileges, edfiTenantId);
 
       const upwardPrivileges = new Set(
-        [...myPrivileges].filter((p) => upwardInheritancePrivileges.has(p))
+        [...myPrivileges].filter((p) => upwardInheritancePrivileges.has(p)),
       );
       cacheAccordingToPrivileges({
         cache,
@@ -487,21 +523,28 @@ export class AuthService {
     const edorgIds = new Set(edorgPrivilegesEntries.map(([edorgId]) => edorgId));
 
     const dbSpecificEdOrgClosureQuery = {
-      mssql: () => {
-        const edOrgIdList = [[...edorgIds.values()]].join(',');
-        return this.edorgClosureRepository
-          .createQueryBuilder('edorg_closure')
-          .where('"id_ancestor" <> "id_descendant"')
-          .andWhere('("id_ancestor" IN (:ancestors) OR "id_descendant" IN (:descendants))', {
-            ancestors: edOrgIdList,
-            descendants: edOrgIdList,
-          })
-          .getMany();
+      mssql: async () => {
+        const batches = chunkIds([...edorgIds.values()]);
+        if (!batches.length) batches.push(NO_MATCH_IDS);
+
+        const rowsByEdge = new Map<string, EdOrgClosure>();
+        for (const edOrgIdList of batches) {
+          const rows = await this.edorgClosureRepository
+            .createQueryBuilder('edorg_closure')
+            .where('"id_ancestor" <> "id_descendant"')
+            .andWhere(
+              '("id_ancestor" IN (:...ancestors) OR "id_descendant" IN (:...descendants))',
+              { ancestors: edOrgIdList, descendants: edOrgIdList },
+            )
+            .getMany();
+          rows.forEach((row) => rowsByEdge.set(`${row.id_ancestor}:${row.id_descendant}`, row));
+        }
+        return [...rowsByEdge.values()];
       },
       pgsql: () => {
         return this.entityManager.query(
           'SELECT "id_ancestor", "id_descendant" from "edorg_closure" WHERE "id_ancestor" <> "id_descendant" and ("id_ancestor" = ANY ($1) OR "id_descendant" = ANY ($1))',
-          [[...edorgIds.values()]]
+          [[...edorgIds.values()]],
         );
       },
     };
@@ -573,7 +616,7 @@ export class AuthService {
 
       const ownedPrivileges = new Set(ownership.role?.privileges.map((p) => p?.code) ?? []);
       const appliedPrivileges = new Set(
-        [...ownedPrivileges].filter((p) => upwardInheritancePrivileges.has(p))
+        [...ownedPrivileges].filter((p) => upwardInheritancePrivileges.has(p)),
       );
 
       cacheAccordingToPrivileges({
@@ -616,7 +659,7 @@ export class AuthService {
     Logger.verbose(
       `Team ${teamId} ownership object cached in ${(
         Number(end) - Number(start)
-      ).toLocaleString()}ms`
+      ).toLocaleString()}ms`,
     );
     return cache;
   }
@@ -628,7 +671,7 @@ export class AuthService {
   async reloadTeamOwnershipCache(
     teamId: number,
     /** Load the cache even if it's currently expired, meaning it hasn't been used in 1hr */
-    evenIfInactive = true
+    evenIfInactive = true,
   ) {
     const existingValue: ITeamCache | undefined = this.cacheManager.get(String(teamId));
 
@@ -654,7 +697,7 @@ export class AuthService {
       } catch (error) {
         Logger.error(
           `Database error during team ownership cache construction for team ${teamId}:`,
-          error
+          error,
         );
         // Return null during database failures to indicate the operation failed
         // This will cause authentication to fail gracefully
@@ -664,7 +707,7 @@ export class AuthService {
   }
 
   async verifyBearerJwt(
-    token: string | undefined
+    token: string | undefined,
   ): Promise<{ status: 'success' | 'failure'; data?: JWTPayload; message?: string }> {
     if (token === undefined || token === '') {
       return {
@@ -744,9 +787,20 @@ export class AuthService {
       }
 
       this._jwks = new Promise((resolve) => {
-        Issuer.discover(AUTH0_CONFIG_SECRET.ISSUER)
-          .then((issuer) =>
-            fetch(issuer.metadata.jwks_uri).then((response) =>
+        oidcClient
+          .discovery(
+            new URL(AUTH0_CONFIG_SECRET.ISSUER),
+            AUTH0_CONFIG_SECRET.CLIENT_ID || 'adminapp',
+            AUTH0_CONFIG_SECRET.CLIENT_SECRET
+              ? { client_secret: AUTH0_CONFIG_SECRET.CLIENT_SECRET }
+              : undefined,
+          )
+          .then((issuer) => {
+            const jwksUri = issuer.serverMetadata().jwks_uri;
+            if (!jwksUri) {
+              throw new Error('OIDC issuer metadata does not define jwks_uri');
+            }
+            return fetch(jwksUri).then((response) =>
               response.json().then(async (jwks) => {
                 const out: Record<string, CryptoKey | Uint8Array> = {};
                 for (let i = 0; i < jwks.keys.length; i++) {
@@ -754,13 +808,13 @@ export class AuthService {
                   out[jwk.kid as string] = await jose.importJWK(jwk);
                 }
                 resolve(out);
-              })
-            )
-          )
+              }),
+            );
+          })
           .catch((error) => {
             Logger.error(
               `Error fetching JWKS from ${AUTH0_CONFIG_SECRET.ISSUER}. Check the ISSUER configuration.`,
-              error
+              error,
             );
             resolve({});
           });

@@ -45,7 +45,7 @@ export const useSingleApplicationActions = ({
             ods: '',
           }),
         },
-      }))
+      })),
   );
 
   const resetCreds = applicationQueriesV1.resetCredential({
@@ -65,7 +65,7 @@ export const useSingleApplicationActions = ({
             ods: '',
           }),
         },
-      }))
+      })),
   );
 
   const canView = useAuthorize(
@@ -79,7 +79,7 @@ export const useSingleApplicationActions = ({
           ods: '',
         }),
       },
-    }
+    },
   );
 
   const canDelete = useAuthorize(
@@ -94,7 +94,7 @@ export const useSingleApplicationActions = ({
             ods: '',
           }),
         },
-      }))
+      })),
   );
 
   return application === undefined
@@ -109,7 +109,7 @@ export const useSingleApplicationActions = ({
                 to: `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/applications/${application.id}`,
                 onClick: () =>
                   navigate(
-                    `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/applications/${application.id}`
+                    `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/applications/${application.id}`,
                   ),
               },
             }
@@ -131,10 +131,10 @@ export const useSingleApplicationActions = ({
                           `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/applications/${application?.id}`,
                           {
                             state: result,
-                          }
+                          },
                         );
                       },
-                    }
+                    },
                   );
                 },
                 confirm: true,
@@ -153,7 +153,7 @@ export const useSingleApplicationActions = ({
                 to: `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/applications/${application.id}?edit=true`,
                 onClick: () =>
                   navigate(
-                    `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/applications/${application.id}?edit=true`
+                    `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/applications/${application.id}?edit=true`,
                   ),
               },
             }
@@ -177,7 +177,7 @@ export const useSingleApplicationActions = ({
                           navigate(parentPath);
                         }
                       },
-                    }
+                    },
                   ),
 
                 confirm: true,

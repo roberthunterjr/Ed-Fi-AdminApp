@@ -31,7 +31,7 @@ export class UsersController {
   })
   async findOne(
     @Param('userId', new ParseIntPipe()) userId: number,
-    @Param('teamId', new ParseIntPipe()) teamId: number
+    @Param('teamId', new ParseIntPipe()) teamId: number,
   ) {
     return toGetUserDto(await this.userService.findOne(teamId, +userId));
   }

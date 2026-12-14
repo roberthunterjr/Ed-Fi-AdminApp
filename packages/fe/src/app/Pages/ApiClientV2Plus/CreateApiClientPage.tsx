@@ -18,7 +18,7 @@ import {
 } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { MutateOptions, QueryKey, useQueryClient } from '@tanstack/react-query';
-import { noop } from '@tanstack/react-table';
+import noop from 'lodash/noop';
 import { DefaultValues, Path, useForm } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router';
 import { apiClientQueriesV2 } from '../../api/queries/queries.v7';
@@ -84,7 +84,7 @@ function CreateApiClientForm<
             unknown,
             { entity: W; pathParams: unknown },
             unknown
-          >
+          >,
         ) => Promise<{ id: number }>;
       };
       getAll: (...args: Parameters<typeof apiClientQueriesV2.getAll>) => { queryKey: QueryKey };
@@ -113,7 +113,7 @@ function CreateApiClientForm<
   const goToView = (id: number, options?: { state?: unknown }) => {
     navigate(
       `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/applications/${applicationIdNumber}/apiClients/${id}`,
-      options
+      options,
     );
   };
 
@@ -143,19 +143,17 @@ function CreateApiClientForm<
   const field = (name: keyof PostApiClientFormDtoV2 & keyof PostApiClientFormDtoV3) =>
     name as Path<D>;
   const errorMessage = (
-    name: keyof PostApiClientFormDtoV2 & keyof PostApiClientFormDtoV3
+    name: keyof PostApiClientFormDtoV2 & keyof PostApiClientFormDtoV3,
   ): string | undefined =>
     (errors as Record<string, { message?: unknown } | undefined>)[name]?.message as
-      | string
-      | undefined;
+      string | undefined;
   // Scoped accessors for the one field whose *name* diverges (odsInstanceId vs
   // dataStoreId). field()/errorMessage() cannot cover it: their parameter type
   // is keyof V2 & keyof V3 (the intersection), which excludes a renamed field.
   const odsField = () => props.odsFieldName as Path<D>;
   const odsErrorMessage = (): string | undefined =>
     (errors as Record<string, { message?: unknown } | undefined>)[props.odsFieldName]?.message as
-      | string
-      | undefined;
+      string | undefined;
 
   const selectedOds = watch(odsField()) as number;
   const onSubmit = (data: D) => {
@@ -184,7 +182,7 @@ function CreateApiClientForm<
                 },
                 {
                   applicationId: applicationIdNumber,
-                }
+                },
               ).queryKey,
             });
 
@@ -195,7 +193,7 @@ function CreateApiClientForm<
 
             navigate(navToParentOptions);
           },
-        }
+        },
       )
       .catch(noop);
   };

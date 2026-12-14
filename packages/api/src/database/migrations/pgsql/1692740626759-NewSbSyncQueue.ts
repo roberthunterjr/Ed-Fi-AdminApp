@@ -6,7 +6,7 @@ export class NewSbSyncQueue1692740626759 implements MigrationInterface {
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
-      `INSERT INTO "privilege" (name, description, code) VALUES ('sb-sync-queue:read', 'Read SB sync queue in the global scope.', 'sb-sync-queue:read'), ('sb-sync-queue:archive', 'Archive SB sync queue in the global scope.', 'sb-sync-queue:archive')`
+      `INSERT INTO "privilege" (name, description, code) VALUES ('sb-sync-queue:read', 'Read SB sync queue in the global scope.', 'sb-sync-queue:read'), ('sb-sync-queue:archive', 'Archive SB sync queue in the global scope.', 'sb-sync-queue:archive')`,
     );
 
     const archiveExists = await hasPgbossArchive(queryRunner);
@@ -67,7 +67,7 @@ where name = 'sbe-sync'
           'VIEW',
           'sb_sync_queue',
           'select "id",\n       "name",\n       "priority",\n       "data",\n       "state",\n       "retrylimit",\n       "retrycount",\n       "retrydelay",\n       "retrybackoff",\n       "startafter",\n       "startedon",\n       "singletonkey",\n       "singletonon",\n       "expirein",\n       "createdon",\n       "completedon",\n       "keepuntil",\n       "on_complete",\n       "output",\n       "archivedon"\nfrom pgboss.archive\nwhere name = \'sbe-sync\'\nunion all\nselect "id",\n       "name",\n       "priority",\n       "data",\n       "state",\n       "retrylimit",\n       "retrycount",\n       "retrydelay",\n       "retrybackoff",\n       "startafter",\n       "startedon",\n       "singletonkey",\n       "singletonon",\n       "expirein",\n       "createdon",\n       "completedon",\n       "keepuntil",\n       "on_complete",\n       "output",\n       null "archivedon"\nfrom pgboss.job\nwhere name = \'sbe-sync\'',
-        ]
+        ],
       );
     } else {
       // v12 branch: pg-boss v10+ snake_case schema — pgboss.archive no longer exists
@@ -102,19 +102,19 @@ where name = 'sbe-sync'
           'VIEW',
           'sb_sync_queue',
           'select "id",\n       "name",\n       "priority",\n       "data",\n       "state",\n       retry_limit as "retrylimit",\n       retry_count as "retrycount",\n       retry_delay as "retrydelay",\n       retry_backoff as "retrybackoff",\n       start_after as "startafter",\n       started_on as "startedon",\n       singleton_key as "singletonkey",\n       singleton_on as "singletonon",\n       expire_seconds as "expirein",\n       created_on as "createdon",\n       completed_on as "completedon",\n       keep_until as "keepuntil",\n       null as "on_complete",\n       "output",\n       null as "archivedon"\nfrom pgboss.job\nwhere name = \'sbe-sync\'',
-        ]
+        ],
       );
     }
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
-      `DELETE FROM "privilege" WHERE "code" in ('sb-sync-queue:read', 'sb-sync-queue:archive')`
+      `DELETE FROM "privilege" WHERE "code" in ('sb-sync-queue:read', 'sb-sync-queue:archive')`,
     );
 
     await queryRunner.query(
       `DELETE FROM "typeorm_metadata" WHERE "type" = $1 AND "name" = $2 AND "schema" = $3`,
-      ['VIEW', 'sb_sync_queue', 'public']
+      ['VIEW', 'sb_sync_queue', 'public'],
     );
     await queryRunner.query(`DROP VIEW "sb_sync_queue"`);
   }

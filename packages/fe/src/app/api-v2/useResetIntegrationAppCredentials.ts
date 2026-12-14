@@ -14,7 +14,7 @@ export const useResetIntegrationAppCredentials = () => {
       integrationProviderId: number;
     }) => {
       const response = await apiClient.put(
-        `teams/${teamId}/integration-providers/${integrationProviderId}/integration-apps/${integrationAppId}/reset-credentials?shouldGetOneTimeShareLink=true`
+        `teams/${teamId}/integration-providers/${integrationProviderId}/integration-apps/${integrationAppId}/reset-credentials?shouldGetOneTimeShareLink=true`,
       );
       return response as ApplicationYopassResponseDto;
     },

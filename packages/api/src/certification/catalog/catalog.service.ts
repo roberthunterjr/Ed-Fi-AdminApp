@@ -4,12 +4,16 @@ import { DataSource, Repository } from 'typeorm';
 import * as fs from 'fs';
 import * as path from 'path';
 import {
-  AreaCatalog,
+  DomainCatalog,
   CatalogVersion,
   ScenarioCatalog,
   StepCatalog,
   StepParameterCatalog,
 } from '@edanalytics/models-server';
+import { CertModel } from '@edanalytics/models';
+import { CertificationCollection } from '../artifact/artifact.service';
+import { parseInputParams, parseQueryParams } from '../runner/bru-params';
+import { ScenarioConfig, ScenarioConfigError, readScenarioConfig } from './scenario-config';
 
 interface ParsedParam {
   name: string;
@@ -19,9 +23,13 @@ interface ParsedParam {
 
 interface ParsedStep {
   stepName: string;
+  fileName: string;
   displayName: string | null;
   seq: number;
   stepType: string;
+  isOptional: boolean;
+  pathGroup: string | null;
+  pathChoice: number | null;
   params: ParsedParam[];
 }
 
@@ -29,10 +37,14 @@ interface ParsedScenario {
   name: string;
   displayName: string | null;
   displayOrder: number;
+  pathGroup: string | null;
+  pathChoice: number | null;
+  needs: ScenarioConfig['needs'] | null;
+  provides: string[] | null;
   steps: ParsedStep[];
 }
 
-interface ParsedArea {
+interface ParsedDomain {
   name: string;
   displayName: string | null;
   displayOrder: number;
@@ -51,37 +63,55 @@ export class CatalogService {
   constructor(
     @InjectRepository(CatalogVersion)
     private readonly catalogVersionRepo: Repository<CatalogVersion>,
-    private readonly dataSource: DataSource
+    private readonly dataSource: DataSource,
   ) {}
 
   /**
-   * Scans each versioned subdirectory under `sisRoot` (e.g. v4/, v5/) and syncs
-   * catalog tables when no matching row exists for (artifactVersion, dataStandardVersion).
+   * Scans each versioned subdirectory (e.g. v4/, v5/) of every collection and syncs
+   * catalog tables when no matching row exists for (certificationType, artifactVersion, dataStandardVersion).
+   * Returns the collections and versions it had to skip, e.g. ['MTSS v5'].
    */
-  async sync(artifactVersion: string | undefined, sisRoot: string): Promise<void> {
+  async sync(
+    artifactVersion: string | undefined,
+    collections: CertificationCollection[],
+  ): Promise<string[]> {
     if (!artifactVersion) {
       this.logger.warn('Artifact version not set; skipping catalog sync');
-      return;
+      return [];
     }
 
-    if (!fs.existsSync(sisRoot)) {
-      this.logger.warn(`SIS root not found: ${sisRoot}; skipping catalog sync`);
-      return;
-    }
+    const skipped: string[] = [];
+    for (const { certificationType, root } of collections) {
+      if (!fs.existsSync(root)) {
+        this.logger.warn(`${certificationType} root not found: ${root}; skipping catalog sync`);
+        skipped.push(certificationType);
+        continue;
+      }
 
-    const versionDirs = fs
-      .readdirSync(sisRoot, { withFileTypes: true })
-      .filter((d) => d.isDirectory() && /^v\d+/.test(d.name))
-      .map((d) => d.name)
-      .sort();
+      const versionDirs = fs
+        .readdirSync(root, { withFileTypes: true })
+        .filter((d) => d.isDirectory() && /^v\d+/.test(d.name))
+        .map((d) => d.name)
+        .sort();
 
-    for (const dataStandardVersion of versionDirs) {
-      await this.syncVersion(
-        artifactVersion,
-        dataStandardVersion,
-        path.join(sisRoot, dataStandardVersion)
-      );
+      for (const dataStandardVersion of versionDirs) {
+        try {
+          await this.syncVersion(
+            artifactVersion,
+            certificationType,
+            dataStandardVersion,
+            path.join(root, dataStandardVersion),
+          );
+        } catch (error) {
+          if (!(error instanceof ScenarioConfigError)) throw error;
+          this.logger.error(
+            `Catalog sync failed for ${certificationType} ${artifactVersion}/${dataStandardVersion}: ${error.message}`,
+          );
+          skipped.push(`${certificationType} ${dataStandardVersion}`);
+        }
+      }
     }
+    return skipped;
   }
 
   // ---------------------------------------------------------------------------
@@ -90,36 +120,44 @@ export class CatalogService {
 
   private async syncVersion(
     artifactVersion: string,
+    certificationType: CertModel,
     dataStandardVersion: string,
-    versionRoot: string
+    versionRoot: string,
   ): Promise<void> {
     const existing = await this.catalogVersionRepo.findOne({
-      where: { artifactVersion, dataStandardVersion },
+      where: { certificationType, artifactVersion, dataStandardVersion },
     });
 
     if (existing) {
       this.logger.log(
-        `Catalog already synced for ${artifactVersion}/${dataStandardVersion}, skipping`
+        `Catalog already synced for ${certificationType} ${artifactVersion}/${dataStandardVersion}, skipping`,
       );
       return;
     }
 
-    this.logger.log(`Syncing catalog for ${artifactVersion}/${dataStandardVersion}...`);
-    const areas = this.parseAreas(versionRoot);
+    this.logger.log(
+      `Syncing ${certificationType} catalog for ${artifactVersion}/${dataStandardVersion}...`,
+    );
+    const domains = this.parseDomains(versionRoot);
+    this.warnOnUnmatchedNames(`${certificationType} ${dataStandardVersion}`, domains);
 
     await this.dataSource.transaction(async (manager) => {
-      // Deactivate all currently active versions for this data standard
       await manager
         .createQueryBuilder()
         .update(CatalogVersion)
         .set({ isActive: false })
-        .where('dataStandardVersion = :dsv AND isActive = :isActive', {
-          dsv: dataStandardVersion,
-          isActive: true,
-        })
+        .where(
+          'dataStandardVersion = :dsv AND certificationType = :certificationType AND isActive = :isActive',
+          {
+            dsv: dataStandardVersion,
+            certificationType,
+            isActive: true,
+          },
+        )
         .execute();
 
       const catalogVersion = manager.create(CatalogVersion, {
+        certificationType,
         artifactVersion,
         dataStandardVersion,
         importedAt: new Date(),
@@ -127,22 +165,26 @@ export class CatalogService {
       });
       await manager.save(CatalogVersion, catalogVersion);
 
-      for (const area of areas) {
-        const areaCatalog = manager.create(AreaCatalog, {
+      for (const domain of domains) {
+        const domainCatalog = manager.create(DomainCatalog, {
           catalogVersionId: catalogVersion.catalogVersionId,
-          name: area.name,
-          displayName: area.displayName,
-          displayOrder: area.displayOrder,
+          name: domain.name,
+          displayName: domain.displayName,
+          displayOrder: domain.displayOrder,
           isEnabled: true,
         });
-        await manager.save(AreaCatalog, areaCatalog);
+        await manager.save(DomainCatalog, domainCatalog);
 
-        for (const scenario of area.scenarios) {
+        for (const scenario of domain.scenarios) {
           const scenarioCatalog = manager.create(ScenarioCatalog, {
-            areaId: areaCatalog.areaId,
+            domainId: domainCatalog.domainId,
             name: scenario.name,
             displayName: scenario.displayName,
             displayOrder: scenario.displayOrder,
+            pathGroup: scenario.pathGroup,
+            pathChoice: scenario.pathChoice,
+            needs: scenario.needs,
+            provides: scenario.provides,
             isEnabled: true,
           });
           await manager.save(ScenarioCatalog, scenarioCatalog);
@@ -151,9 +193,13 @@ export class CatalogService {
             const stepCatalog = manager.create(StepCatalog, {
               scenarioId: scenarioCatalog.scenarioId,
               stepName: step.stepName,
+              fileName: step.fileName,
               displayName: step.displayName,
               stepType: step.stepType,
               displayOrder: step.seq,
+              isOptional: step.isOptional,
+              pathGroup: step.pathGroup,
+              pathChoice: step.pathChoice,
               isEnabled: true,
             });
             await manager.save(StepCatalog, stepCatalog);
@@ -165,7 +211,7 @@ export class CatalogService {
                   type: param.type,
                   name: param.name,
                   description: param.description,
-                })
+                }),
               );
             }
           }
@@ -174,7 +220,7 @@ export class CatalogService {
     });
 
     this.logger.log(
-      `Catalog sync complete for ${artifactVersion}/${dataStandardVersion}: ${areas.length} areas`
+      `Catalog sync complete for ${certificationType} ${artifactVersion}/${dataStandardVersion}: ${domains.length} domains`,
     );
   }
 
@@ -182,45 +228,53 @@ export class CatalogService {
   // Private — Bruno artifact parsing
   // ---------------------------------------------------------------------------
 
-  private parseAreas(versionRoot: string): ParsedArea[] {
+  private parseDomains(versionRoot: string): ParsedDomain[] {
     return fs
       .readdirSync(versionRoot, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name)
       .sort()
-      .map((areaName, areaIdx) => {
-        const meta = this.parseMeta(path.join(versionRoot, areaName, 'folder.bru'));
+      .map((domainName, domainIdx) => {
+        const meta = this.parseMeta(path.join(versionRoot, domainName, 'folder.bru'));
         return {
-          name: areaName,
+          name: domainName,
           displayName: meta.name,
-          displayOrder: meta.seq ?? areaIdx + 1,
-          scenarios: this.parseScenarios(path.join(versionRoot, areaName)),
+          displayOrder: meta.seq ?? domainIdx + 1,
+          scenarios: this.parseScenarios(path.join(versionRoot, domainName)),
         };
       });
   }
 
-  private parseScenarios(areaPath: string): ParsedScenario[] {
+  private parseScenarios(domainPath: string): ParsedScenario[] {
     return fs
-      .readdirSync(areaPath, { withFileTypes: true })
+      .readdirSync(domainPath, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name)
       .sort()
       .map((scenarioName, scenarioIdx) => {
-        const scenarioPath = path.join(areaPath, scenarioName);
+        const scenarioPath = path.join(domainPath, scenarioName);
         const meta = this.parseMeta(path.join(scenarioPath, 'folder.bru'));
         const stepTypeMap = this.parseStepTypeMap(path.join(scenarioPath, 'folder.bru'));
+        const config = readScenarioConfig(scenarioPath);
+        const steps = this.parseSteps(scenarioPath, stepTypeMap, config);
+        this.warnOnUnmatchedConfigSteps(scenarioPath, config, steps);
         return {
           name: scenarioName,
           displayName: meta.name,
           displayOrder: meta.seq ?? scenarioIdx + 1,
-          steps: this.parseSteps(scenarioPath, stepTypeMap),
+          pathGroup: config.path?.group ?? null,
+          pathChoice: config.path?.choice ?? null,
+          needs: config.needs.length ? config.needs : null,
+          provides: config.provides.length ? config.provides : null,
+          steps,
         };
       });
   }
 
   private parseSteps(
     scenarioPath: string,
-    stepTypeMap: Record<number, string> | null
+    stepTypeMap: Record<number, string> | null,
+    config: ScenarioConfig,
   ): ParsedStep[] {
     return fs
       .readdirSync(scenarioPath)
@@ -236,11 +290,53 @@ export class CatalogService {
         return {
           stepName: metaName,
           displayName: metaName,
+          fileName: stepFile,
           seq,
           stepType,
+          isOptional: config.steps[stepFile]?.optional ?? false,
+          pathGroup: config.steps[stepFile]?.path?.group ?? null,
+          pathChoice: config.steps[stepFile]?.path?.choice ?? null,
           params: this.extractParams(content, stepType),
         };
       });
+  }
+
+  private warnOnUnmatchedConfigSteps(
+    scenarioPath: string,
+    config: ScenarioConfig,
+    steps: ParsedStep[],
+  ): void {
+    const fileNames = new Set(steps.map((step) => step.fileName));
+    for (const configured of Object.keys(config.steps)) {
+      if (!fileNames.has(configured)) {
+        this.logger.warn(
+          `scenario.config.json in ${scenarioPath} references unknown step: ${configured}`,
+        );
+      }
+    }
+  }
+
+  // A need or step path that matches nothing is ignored, so its step would run without waiting.
+  private warnOnUnmatchedNames(catalog: string, domains: ParsedDomain[]): void {
+    const scenarios = domains.flatMap((domain) => domain.scenarios);
+    const names = new Set(scenarios.map((scenario) => scenario.name));
+    const pathGroups = new Set(scenarios.flatMap((scenario) => scenario.pathGroup ?? []));
+    for (const scenario of scenarios) {
+      for (const need of scenario.needs ?? []) {
+        if (!names.has(need.scenario)) {
+          this.logger.warn(
+            `${catalog}: scenario "${scenario.name}" needs unknown scenario "${need.scenario}"`,
+          );
+        }
+      }
+      for (const step of scenario.steps) {
+        if (step.pathGroup !== null && !pathGroups.has(step.pathGroup)) {
+          this.logger.warn(
+            `${catalog}: step "${step.fileName}" of scenario "${scenario.name}" is on path group "${step.pathGroup}", which no scenario declares`,
+          );
+        }
+      }
+    }
   }
 
   private parseMeta(folderBruPath: string): BruMeta {
@@ -265,7 +361,7 @@ export class CatalogService {
     if (!docsMatch) return null;
     const map: Record<number, string> = {};
     for (const [, seq, type] of docsMatch[1].matchAll(
-      /^\s*(\d+)\.\s*__(CREATE|UPDATE|DELETE)__/gm
+      /^\s*(\d+)\.\s*__(CREATE|UPDATE|DELETE)__/gm,
     )) {
       map[parseInt(seq, 10)] = type;
     }
@@ -287,54 +383,16 @@ export class CatalogService {
     ];
   }
 
-  private extractQueryParamsBlock(bruContent: string): string | null {
-    const startMatch = /^params:query\s*\{/m.exec(bruContent);
-    if (!startMatch) return null;
-
-    const startBraceIndex = startMatch.index + startMatch[0].lastIndexOf('{');
-    let depth = 1;
-
-    for (let i = startBraceIndex + 1; i < bruContent.length; i++) {
-      const ch = bruContent[i];
-      if (ch === '{') depth++;
-      if (ch === '}') depth--;
-
-      if (depth === 0) {
-        return bruContent.slice(startBraceIndex + 1, i);
-      }
-    }
-
-    return null;
-  }
-
   /**
    * `input` params — lines in `params:query` with `[ENTER ...]` values.
    * These are filled in directly by the user.
    */
   private extractInputParams(bruContent: string): ParsedParam[] {
-    const paramsBlock = this.extractQueryParamsBlock(bruContent);
-    if (!paramsBlock) return [];
-
-    const params: ParsedParam[] = [];
-    for (const line of paramsBlock.split('\n')) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('#')) continue;
-      const colonIdx = trimmed.indexOf(':');
-      if (colonIdx === -1) continue;
-
-      const name = trimmed.slice(0, colonIdx).trim();
-      const value = trimmed.slice(colonIdx + 1).trim();
-
-      if (/^\[ENTER/i.test(value)) {
-        const description =
-          value
-            .replace(/^\[ENTER[\s_]*/i, '')
-            .replace(/]$/, '')
-            .trim() || null;
-        params.push({ name, type: 'input', description });
-      }
-    }
-    return params;
+    return parseInputParams(bruContent).map(({ name, description }) => ({
+      name,
+      type: 'input',
+      description,
+    }));
   }
 
   /**
@@ -343,29 +401,13 @@ export class CatalogService {
    * from a prior step result and injects the encoded value.
    */
   private extractContextParams(bruContent: string): ParsedParam[] {
-    const paramsBlock = this.extractQueryParamsBlock(bruContent);
-    if (!paramsBlock) return [];
-
-    const params: ParsedParam[] = [];
-    for (const line of paramsBlock.split('\n')) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('#')) continue;
-      const colonIdx = trimmed.indexOf(':');
-      if (colonIdx === -1) continue;
-
-      const name = trimmed.slice(0, colonIdx).trim();
-      const value = trimmed.slice(colonIdx + 1).trim();
-
-      if (/^\{\{/.test(value)) {
-        const varName = value.replace(/^\{\{|\}\}$/g, '').trim();
-        params.push({
-          name,
-          type: 'context',
-          description: `Resolved from Bruno context variable: ${varName}`,
-        });
-      }
-    }
-    return params;
+    return parseQueryParams(bruContent)
+      .filter(({ value }) => value.startsWith('{{'))
+      .map(({ name, value }) => ({
+        name,
+        type: 'context',
+        description: `Resolved from Bruno context variable: ${value.replace(/^\{\{|\}\}$/g, '').trim()}`,
+      }));
   }
 
   /**

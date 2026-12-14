@@ -8,7 +8,11 @@ import {
   isFormValidationError,
 } from './form-err-from-validator';
 
-function makeValidationError(property: string, constraintKey: string, message: string): ValidationError {
+function makeValidationError(
+  property: string,
+  constraintKey: string,
+  message: string,
+): ValidationError {
   const err = new ValidationError();
   err.property = property;
   err.constraints = { [constraintKey]: message };
@@ -20,7 +24,10 @@ describe('formErrFromValidator', () => {
   it('converts a single validation error to FieldErrors', () => {
     const errors = [makeValidationError('username', 'isNotEmpty', 'Username is required')];
     const result = formErrFromValidator(errors);
-    expect(result['username']).toMatchObject({ type: 'isNotEmpty', message: 'Username is required' });
+    expect(result['username']).toMatchObject({
+      type: 'isNotEmpty',
+      message: 'Username is required',
+    });
   });
 
   it('converts multiple errors', () => {
@@ -64,7 +71,7 @@ describe('formValidationResult', () => {
   it('creates field errors from an array of field/message objects', () => {
     const result = formValidationResult(
       { field: 'username', message: 'Required' },
-      { field: 'email', message: 'Invalid' }
+      { field: 'email', message: 'Invalid' },
     );
     expect(result['username']).toMatchObject({ message: 'Required' });
     expect(result['email']).toMatchObject({ message: 'Invalid' });
@@ -96,7 +103,11 @@ describe('isExplicitStatusResponse', () => {
 
   it('returns true for a ValidationError response', () => {
     expect(
-      isExplicitStatusResponse({ type: 'ValidationError', title: 'Invalid submission.', data: { errors: {} } })
+      isExplicitStatusResponse({
+        type: 'ValidationError',
+        title: 'Invalid submission.',
+        data: { errors: {} },
+      }),
     ).toBe(true);
   });
 

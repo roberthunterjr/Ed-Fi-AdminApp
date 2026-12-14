@@ -10,7 +10,7 @@ export const MachineUsersTable = () => {
   const roles = useQuery(roleQueries.getAll({}));
 
   const machineUsers = Object.values(users?.data || {}).filter(
-    (user) => user.userType === 'machine'
+    (user) => user.userType === 'machine',
   );
 
   return (

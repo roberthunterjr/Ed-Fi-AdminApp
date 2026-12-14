@@ -7,7 +7,7 @@ import { globalUtmAuthConfig, useAuthorize } from '../../helpers';
 import { mutationErrCallback } from '../../helpers/mutationErrCallback';
 
 export const useUtmActionsGlobal = (
-  userTeamMembership: GetUserTeamMembershipDto | undefined
+  userTeamMembership: GetUserTeamMembershipDto | undefined,
 ): ActionsType => {
   const navigate = useNavigate();
   const popBanner = usePopBanner();
@@ -56,7 +56,7 @@ export const useUtmActionsGlobal = (
                     {
                       ...mutationErrCallback({ popGlobalBanner: popBanner }),
                       onSuccess: () => navigate(`/user-team-memberships`),
-                    }
+                    },
                   ),
                 confirm: true,
               },

@@ -1,4 +1,9 @@
-import { OneTimeShareCredentials, PageActions, PageContentCard, PageTemplate } from '@edanalytics/common-ui';
+import {
+  OneTimeShareCredentials,
+  PageActions,
+  PageContentCard,
+  PageTemplate,
+} from '@edanalytics/common-ui';
 import omit from 'lodash/omit';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useParams } from 'react-router';
@@ -42,7 +47,7 @@ export const ApplicationPageTitle = () => {
       id: params.applicationId,
       edfiTenant: edfiTenant,
       teamId: teamId,
-    })
+    }),
   ).data;
 
   return <>{application?.displayName || 'Application'}</>;
@@ -61,13 +66,13 @@ export const ApplicationPageContent = () => {
       id: params.applicationId,
       edfiTenant: edfiTenant,
       teamId: teamId,
-    })
+    }),
   ).data;
   const claimsets = useQuery(
     claimsetQueriesV1.getAll({
       edfiTenant: edfiTenant,
       teamId: teamId,
-    })
+    }),
   );
   const claimsetsByName = Object.values(claimsets.data ?? {}).reduce<
     Record<string, GetClaimsetDto>
@@ -102,7 +107,7 @@ export const ApplicationPageActions = () => {
       id: params.applicationId,
       edfiTenant: edfiTenant,
       teamId: teamId,
-    })
+    }),
   ).data;
 
   const actions = useSingleApplicationActions({

@@ -38,12 +38,10 @@ export class AggregateErrorFilter implements ExceptionFilter {
 
     // Handle HttpException separately and delegate to NestJS default handling
     if (exception instanceof HttpException) {
-    const httpException = exception as HttpException;
-    response
-      .status(httpException.getStatus())
-      .json(httpException.getResponse());
-    return;
-  }
+      const httpException = exception as HttpException;
+      response.status(httpException.getStatus()).json(httpException.getResponse());
+      return;
+    }
 
     // Handle other errors
     if (exception instanceof Error) {
@@ -58,7 +56,7 @@ export class AggregateErrorFilter implements ExceptionFilter {
   private handleAggregateError(
     error: AggregateErrorLike,
     response: Response,
-    request: Request
+    request: Request,
   ): void {
     const errorAnalysis = AggregateErrorHandler.handle(error);
     const allMessages = AggregateErrorHandler.extractAllMessages(error);
@@ -68,12 +66,10 @@ export class AggregateErrorFilter implements ExceptionFilter {
     } else {
       // Log non-database AggregateErrors in full detail
       this.logger.error(
-        `Non-database AggregateError on ${request.method} ${request.url}: ${errorAnalysis.safeMessage}`
+        `Non-database AggregateError on ${request.method} ${request.url}: ${errorAnalysis.safeMessage}`,
       );
 
-      this.logger.error(
-        `AggregateError contains ${error.errors.length} individual errors:`
-      );
+      this.logger.error(`AggregateError contains ${error.errors.length} individual errors:`);
 
       allMessages.forEach((msg, index) => {
         this.logger.error(`  [${index + 1}] ${msg}`);
@@ -85,7 +81,8 @@ export class AggregateErrorFilter implements ExceptionFilter {
       response.status(HttpStatus.SERVICE_UNAVAILABLE).json({
         statusCode: HttpStatus.SERVICE_UNAVAILABLE,
         error: 'Service Temporarily Unavailable',
-        message: 'The database service is temporarily unavailable. Please try again in a few moments.',
+        message:
+          'The database service is temporarily unavailable. Please try again in a few moments.',
         timestamp: new Date().toISOString(),
         path: request.url,
       });
@@ -104,7 +101,7 @@ export class AggregateErrorFilter implements ExceptionFilter {
   private handleDatabaseRelatedError(
     error: AggregateErrorLike,
     request: Request,
-    allMessages: string[]
+    allMessages: string[],
   ): void {
     const now = Date.now();
     this.databaseErrorCount++;
@@ -112,12 +109,10 @@ export class AggregateErrorFilter implements ExceptionFilter {
     // Log detailed information only for the first few errors
     if (this.databaseErrorCount <= this.DETAILED_LOG_LIMIT) {
       this.logger.warn(
-        `Database AggregateError #${this.databaseErrorCount} on ${request.method} ${request.url}`
+        `Database AggregateError #${this.databaseErrorCount} on ${request.method} ${request.url}`,
       );
 
-      this.logger.debug(
-        `AggregateError contains ${error.errors.length} individual errors:`
-      );
+      this.logger.debug(`AggregateError contains ${error.errors.length} individual errors:`);
 
       allMessages.forEach((msg, index) => {
         this.logger.debug(`  [${index + 1}] ${msg}`);
@@ -128,7 +123,7 @@ export class AggregateErrorFilter implements ExceptionFilter {
     if (now - this.lastDatabaseErrorLog > this.LOG_INTERVAL_MS) {
       if (this.databaseErrorCount > this.DETAILED_LOG_LIMIT) {
         this.logger.warn(
-          `Database connection issues ongoing - ${this.databaseErrorCount} total errors in last ${this.LOG_INTERVAL_MS / 1000}s (detailed logging suppressed to reduce noise)`
+          `Database connection issues ongoing - ${this.databaseErrorCount} total errors in last ${this.LOG_INTERVAL_MS / 1000}s (detailed logging suppressed to reduce noise)`,
         );
       }
 
@@ -138,11 +133,7 @@ export class AggregateErrorFilter implements ExceptionFilter {
     }
   }
 
-  private handleRegularError(
-    error: Error,
-    response: Response,
-    request: Request
-  ): void {
+  private handleRegularError(error: Error, response: Response, request: Request): void {
     const errorAnalysis = AggregateErrorHandler.handle(error);
 
     if (errorAnalysis.isDatabaseRelated) {
@@ -152,14 +143,14 @@ export class AggregateErrorFilter implements ExceptionFilter {
 
       if (this.databaseErrorCount <= this.DETAILED_LOG_LIMIT) {
         this.logger.warn(
-          `Database error #${this.databaseErrorCount} on ${request.method} ${request.url}: ${error.message}`
+          `Database error #${this.databaseErrorCount} on ${request.method} ${request.url}: ${error.message}`,
         );
       }
 
       if (now - this.lastDatabaseErrorLog > this.LOG_INTERVAL_MS) {
         if (this.databaseErrorCount > this.DETAILED_LOG_LIMIT) {
           this.logger.warn(
-            `Database connection issues ongoing - ${this.databaseErrorCount} total errors in last ${this.LOG_INTERVAL_MS / 1000}s`
+            `Database connection issues ongoing - ${this.databaseErrorCount} total errors in last ${this.LOG_INTERVAL_MS / 1000}s`,
           );
         }
         this.lastDatabaseErrorLog = now;
@@ -167,17 +158,15 @@ export class AggregateErrorFilter implements ExceptionFilter {
       }
     } else {
       // Log non-database errors in full detail
-      this.logger.error(
-        `Error on ${request.method} ${request.url}: ${error.message}`,
-        error.stack
-      );
+      this.logger.error(`Error on ${request.method} ${request.url}: ${error.message}`, error.stack);
     }
 
     if (errorAnalysis.isDatabaseRelated) {
       response.status(HttpStatus.SERVICE_UNAVAILABLE).json({
         statusCode: HttpStatus.SERVICE_UNAVAILABLE,
         error: 'Service Temporarily Unavailable',
-        message: 'The database service is temporarily unavailable. Please try again in a few moments.',
+        message:
+          'The database service is temporarily unavailable. Please try again in a few moments.',
         timestamp: new Date().toISOString(),
         path: request.url,
       });
@@ -192,14 +181,8 @@ export class AggregateErrorFilter implements ExceptionFilter {
     }
   }
 
-  private handleUnknownError(
-    error: unknown,
-    response: Response,
-    request: Request
-  ): void {
-    this.logger.error(
-      `Unknown error on ${request.method} ${request.url}: ${String(error)}`
-    );
+  private handleUnknownError(error: unknown, response: Response, request: Request): void {
+    this.logger.error(`Unknown error on ${request.method} ${request.url}: ${String(error)}`);
 
     response.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,

@@ -44,10 +44,7 @@ import axios, { isAxiosError } from 'axios';
 import NodeCache from 'node-cache';
 import { CustomHttpException } from '../../../../utils';
 import { adminApiLoginStatusMsgs } from '../../adminApiLoginFailureMsgs';
-import {
-  pollJobStatus,
-  triggerEdOrgRefresh,
-} from '../admin-api-refresh-poll.util';
+import { pollJobStatus, triggerEdOrgRefresh } from '../admin-api-refresh-poll.util';
 import { resolveTenantNames } from '../../../../utils/api-metadata-utils';
 import { mergeResourceClaimsV3 } from './resource-claims-merge.v3';
 
@@ -306,7 +303,7 @@ export class AdminApiServiceV3 {
     return client;
   }
 
-   /**
+  /**
    * Get an authenticated API client for a specific environment.
    * For multi-tenant environments, uses the first available tenant's credentials
    * and includes the tenant header so environment-level endpoints (e.g. EdOrg refresh,
@@ -329,7 +326,11 @@ export class AdminApiServiceV3 {
     return this.getAdminApiClientUsingEnv(sbEnvironment, undefined, tenantName);
   }
 
-  private getAdminApiClientUsingEnv(environment: SbEnvironment, notJustData?: boolean, tenantName?: string) {
+  private getAdminApiClientUsingEnv(
+    environment: SbEnvironment,
+    notJustData?: boolean,
+    tenantName?: string,
+  ) {
     const client = this.initializeApiClient(environment, notJustData);
     client.interceptors.request.use(async (config) => {
       const tokenKey = tenantName
@@ -345,7 +346,7 @@ export class AdminApiServiceV3 {
               title: adminApiLoginStatusMsgs[adminLogin.status],
               type: 'Error',
             },
-            500
+            500,
           );
         }
         token = this.adminApiTokens.get(tokenKey);
@@ -408,10 +409,7 @@ export class AdminApiServiceV3 {
   ) {
     return toGetApplicationDtoV3(
       await this.getAdminApiClient(edfiTenant)
-        .put<GetApplicationDtoV3, GetApplicationDtoV3>(
-          `applications/${applicationId}`,
-          application,
-        )
+        .put<GetApplicationDtoV3, GetApplicationDtoV3>(`applications/${applicationId}`, application)
         .catch((err) => {
           this.logger.error(
             `Error updating application ${applicationId} for tenant ${edfiTenant.id}: ${err}`,
@@ -552,21 +550,23 @@ export class AdminApiServiceV3 {
   // DTO would drop `claimSetName` and break re-serialization.
   private async fetchClaimset(edfiTenant: EdfiTenant, claimSetId: number) {
     const safeClaimSetId = this.sanitizeClaimSetId(claimSetId);
-    return this.getAdminApiClient(edfiTenant)
-      // sanitizeClaimSetId already guarantees a positive integer (throws
-      // otherwise), so path-traversal/host-redirect via this segment is not
-      // actually reachable; encodeURIComponent is added on top so static
-      // analysis (CodeQL js/request-forgery) recognizes the URL segment as
-      // sanitized, since it doesn't model the custom integer check above.
-      .get<ClaimsetSingleWireDtoV3, ClaimsetSingleWireDtoV3>(
-        `claimSets/${encodeURIComponent(safeClaimSetId)}`,
-      )
-      .catch((err) => {
-        this.logger.error(
-          `Error getting claimset ${safeClaimSetId} for tenant ${edfiTenant.id}: ${err}`,
-        );
-        throw err;
-      });
+    return (
+      this.getAdminApiClient(edfiTenant)
+        // sanitizeClaimSetId already guarantees a positive integer (throws
+        // otherwise), so path-traversal/host-redirect via this segment is not
+        // actually reachable; encodeURIComponent is added on top so static
+        // analysis (CodeQL js/request-forgery) recognizes the URL segment as
+        // sanitized, since it doesn't model the custom integer check above.
+        .get<ClaimsetSingleWireDtoV3, ClaimsetSingleWireDtoV3>(
+          `claimSets/${encodeURIComponent(safeClaimSetId)}`,
+        )
+        .catch((err) => {
+          this.logger.error(
+            `Error getting claimset ${safeClaimSetId} for tenant ${edfiTenant.id}: ${err}`,
+          );
+          throw err;
+        })
+    );
   }
 
   // The plain single-endpoint fetch, without the AC-439 resourceClaims
@@ -695,8 +695,14 @@ export class AdminApiServiceV3 {
     );
   }
 
+  /** Admin API answers datastore create/delete with `202 { jobId, message }`; absent for older Admin API builds. */
+  private readJobId(body: unknown): string | undefined {
+    const jobId = (body as { jobId?: unknown } | null | undefined)?.jobId;
+    return typeof jobId === 'string' && jobId.length > 0 ? jobId : undefined;
+  }
+
   async postInstance(edfiTenant: EdfiTenant, instance: PostInstanceDtoV3) {
-    const { headers } = await this.getAdminApiClient(edfiTenant, true)
+    const { headers, data } = await this.getAdminApiClient(edfiTenant, true)
       .post('dataStores/manage', instance)
       .catch((err) => {
         this.logger.error(`Error creating instance for tenant ${edfiTenant.id}: ${err}`);
@@ -706,23 +712,25 @@ export class AdminApiServiceV3 {
     const match = typeof location === 'string' ? location.match(/\d+$/) : null;
     if (!match) {
       this.logger.error(
-        `Error creating instance for tenant ${edfiTenant.id}: missing/invalid Location header (${String(location)})`
+        `Error creating instance for tenant ${edfiTenant.id}: missing/invalid Location header (${String(location)})`,
       );
-      throw new Error('Admin API did not return a Location header containing the created instance id.');
+      throw new Error(
+        'Admin API did not return a Location header containing the created instance id.',
+      );
     }
-    return { id: Number(match[0]) };
+    return { id: Number(match[0]), jobId: this.readJobId(data) };
   }
 
   async deleteInstance(edfiTenant: EdfiTenant, instanceManageId: number) {
-    await this.getAdminApiClient(edfiTenant, true)
+    const { data } = await this.getAdminApiClient(edfiTenant, true)
       .delete(`dataStores/manage/${instanceManageId}`)
       .catch((err) => {
         this.logger.error(
-          `Error deleting instance ${instanceManageId} for tenant ${edfiTenant.id}: ${err}`
+          `Error deleting instance ${instanceManageId} for tenant ${edfiTenant.id}: ${err}`,
         );
         throw err;
       });
-    return undefined;
+    return { jobId: this.readJobId(data) };
   }
 
   //
@@ -857,7 +865,7 @@ export class AdminApiServiceV3 {
       this.getAdminApiClientForEnvironment(sbEnvironment),
       'dataStores/edOrgs/refresh',
       this.logger,
-      sbEnvironment.name
+      sbEnvironment.name,
     );
   }
 
@@ -870,13 +878,13 @@ export class AdminApiServiceV3 {
    */
   async pollJobStatus(
     sbEnvironment: SbEnvironment,
-    jobId: string
+    jobId: string,
   ): Promise<'completed' | 'failed' | 'timeout'> {
     return pollJobStatus(
       this.getAdminApiClientForEnvironment(sbEnvironment),
       jobId,
       this.logger,
-      sbEnvironment.name
+      sbEnvironment.name,
     );
   }
 
@@ -995,18 +1003,20 @@ export class AdminApiServiceV3 {
                     databaseTemplate: instance.databaseTemplate ?? null,
                     databaseName: instance.databaseName ?? null,
                     edOrgs:
-                      instance.educationOrganizations?.map((edOrg: AdminApiEducationOrganization) => {
-                        const educationOrg: EducationOrganizationDto = {
-                          instanceId: instance.id, // Use ODS instance ID
-                          instanceName: instance.name, // Use ODS instance name
-                          educationOrganizationId: edOrg.educationOrganizationId,
-                          nameOfInstitution: edOrg.nameOfInstitution,
-                          shortNameOfInstitution: edOrg.shortNameOfInstitution,
-                          discriminator: edOrg.discriminator,
-                          parentId: edOrg.parentId,
-                        };
-                        return educationOrg;
-                      }) || [],
+                      instance.educationOrganizations?.map(
+                        (edOrg: AdminApiEducationOrganization) => {
+                          const educationOrg: EducationOrganizationDto = {
+                            instanceId: instance.id, // Use ODS instance ID
+                            instanceName: instance.name, // Use ODS instance name
+                            educationOrganizationId: edOrg.educationOrganizationId,
+                            nameOfInstitution: edOrg.nameOfInstitution,
+                            shortNameOfInstitution: edOrg.shortNameOfInstitution,
+                            discriminator: edOrg.discriminator,
+                            parentId: edOrg.parentId,
+                          };
+                          return educationOrg;
+                        },
+                      ) || [],
                   };
                   return odsInstance;
                 }) || [],

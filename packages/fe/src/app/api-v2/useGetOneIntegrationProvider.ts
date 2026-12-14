@@ -20,7 +20,7 @@ export function useGetOneIntegrationProvider({ queryArgs, queryKey, ...rest }: P
     queryFn: async () => {
       if (teamId) {
         return await apiClient.get(
-          `teams/${teamId}/integration-providers/${integrationProviderId}`
+          `teams/${teamId}/integration-providers/${integrationProviderId}`,
         );
       }
 

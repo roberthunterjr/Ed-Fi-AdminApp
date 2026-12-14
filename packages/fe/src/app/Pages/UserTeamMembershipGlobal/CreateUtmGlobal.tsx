@@ -10,7 +10,7 @@ import {
 import { PageTemplate } from '@edanalytics/common-ui';
 import { PostUserTeamMembershipDto, RoleType } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { noop } from '@tanstack/react-table';
+import noop from 'lodash/noop';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
@@ -45,7 +45,7 @@ export const CreateUtmGlobal = () => {
     resolver,
     defaultValues: Object.assign(
       new PostUserTeamMembershipDto(),
-      useSearchParamsObject(getDefaults)
+      useSearchParamsObject(getDefaults),
     ),
   });
   return (
@@ -59,9 +59,9 @@ export const CreateUtmGlobal = () => {
                 {
                   onSuccess: (result) => goToView(result.id),
                   ...mutationErrCallback({ setFormError: setError, popGlobalBanner: popBanner }),
-                }
+                },
               )
-              .catch(noop)
+              .catch(noop),
           )}
         >
           <FormControl w="form-width" isInvalid={!!errors.teamId}>

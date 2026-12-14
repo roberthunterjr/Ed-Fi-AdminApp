@@ -3,121 +3,146 @@
 // The Ed-Fi Alliance licenses this file to you under the Apache License, Version 2.0.
 // See the LICENSE and NOTICES files in the project root for more information.
 
-import { Page, expect } from '@playwright/test'
+import { Page, expect } from '@playwright/test';
+import {
+  API_FETCH_TIMEOUT_MS,
+  API_WRITE_TIMEOUT_MS,
+  UI_RENDER_TIMEOUT_MS,
+  clickNavLink,
+} from './support';
 
 class TeamsPage {
-  private readonly teamsOption
-  private readonly createNewButton
-  private readonly teamNameInput
-  private readonly saveButton
-  private readonly cancelButton
-  private readonly teamNameSection
-  private readonly ownershipsSection
-  private readonly membershipsSection
-  private readonly teamsTable
-  private readonly yesButton
-  private readonly noButton
-  private readonly scopeMainScreen
-  private readonly membershipForm
-  private readonly resourseOwnsershipForm
-  private createdTeamName: string | null = null
-  private originalTeamName: string | null = null
-  private updatedTeamName: string | null = null
+  private readonly teamsOption;
+  private readonly createNewButton;
+  private readonly teamNameInput;
+  private readonly saveButton;
+  private readonly cancelButton;
+  private readonly teamNameSection;
+  private readonly ownershipsSection;
+  private readonly membershipsSection;
+  private readonly teamsTable;
+  private readonly yesButton;
+  private readonly noButton;
+  private readonly scopeMainScreen;
+  private readonly membershipForm;
+  private readonly resourseOwnsershipForm;
+  private createdTeamName: string | null = null;
+  private originalTeamName: string | null = null;
+  private updatedTeamName: string | null = null;
 
   constructor(private readonly page: Page) {
-    this.teamsOption = this.page.locator('a[title="Teams"]')
-    this.createNewButton = this.page.locator('a[title="Create new team."]')
-    this.teamNameInput = this.page.locator('input[name="name"]')
-    this.saveButton = this.page.locator('button:has-text("Save")')
-    this.cancelButton = this.page.locator('button:has-text("Cancel")')
-    this.teamNameSection = this.page.locator('div').filter({ hasText: /^NameSample Team$/ }).first()
-    this.ownershipsSection = this.page.getByText('Add resourceOwnershipsMore')
-    this.membershipsSection = this.page.getByText('Add userUser membershipsMore')
-    this.teamsTable = this.page.locator('tbody')
-    this.yesButton = this.page.locator('button:has-text("Yes")')
-    this.noButton = this.page.locator('button:has-text("No")')
-    this.scopeMainScreen = this.page.locator('.page-content-card')
-    this.membershipForm = this.page.locator('div').filter({ hasText: /^Create new team membership$/ })
-    this.resourseOwnsershipForm = page.locator('div').filter({ hasText: /^Grant new resource ownership$/ })
+    this.teamsOption = this.page.locator('a[title="Teams"]');
+    this.createNewButton = this.page.locator('a[title="Create new team."]');
+    this.teamNameInput = this.page.locator('input[name="name"]');
+    this.saveButton = this.page.locator('button:has-text("Save")');
+    this.cancelButton = this.page.locator('button:has-text("Cancel")');
+    this.teamNameSection = this.page
+      .locator('div')
+      .filter({ hasText: /^NameSample Team$/ })
+      .first();
+    this.ownershipsSection = this.page.getByText('Add resourceOwnershipsMore');
+    this.membershipsSection = this.page.getByText('Add userUser membershipsMore');
+    this.teamsTable = this.page.locator('tbody');
+    this.yesButton = this.page.locator('button:has-text("Yes")');
+    this.noButton = this.page.locator('button:has-text("No")');
+    this.scopeMainScreen = this.page.locator('.page-content-card');
+    this.membershipForm = this.page
+      .locator('div')
+      .filter({ hasText: /^Create new team membership$/ });
+    this.resourseOwnsershipForm = page
+      .locator('div')
+      .filter({ hasText: /^Grant new resource ownership$/ });
   }
 
   async clickTeamsOption() {
-    await this.teamsOption.click()
+    await clickNavLink(this.page, this.teamsOption, /\/adminapp\/teams\/?$/);
+    // The URL changes before the list renders, and the team detail page it replaces has two
+    // tbody elements. A strict mode violation is not retried, so assert on something only the
+    // list has before any step touches the table.
+    await expect(this.createNewButton).toBeVisible({ timeout: UI_RENDER_TIMEOUT_MS });
   }
 
   async clickCreateNewButton() {
-    await this.createNewButton.click()
+    await this.createNewButton.click();
   }
 
   async fillRequiredFields() {
-    this.createdTeamName = this.generateTeamName('Sample Team')
-    await this.teamNameInput.fill(this.createdTeamName, {timeout: 500})
+    this.createdTeamName = this.generateTeamName('Sample Team');
+    await this.teamNameInput.fill(this.createdTeamName);
   }
 
   async fillTeamName(name: string) {
-    this.createdTeamName = name
-    await this.teamNameInput.fill(name, {timeout: 500})
+    this.createdTeamName = name;
+    await this.teamNameInput.fill(name);
   }
 
   async clickSaveButton() {
-    await this.saveButton.click()
-    await this.page.waitForLoadState('networkidle')
+    await this.saveButton.click();
+    // Wait for the redirect to the team's detail page, not just for the form to close: the
+    // form unmounts before the app navigates, and a nav click in that gap gets overridden by
+    // the late redirect (leaving the next step on the detail page's two tbody elements).
+    await expect(this.page).toHaveURL(/\/teams\/\d+\/?$/, { timeout: API_WRITE_TIMEOUT_MS });
   }
 
   async clickCancelButton() {
-    await this.cancelButton.click()
+    await this.cancelButton.click();
   }
 
   async clickOptionFromThreeDots(optionName: string) {
-    const firstRow = this.page.locator('tbody td span').first()
-    const firstRowName = this.page.locator('tbody tr').first().locator('a[title="Go to team"]').first()
-    if (await firstRowName.isVisible().catch(() => false)) {
-      this.originalTeamName = (await firstRowName.textContent())?.trim() ?? null
+    const firstRow = this.page.locator('tbody td span').first();
+    const firstRowName = this.page
+      .locator('tbody tr')
+      .first()
+      .locator('a[title="Go to team"]')
+      .first();
+    await expect(firstRow).toBeVisible({ timeout: API_FETCH_TIMEOUT_MS });
+    if (await firstRowName.isVisible()) {
+      this.originalTeamName = (await firstRowName.textContent())?.trim() ?? null;
     }
-    await firstRow.hover()
+    await firstRow.hover();
 
     switch (optionName.trim().toLowerCase()) {
       case 'assume team scope':
-        await this.page.getByRole('link', { name: 'Assume'}).click()
-        break
+        await this.page.getByRole('link', { name: 'Assume' }).click();
+        break;
       case 'add existing user to':
-        await this.page.getByRole('link', { name: 'Add user'}).click()
-        break
+        await this.page.getByRole('link', { name: 'Add user' }).click();
+        break;
       case 'give new resource ownership':
-        await this.page.getByRole('link', { name: 'Add resource'}).click()
-        break
+        await this.page.getByRole('link', { name: 'Add resource' }).click();
+        break;
       case 'view':
-        await this.page.getByRole('button', { name: 'more' }).click()
-        await this.page.getByRole('menuitem', { name: 'View' }).click()
-        break
+        await this.page.getByRole('button', { name: 'more' }).click();
+        await this.page.getByRole('menuitem', { name: 'View' }).click();
+        break;
       case 'edit':
-        await this.page.getByRole('button', { name: 'more' }).click()
-        await this.page.getByRole('menuitem', { name: 'Edit' }).click()
-        break
+        await this.page.getByRole('button', { name: 'more' }).click();
+        await this.page.getByRole('menuitem', { name: 'Edit' }).click();
+        break;
       case 'delete':
-        await this.page.getByRole('button', { name: 'more' }).click()
-        await this.page.getByRole('menuitem', { name: 'Delete' }).click()
-        break
+        await this.page.getByRole('button', { name: 'more' }).click();
+        await this.page.getByRole('menuitem', { name: 'Delete' }).click();
+        break;
       default:
-        throw new Error(`Unsupported option name: ${optionName}`)
+        throw new Error(`Unsupported option name: ${optionName}`);
     }
   }
 
   async setNewTeamName() {
-    this.updatedTeamName = this.generateTeamName('TeamUpdated')
-    await this.teamNameInput.fill(this.updatedTeamName, {timeout: 500})
+    this.updatedTeamName = this.generateTeamName('TeamUpdated');
+    await this.teamNameInput.fill(this.updatedTeamName);
   }
 
   async clickPopupButton(optionName: string) {
     switch (optionName.trim().toLowerCase()) {
       case 'yes':
-        await this.yesButton.click()
-        break
+        await this.yesButton.click();
+        break;
       case 'no':
-        await this.noButton.click()
-        break
+        await this.noButton.click();
+        break;
       default:
-        throw new Error(`Unsupported option name: ${optionName}`)
+        throw new Error(`Unsupported option name: ${optionName}`);
     }
   }
 
@@ -127,14 +152,14 @@ class TeamsPage {
   }
 
   async newTeamShouldNotBeCreated() {
-    await expect(this.teamsTable).toBeVisible()
+    await expect(this.teamsTable).toBeVisible();
     if (this.createdTeamName) {
-      await expect(this.teamsTable).not.toContainText(this.createdTeamName)
+      await expect(this.teamsTable).not.toContainText(this.createdTeamName);
     }
   }
 
   async homeScopePageShouldBeLoaded() {
-      await expect(this.scopeMainScreen).toBeVisible();
+    await expect(this.scopeMainScreen).toBeVisible();
   }
 
   async teamMembershipFormShouldBeLoaded() {
@@ -146,48 +171,48 @@ class TeamsPage {
   }
 
   async teamNameShouldBeUpdated() {
-    await this.teamsOption.click()
-    await expect(this.teamsTable).toBeVisible()
+    await this.clickTeamsOption();
+    await expect(this.teamsTable).toBeVisible();
     if (this.originalTeamName) {
-      await expect(this.teamsTable).not.toContainText(this.originalTeamName)
+      await expect(this.teamsTable).not.toContainText(this.originalTeamName);
     }
     if (this.updatedTeamName) {
-      await expect(this.teamsTable).toContainText(this.updatedTeamName)
+      await expect(this.teamsTable).toContainText(this.updatedTeamName);
     }
   }
 
   async teamNameShouldNotBeChanged() {
-    await this.teamsOption.click()
-    await expect(this.teamsTable).toBeVisible()
+    await this.clickTeamsOption();
+    await expect(this.teamsTable).toBeVisible();
     if (this.originalTeamName) {
-      await expect(this.teamsTable).toContainText(this.originalTeamName)
+      await expect(this.teamsTable).toContainText(this.originalTeamName);
     }
     if (this.updatedTeamName) {
-      await expect(this.teamsTable).not.toContainText(this.updatedTeamName)
+      await expect(this.teamsTable).not.toContainText(this.updatedTeamName);
     }
   }
 
   async teamShouldBeRemoved() {
-    await expect(this.teamsTable).toBeVisible()
-    const teamName = this.updatedTeamName ?? this.originalTeamName ?? this.createdTeamName
+    await expect(this.teamsTable).toBeVisible();
+    const teamName = this.updatedTeamName ?? this.originalTeamName ?? this.createdTeamName;
     if (teamName) {
-      await expect(this.teamsTable).not.toContainText(teamName)
+      await expect(this.teamsTable).not.toContainText(teamName);
     }
   }
 
   async teamShouldNotBeRemoved() {
-    await expect(this.teamsTable).toBeVisible()
-    const teamName = this.originalTeamName ?? this.updatedTeamName ?? this.createdTeamName
+    await expect(this.teamsTable).toBeVisible();
+    const teamName = this.originalTeamName ?? this.updatedTeamName ?? this.createdTeamName;
     if (teamName) {
-      await expect(this.teamsTable).toContainText(teamName)
+      await expect(this.teamsTable).toContainText(teamName);
     }
   }
 
   private generateTeamName(prefix: string): string {
-    const now = Date.now()
-    const rand = Math.floor(Math.random() * 10000)
-    return `${prefix}-${now}-${rand}`
+    const now = Date.now();
+    const rand = Math.floor(Math.random() * 10000);
+    return `${prefix}-${now}-${rand}`;
   }
 }
 
-export default TeamsPage
+export default TeamsPage;

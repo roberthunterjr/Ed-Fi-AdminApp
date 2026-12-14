@@ -5,7 +5,7 @@ jest.mock('../../helpers', () => ({
 }));
 
 jest.mock('../../../config/config', () => ({
-  config: { showRequestCertification: false, apiUrl: '/api' },
+  config: { apiUrl: '/api' },
 }));
 
 jest.mock('kebab-case', () => (str: string) => str);

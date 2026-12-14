@@ -6,7 +6,7 @@ import { EntityManager } from 'typeorm';
 export class AppService {
   constructor(
     @InjectEntityManager()
-    private readonly entityManager: EntityManager
+    private readonly entityManager: EntityManager,
   ) {}
 
   onApplicationShutdown() {

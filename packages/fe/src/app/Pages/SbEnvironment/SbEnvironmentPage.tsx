@@ -23,7 +23,7 @@ export const SbEnvironmentPage = () => {
     sbEnvironmentQueries.getOne({
       id: params.sbEnvironmentId,
       teamId,
-    })
+    }),
   ).data;
 
   const actions = {};

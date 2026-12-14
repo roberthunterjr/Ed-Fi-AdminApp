@@ -6,6 +6,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTeamEdfiTenantNavContextLoaded } from '../../helpers';
 import { odsQueries, instancesV2 } from '../../api';
 import { MAX_ODS_NAME_LENGTH } from '@edanalytics/models';
+import { popSyncBanner } from '../../helpers/popSyncBanner';
+import { mutationErrCallback } from '../../helpers/mutationErrCallback';
 
 jest.mock('@edanalytics/common-ui', () => ({
   PageTemplate: ({ children }: { children: React.ReactNode }) => children,
@@ -54,6 +56,8 @@ jest.mock('../../helpers', () => {
   };
 });
 
+jest.mock('../../helpers/popSyncBanner', () => ({ popSyncBanner: jest.fn() }));
+
 jest.mock('../../helpers/mutationErrCallback', () => ({
   mutationErrCallback: jest.fn(() => ({})),
 }));
@@ -83,7 +87,7 @@ const getFormElement = () => {
 /** Depth-first search of a rendered element tree for the first node matching `predicate`. */
 const findElement = (
   node: unknown,
-  predicate: (el: React.ReactElement) => boolean
+  predicate: (el: React.ReactElement) => boolean,
 ): React.ReactElement | undefined => {
   if (Array.isArray(node)) {
     for (const child of node) {
@@ -107,10 +111,8 @@ const getNameFormControl = (): React.ReactElement => {
   const controls = getFormElement().props.children as React.ReactElement[];
   const nameControl = controls.find(
     (control) =>
-      findElement(
-        control,
-        (el) => (el.props as { children?: unknown }).children === 'Name'
-      ) !== undefined
+      findElement(control, (el) => (el.props as { children?: unknown }).children === 'Name') !==
+      undefined,
   );
 
   if (!nameControl) throw new Error('Could not find the FormControl labelled "Name"');
@@ -127,7 +129,12 @@ const getCounter = () =>
 const counterText = (counter: React.ReactElement | undefined) =>
   ((counter?.props as { children?: unknown[] })?.children ?? []).join('');
 
-const setup = (startingBlocks: boolean, formData: Record<string, unknown>) => {
+const setup = (
+  startingBlocks: boolean,
+  formData: Record<string, unknown>,
+  instanceResult: Record<string, unknown> = { id: 202 },
+  version?: string,
+) => {
   mockUseNavigate.mockReturnValue(navSpy);
   mockUseQueryClient.mockReturnValue({ invalidateQueries: invalidateQueriesSpy });
   mockUseTeamEdfiTenantNavContextLoaded.mockReturnValue({
@@ -135,13 +142,14 @@ const setup = (startingBlocks: boolean, formData: Record<string, unknown>) => {
     sbEnvironmentId: 2,
     edfiTenantId: 3,
     edfiTenant: { id: 3 },
-    sbEnvironment: { startingBlocks },
+    sbEnvironment: { startingBlocks, version },
   });
 
   mockUseForm.mockReturnValue({
     register: jest.fn(() => ({})),
     control: {},
-    handleSubmit: (submit: (data: Record<string, unknown>) => Promise<void>) => () => submit(formData),
+    handleSubmit: (submit: (data: Record<string, unknown>) => Promise<void>) => () =>
+      submit(formData),
     setError: jest.fn(),
     // Reads from the same formData the submit uses, so the character counter
     // reflects the name under test rather than a constant.
@@ -153,13 +161,13 @@ const setup = (startingBlocks: boolean, formData: Record<string, unknown>) => {
     (_args: unknown, callbacks: { onSuccess?: (result: { id: number }) => void }) => {
       callbacks.onSuccess?.({ id: 101 });
       return Promise.resolve({ id: 101 });
-    }
+    },
   );
   instancesMutateAsync.mockImplementation(
-    (_args: unknown, callbacks: { onSuccess?: (result: { id: number }) => void }) => {
-      callbacks.onSuccess?.({ id: 202 });
-      return Promise.resolve({ id: 202 });
-    }
+    (_args: unknown, callbacks: { onSuccess?: (result: Record<string, unknown>) => void }) => {
+      callbacks.onSuccess?.(instanceResult);
+      return Promise.resolve(instanceResult);
+    },
   );
   mockOdsPost.mockReturnValue({ mutateAsync: odsMutateAsync });
   mockOdsGetAll.mockReturnValue({
@@ -182,13 +190,57 @@ describe('CreateOds', () => {
 
     expect(instancesMutateAsync).toHaveBeenCalledWith(
       { entity: { name: 'ODS One', databaseTemplate: 'Minimal' } },
-      expect.objectContaining({ onSuccess: expect.any(Function) })
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
     expect(odsMutateAsync).not.toHaveBeenCalled();
     expect(invalidateQueriesSpy).toHaveBeenCalledWith({
       queryKey: ['edfi-tenants', '3', 'odss', 'list', 'teams', '1'],
     });
     expect(navSpy).toHaveBeenCalledWith('/parent');
+  });
+
+  it('shows "Data Store creation queued" banner linking to odss/jobs/create/<id> when response has syncQueue', async () => {
+    setup(
+      false,
+      { name: 'Instance One', databaseTemplate: 'Minimal' },
+      { id: 202, syncQueue: { id: 'job-9', state: 'created' } },
+      'v3',
+    );
+
+    await getFormElement().props.onSubmit();
+
+    expect(popSyncBanner).toHaveBeenCalledWith(
+      expect.objectContaining({
+        syncQueue: { id: 'job-9', state: 'created' },
+        linkTo: '/as/1/sb-environments/2/edfi-tenants/3/odss/jobs/create/job-9',
+        subject: 'Data Store creation',
+      }),
+    );
+    expect(navSpy).toHaveBeenCalledWith('/parent');
+  });
+
+  it('shows no banner when response has no syncQueue', async () => {
+    setup(false, { name: 'Instance One', databaseTemplate: 'Minimal' }, { id: 202 });
+
+    await getFormElement().props.onSubmit();
+
+    expect(popSyncBanner).not.toHaveBeenCalled();
+    expect(navSpy).toHaveBeenCalledWith('/parent');
+  });
+
+  it('still shows Admin API name error inline', async () => {
+    setup(false, { name: 'Instance One', databaseTemplate: 'Minimal' });
+    instancesMutateAsync.mockRejectedValue({ message: 'name taken' });
+    const setError = jest.fn();
+    mockUseForm.mockReturnValue({ ...mockUseForm(), setError });
+
+    await getFormElement().props.onSubmit();
+
+    expect(mutationErrCallback).toHaveBeenCalledWith(
+      expect.objectContaining({ setFormError: setError }),
+    );
+    expect(popSyncBanner).not.toHaveBeenCalled();
+    expect(navSpy).not.toHaveBeenCalled();
   });
 
   it('uses ods mutation for startingBlocks', async () => {
@@ -199,7 +251,7 @@ describe('CreateOds', () => {
 
     expect(odsMutateAsync).toHaveBeenCalledWith(
       { entity: { name: 'ODS One', templateName: 'GrandBend' } },
-      expect.objectContaining({ onSuccess: expect.any(Function) })
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
     expect(instancesMutateAsync).not.toHaveBeenCalled();
     expect(navSpy).toHaveBeenCalledWith('/as/1/sb-environments/2/edfi-tenants/3/odss/101');
@@ -225,7 +277,7 @@ describe('CreateOds', () => {
 
     const input = findElement(
       getNameFormControl(),
-      (el) => (el.props as { maxLength?: number }).maxLength !== undefined
+      (el) => (el.props as { maxLength?: number }).maxLength !== undefined,
     );
 
     expect(input?.props).toMatchObject({ maxLength: MAX_ODS_NAME_LENGTH });

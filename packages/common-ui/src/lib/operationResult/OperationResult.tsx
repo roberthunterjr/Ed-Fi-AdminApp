@@ -48,7 +48,7 @@ export const useOperationResultDisclosure = () => {
         failed: [] as any[],
         // succeeded: [] as OperationStatusDto[],
         // failed: [] as OperationStatusDto[],
-      }
+      },
     );
     if (succeeded.length && !failed.length) {
       // Clear messages if all successful
@@ -58,10 +58,10 @@ export const useOperationResultDisclosure = () => {
     const successConfig = totalSuccess
       ? { colorScheme: 'green', time: 7000 }
       : succeeded.length
-      ? { colorScheme: 'yellow', time: 14000 }
-      : failed.length
-      ? { colorScheme: 'red', time: 16000 }
-      : { colorScheme: 'blue', time: 12000 };
+        ? { colorScheme: 'yellow', time: 14000 }
+        : failed.length
+          ? { colorScheme: 'red', time: 16000 }
+          : { colorScheme: 'blue', time: 12000 };
 
     return {
       totalSuccess,

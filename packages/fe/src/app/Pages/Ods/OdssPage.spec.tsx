@@ -6,6 +6,7 @@ import { useAuthorize, useTeamEdfiTenantNavContextLoaded } from '../../helpers';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
 import { mutationErrCallback } from '../../helpers/mutationErrCallback';
 import { GetOdsDto } from '@edanalytics/models';
+import { popSyncBanner } from '../../helpers/popSyncBanner';
 
 jest.mock('@edanalytics/common-ui', () => ({
   Icons: { View: 'ViewIcon', Delete: 'DeleteIcon' },
@@ -61,6 +62,8 @@ jest.mock('../../Layout/FeedbackBanner', () => ({
   usePopBanner: jest.fn(),
 }));
 
+jest.mock('../../helpers/popSyncBanner', () => ({ popSyncBanner: jest.fn() }));
+
 jest.mock('../../helpers/mutationErrCallback', () => ({
   mutationErrCallback: jest.fn(() => ({})),
 }));
@@ -84,7 +87,9 @@ describe('OdssTable', () => {
   const getDeleteAction = () => {
     const tableProps = (OdssTable() as React.ReactElement).props;
     const row = tableProps.data[0];
-    const nameColumn = tableProps.columns.find((column: { accessorKey: string }) => column.accessorKey === 'displayName');
+    const nameColumn = tableProps.columns.find(
+      (column: { accessorKey: string }) => column.accessorKey === 'displayName',
+    );
     const cell = nameColumn.cell({ row: { original: row } });
     const actionElement = (cell.props.children as React.ReactElement[])[1];
     return actionElement.props.actions.Delete;
@@ -124,7 +129,7 @@ describe('OdssTable', () => {
       expect.objectContaining({
         gcTime: 0,
         staleTime: 0,
-      })
+      }),
     );
   });
 
@@ -198,9 +203,35 @@ describe('OdssTable', () => {
 
     expect(instancesMutateAsync).toHaveBeenCalledWith(
       { id: 88 },
-      mutationOptions
+      expect.objectContaining({ ...mutationOptions, onSuccess: expect.any(Function) }),
     );
     expect(odsMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('delete action shows "ODS deletion queued" banner linking to odss/jobs/delete/<id>', () => {
+    getDeleteAction().onClick();
+    const { onSuccess } = instancesMutateAsync.mock.calls[0][1] as {
+      onSuccess: (data: unknown) => void;
+    };
+    onSuccess({ syncQueue: { id: 'job-4', state: 'created' } });
+
+    expect(popSyncBanner).toHaveBeenCalledWith(
+      expect.objectContaining({
+        syncQueue: { id: 'job-4', state: 'created' },
+        linkTo: '/as/1/sb-environments/2/edfi-tenants/3/odss/jobs/delete/job-4',
+        subject: 'ODS deletion',
+      }),
+    );
+  });
+
+  it('shows no banner when the row delete response has no syncQueue', () => {
+    getDeleteAction().onClick();
+    const { onSuccess } = instancesMutateAsync.mock.calls[0][1] as {
+      onSuccess: (data: unknown) => void;
+    };
+    onSuccess(undefined);
+
+    expect(popSyncBanner).not.toHaveBeenCalled();
   });
 
   it('hides row Delete action when delete authorization is denied', () => {
@@ -245,7 +276,9 @@ describe('OdssTable', () => {
     deleteAction.onClick();
 
     expect(setQueryDataSpy).toHaveBeenCalledWith(['odss-list-key'], expect.any(Function));
-    const updateList = setQueryDataSpy.mock.calls[0][1] as (arg: Record<number, GetOdsDto>) => Record<number, GetOdsDto>;
+    const updateList = setQueryDataSpy.mock.calls[0][1] as (
+      arg: Record<number, GetOdsDto>,
+    ) => Record<number, GetOdsDto>;
     const cachedList = {
       5: Object.assign(new GetOdsDto(), {
         id: 5,

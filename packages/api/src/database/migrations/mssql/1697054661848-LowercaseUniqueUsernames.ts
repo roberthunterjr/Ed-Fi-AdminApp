@@ -8,7 +8,7 @@ export class LowercaseUniqueUsernames1697054661848 implements MigrationInterface
     // insensitive string. This is the default situation in MSSQL, therefore
     // there is no need to change the data type.
     await queryRunner.query(
-      `CREATE UNIQUE INDEX "IDX_78a916df40e02a9deb1c4b75ed" ON [user] ([username])`
+      `CREATE UNIQUE INDEX "IDX_78a916df40e02a9deb1c4b75ed" ON [user] ([username])`,
     );
   }
 

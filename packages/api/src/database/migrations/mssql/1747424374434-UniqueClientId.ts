@@ -11,11 +11,11 @@ export class UniqueClientId1747424374434 implements MigrationInterface {
     // PostgreSQL.
     await queryRunner
       .query(
-        `CREATE UNIQUE INDEX [IDX_56f28841fe433cf13f8685f9bc] ON [user] ([clientId]) WHERE [clientId] IS NOT NULL`
+        `CREATE UNIQUE INDEX [IDX_56f28841fe433cf13f8685f9bc] ON [user] ([clientId]) WHERE [clientId] IS NOT NULL`,
       )
       .catch((error) => {
         console.error(
-          '\nError creating UNIQUE index on clientId. Check for existing duplicates.\n'
+          '\nError creating UNIQUE index on clientId. Check for existing duplicates.\n',
         );
         throw error;
       });

@@ -21,7 +21,7 @@ export const TeamPage = () => {
   const team = useQuery(
     teamQueries.getOne({
       id: params.teamId,
-    })
+    }),
   ).data;
   const { edit } = useSearchParamsObject() as { edit?: boolean };
   const allActions = useTeamActions(team);

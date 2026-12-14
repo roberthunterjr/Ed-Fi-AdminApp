@@ -21,7 +21,7 @@ const EdorgBreadcrumb = () => {
       id: params.edorgId,
       teamId,
       edfiTenant,
-    })
+    }),
   );
   return edorg.data?.displayName ?? params.edorgId;
 };

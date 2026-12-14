@@ -35,15 +35,12 @@ export class NotImplementedJobQueueService implements IJobQueueService {
     _queueName: string,
     _cron: string,
     _data: unknown,
-    _options?: ScheduleOptions
+    _options?: ScheduleOptions,
   ): Promise<void> {
     return this.fail();
   }
 
-  work<T = object>(
-    _queueName: string,
-    _handler: (job: Job<T>) => Promise<unknown>
-  ): Promise<void> {
+  work<T = object>(_queueName: string, _handler: (job: Job<T>) => Promise<unknown>): Promise<void> {
     return this.fail();
   }
 

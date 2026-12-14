@@ -37,7 +37,7 @@ const ViewPrivilegeGroup = (props: { heading: string; childs: PrivilegeNest | un
       }
       return acc;
     },
-    { leafChilds: [] as string[], branchChilds: [] as [string, PrivilegeNest][] }
+    { leafChilds: [] as string[], branchChilds: [] as [string, PrivilegeNest][] },
   );
   return (
     <ListItem my={1}>

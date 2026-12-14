@@ -1,8 +1,10 @@
-# Docker Compose Usage
+# Docker Compose Operator Manual
 
 ## About
 
-This directory includes a Docker Compose file for starting a collection of services needed for running and testing Ed-Fi Admin App. It includes deployments of ODS/API 7.3 with Admin API v2 and Admin API v3 topologies, and a deployment of ODS/API 6.2 and Admin API 1.4 in district-specific mode.
+Use this manual to configure, start, monitor, and troubleshoot the local Ed-Fi Admin App
+Compose stack. It includes deployments of ODS/API 7.3 with Admin API v2 and Admin API v3
+topologies, and a deployment of ODS/API 6.2 and Admin API 1.4 in district-specific mode.
 
 ### Containers for Supporting Ed-Fi Admin App
 
@@ -109,6 +111,138 @@ Because this is district-specific mode, and not a multi-tenant application, both
 
 ### Healthchecks
 
+#### Admin App healthcheck
+
+**`GET /api/healthcheck` returns HTTP 200 when healthy and HTTP 503 when unhealthy.**
+The endpoint is public and requires no authentication:
+
+- From inside the API container or a locally running API: `http://localhost:3333/api/healthcheck`.
+- Through the Compose reverse proxy: `https://localhost/adminapp-api/api/healthcheck`.
+
+The reverse proxy also accepts `/api/healthcheck`. Both routes preserve the API's
+health JSON for HTTP 200 and 503. If the proxy cannot reach the API at all, it can
+return a generic service-unavailable response instead of health JSON.
+
+The API uses `DB_ENGINE` and `DB_SECRET_VALUE` from its application configuration
+to select PostgreSQL or SQL Server. See [Database Configuration](#database-configuration).
+There are no separate healthcheck credentials or database-engine settings.
+
+The probe executes `SELECT 1` through the application's configured TypeORM connection
+pool, then releases its query runner. It checks access to the application database,
+including pool availability. It does **not** check every application table, business
+operation, ODS/API instance, Admin API instance, or identity provider.
+
+##### Reading the response
+
+A healthy response has HTTP 200:
+
+```json
+{
+  "status": "healthy",
+  "timestamp": "2026-09-24T12:00:00.000Z",
+  "checks": {
+    "api": { "status": "healthy", "message": "API is responding" },
+    "database": { "status": "healthy", "message": "Database connection successful" }
+  }
+}
+```
+
+A database connection failure, query failure, or response timeout produces HTTP 503:
+
+```json
+{
+  "status": "unhealthy",
+  "timestamp": "2026-09-24T12:00:03.000Z",
+  "checks": {
+    "api": { "status": "healthy", "message": "API is responding" },
+    "database": { "status": "unhealthy", "message": "Database connection failed" }
+  }
+}
+```
+
+`checks.api.status` remains `healthy` when the API can respond, even when the overall
+response is HTTP 503 because the database is unavailable. Use the HTTP status and
+overall `status` for readiness, not the API sub-check alone. An unexpected healthcheck
+error also returns HTTP 503 with the same JSON structure; its database message starts
+with `Health check failed:` and includes only an allowlisted error description
+(for example, `Database login failed`) or `Unknown error`, never the raw driver message.
+
+To inspect status and body in PowerShell 7 through the local reverse proxy:
+
+```powershell
+$response = Invoke-WebRequest -Uri 'https://localhost/adminapp-api/api/healthcheck' -SkipCertificateCheck -SkipHttpErrorCheck -TimeoutSec 10
+$response.StatusCode
+$response.Content | ConvertFrom-Json | ConvertTo-Json -Depth 4
+```
+
+`-SkipHttpErrorCheck` lets you inspect a 503 response instead of raising an HTTP error.
+Use `-SkipCertificateCheck` only with the local development certificate; use normal
+certificate validation for deployed environments.
+
+##### Deadlines and recovery
+
+Each response waits at most three seconds for the database operation, subject to
+normal event-loop scheduling. Set a monitoring client's timeout above this deadline
+to allow for HTTP overhead; the container healthcheck uses a ten-second timeout.
+
+A response timeout does not cancel a query or close the shared pool. The query runner
+is released after its work finishes. Concurrent checks reuse one pending operation,
+including after a response timeout, to avoid accumulating connections. A stalled
+operation can therefore keep subsequent checks unhealthy until it settles; there is
+no driver-independent cancellation or guaranteed recovery time.
+
+After the pending work and cleanup settle, a subsequent request starts a new probe.
+Recovery does not require an API restart when the database/pool becomes usable again
+and the pending work settles. A cleanup rejection is logged separately and does not
+replace a completed query result; cleanup that remains pending is still subject to
+the response deadline.
+
+##### Monitoring and startup behavior
+
+The API image and Compose healthcheck use `curl -f`, so HTTP 503 now makes the probe
+fail for either database engine. They poll every 30 seconds and require three consecutive
+failed checks before marking the container unhealthy, subject to the configured startup grace
+period. The Docker label can therefore lag behind the endpoint's current status.
+
+The frontend's `depends_on: service_healthy` waits for the API's healthy label during
+Compose startup. It does not stop an already-running frontend during a later database
+outage. Docker's unhealthy label alone does not restart the API; `restart:
+unless-stopped` reacts to process exits, not failed healthchecks. Do not use a
+database-readiness failure as an automatic restart trigger without considering the
+effect of restarting every API instance during a database outage.
+
+The UI E2E readiness runner requires consecutive HTTP 200 responses. The API E2E
+workflow also waits for HTTP 200 and fails if its bounded retry loop is exhausted.
+The Bruno healthcheck asserts both HTTP 200 and healthy API/database body fields.
+
+**Compatibility:** older API images returned HTTP 200 even for an unhealthy body.
+When upgrading, update monitors that assume every response is 200 to accept 503 as
+an expected not-ready result. During mixed-version operation, also inspect the body;
+HTTP-only checks against older images can still report false readiness. The JSON
+field structure and normal success/failure messages are unchanged.
+
+##### Logs
+
+Routine requests log at debug. Database connection, query, and cleanup failures log
+at warn with a phase and a sanitized diagnostic. Recognized driver codes include a
+fixed description; the description is a category, not proof of the root cause:
+
+```text
+Database health check connection failed: {"kind":"Error","code":"ELOGIN","description":"Database login failed"}
+Database health check response timeout after 3000 ms
+```
+
+Unknown codes and descriptions are omitted. Aggregate diagnostics include an
+`errorCount`, but not inner messages or nested codes. Unexpected controller errors log
+at error level using the same sanitized format. If inspecting an exception fails,
+the diagnostic is `{"kind":"UninspectableError"}`.
+
+Each timed-out HTTP request logs its own warning. Several warnings can refer to the
+same pending database operation, not separate incidents. For next steps, see
+[Admin App healthcheck failures](#admin-app-healthcheck-failures).
+
+#### ODS/API healthchecks
+
 The services in `edfi-services.yml` share four healthcheck definitions, declared once at
 the top of that file as YAML anchors (the `x-healthcheck-*` keys, which Compose ignores)
 and referenced per service as `healthcheck: *healthcheck-api`. Editing an anchor changes
@@ -129,10 +263,10 @@ happens to use:
 | `*healthcheck-db-socket`   | **Default for PostgreSQL containers.** Every Admin database, and the v6 ODS databases | `pg_isready` over the local socket            |
 | `*healthcheck-db-tcp`      | The six v7 ODS databases (`odsV7-*-db-ods`) only                                      | `pg_isready -h localhost -p ${POSTGRES_PORT}` |
 
-The socket/TCP split among the database containers is historical drift rather than a design
-decision — the v6 and v7 ODS databases are probed differently for no recorded reason. Prefer
-`*healthcheck-db-socket` for anything new; see
-[the AC-520 audit](../docs/design/2026-09-10-ac-520-env-example-audit.md) for the details.
+Socket probes check PostgreSQL locally without a TCP host/port; TCP probes check the
+configured listener. Prefer `*healthcheck-db-socket` for new PostgreSQL containers
+unless the deployment specifically requires a TCP listener check. These probes and
+the ODS/Admin API `/health` endpoints are separate from the Admin App `/api/healthcheck`.
 
 Changes to these anchors are covered by `npm run compose:check`, which fails if a service's
 rendered healthcheck command stops matching `compose-healthchecks.golden` in this directory. After
@@ -160,7 +294,7 @@ To use SQL Server instead of PostgreSQL:
    ```bash
    MSSQL_PORT_EXPOSED=1433
    MSSQL_ACCEPT_EULA=Y
-   MSSQL_SA_PASSWORD=YourStrong!Passw0rd
+   MSSQL_SA_PASSWORD=<your-strong-password>
    MSSQL_IMAGE_TAG=2022-latest
    DB_ENGINE=mssql
    ```
@@ -168,8 +302,10 @@ To use SQL Server instead of PostgreSQL:
    Also switch `DB_SECRET_VALUE` from the PostgreSQL default to the SQL Server variant so the API connects to the SQL Server container:
 
    ```bash
-   DB_SECRET_VALUE={"MSSQL_DB_HOST":"edfiadminapp-mssql","MSSQL_DB_PORT":1433,"MSSQL_DB_USERNAME":"sa","MSSQL_DB_PASSWORD":"YourStrong!Passw0rd","MSSQL_DB_DATABASE":"sbaa"}
+   DB_SECRET_VALUE={"MSSQL_DB_HOST":"edfiadminapp-mssql","MSSQL_DB_PORT":1433,"MSSQL_DB_USERNAME":"sa","MSSQL_DB_PASSWORD":"<your-strong-password>","MSSQL_DB_DATABASE":"sbaa"}
    ```
+
+   Use the same generated password for `MSSQL_SA_PASSWORD` and `MSSQL_DB_PASSWORD`.
 
 2. **Password Requirements**: The `MSSQL_SA_PASSWORD` must meet SQL Server requirements:
 
@@ -186,6 +322,16 @@ To use SQL Server instead of PostgreSQL:
    ./start-services.ps1 -Rebuild -MSSQL
    ```
 
+4. **Switching an existing environment**: the SQL Server container creates the Admin App
+   database only on its **first** start, while its data directory is still empty. If
+   `vol-edfiadminapp-mssql` already exists from an earlier run, the container logs
+   `Creation of db sbaa was requested, but the data directory is not empty, ignoring.`,
+   creates nothing, and the API aborts at startup — see
+   [Admin App database does not exist on SQL Server](#admin-app-database-does-not-exist-on-sql-server).
+
+   Also note `MSSQL_IMAGE_TAG` must be recent enough for the image to honour `MSSQL_DB`;
+   this was verified against `2022-latest` (SQL Server 2022 CU26).
+
 ### Database Management
 
 - **PostgreSQL**: Access via PGAdmin4 at [https://localhost/pgadmin](https://localhost/pgadmin)
@@ -195,6 +341,42 @@ To use SQL Server instead of PostgreSQL:
 
 > [!WARNING]
 > For local usage, best to rely on Docker Desktop. Podman might work, but there are sufficient differences between the two that it is difficult to test and verify.
+
+### Secrets
+
+`compose/.env.example` ships `change-me-...` placeholders for `POSTGRES_PASSWORD`,
+`KEYCLOAK_EDFIADMINAPP_CLIENT_SECRET`, `KEYCLOAK_EDFIADMINAPP_DEV_CLIENT_SECRET`,
+`DB_ENCRYPTION_SECRET_VALUE` and the password inside `DB_SECRET_VALUE`, and an empty
+`SESSION_SECRET_VALUE`. In production the API validates the database password inside
+`DB_SECRET_VALUE`, the encryption key (`DB_ENCRYPTION_SECRET_VALUE`), the session secret and the
+seeded OIDC client secret, and refuses to start if any of them is missing or still a placeholder.
+It does not check `POSTGRES_PASSWORD` or the `KEYCLOAK_EDFIADMINAPP_*_CLIENT_SECRET` values
+directly, but they must be changed too because they have to match the validated ones:
+`POSTGRES_PASSWORD` must equal the database password in `DB_SECRET_VALUE`, and the Keycloak client
+secret feeds the seeded OIDC client secret.
+Run `eng/helpers/initialize-env-file.ps1` to create compose/.env with generated secrets (PostgreSQL), instead of copying the example by hand.
+Replace them before running `docker compose up` (`openssl rand -hex 32` works for the
+encryption key and for PostgreSQL passwords; SQL Server passwords need mixed case, see
+[Password Requirements](#sql-server-mssql)), or run `eng/testing/run-e2e-ui.ps1`,
+which generates them. PostgreSQL only reads the password on first initialization, so changing
+`POSTGRES_PASSWORD` after the database volume was first created has no effect on the existing
+database.
+
+For PostgreSQL passwords use `openssl rand -hex 32` or any other alphanumeric string. For SQL Server
+use a mixed-case alphanumeric password containing uppercase letters, lowercase letters and digits
+(`openssl rand -hex 32` is not enough: it has no uppercase letters; `eng/testing/run-e2e-ui.ps1`
+generates a valid one). Avoid characters
+that are special in URLs and connection strings (`; & # + / = % @ ' "`): the database password is
+placed in connection strings unescaped for PostgreSQL.
+
+> [!WARNING]
+> `docker compose down -v` permanently deletes the PostgreSQL data and every other named volume in
+> the compose project. Use it only for a fresh or disposable database. To keep an existing
+> database, instead change the password inside PostgreSQL
+> (`ALTER USER postgres WITH PASSWORD '...'`) and set the same value in `.env`.
+
+Deployments that ever ran an image built before AC-639 should follow
+[secret rotation](../docs/secret-rotation.md).
 
 ### Start Containers
 
@@ -276,6 +458,20 @@ example:
 > open the downloaded file as a Zip file, then place both `.sql` files in your
 > `SQL_BACKUPS_FOLDER`.
 
+> [!IMPORTANT]
+> The templates must match the Data Standard of the ODS image set in
+> `ODS_API_TAG_7X`. `compose/.env.example` pins the Data Standard 5 image and keeps
+> the Data Standard 6 image digest as a commented line; when you switch to it, use
+> the matching Data Standard 6 templates. `init.sh` runs only once per ODS volume, so
+> after changing the templates or the image, remove the ODS volumes
+> (`vol-odsV7-adminV2-*` and `vol-odsV7-adminV3-*`) and any stale `.sql` file in
+> `SQL_BACKUPS_FOLDER`, otherwise the stack silently stays on the old Data
+> Standard.
+>
+> `TPDM_ENABLED` is `false` in `compose/.env.example` because the Data Standard 5.2
+> templates have no TPDM tables (writes to TPDM-extended resources such as schools
+> fail with 500). Set it to `true` only with templates that include them.
+
 Set the following environment variables:
 
 - **`SQL_BACKUPS_FOLDER`**: host path to a folder containing
@@ -345,10 +541,10 @@ Or alternatively use Admin API: [adminapi-odsinstance.http](./http/adminapi-odsi
 > [!IMPORTANT]
 > The session timeout settings in Keycloak (configured in step 3.1) determine how long a user can remain authenticated without needing to re-login. Configuring these settings to align with your application's express session timeout (set in `main.ts`) ensures consistent authentication behavior.
 
-## Developer Guide
+## Application Access and Setup
 
-See [Ed-Fi Developer's Guide](../docs/ed-fi-development.md) for troubleshooting
-tips, and running the application for local development.
+For running the application outside containers, see the
+[Ed-Fi Developer's Guide](../docs/ed-fi-development.md).
 
 ### Global Setup
 
@@ -357,39 +553,33 @@ If all went well, you can open
 initial user. This will start you in "Global scope" mode for initial
 configuration.
 
-In Global Scope, complete the following setup:
-
-- **Environments** - support AWS and on-premises
-- **Teams** - create a Team, name it whatever you like. More detail to come.
-- **Users** - ignore for now
-- **Team Memberships** - try adding yourself to the new Team, with "Tenant Admin" access.
-- **Roles** - assign all `team.sb-environment.edfi-tenant.profile` privileges to the "Tenant admin" and "Full ownership" roles
-- **Ownerships** - won't be able to do anything until we figure out how to create an Environment outside of AWS.
-- **Sync Queue** - ignore
+Use Global Scope to configure environments, teams, users, memberships, and role
+assignments. Follow the [Admin App system administrator guide](https://docs.ed-fi.org/reference/admin-app-v4/system-administrators/global-administration-tasks)
+for the setup appropriate to your deployment.
 
 ### URLs
 
 These are the default URLs. The last path segment must match your environment variable settings.
 
-| App                                    | URL                                                                          |
-| -------------------------------------- | ---------------------------------------------------------------------------- |
-| Multi-Tenant ODS/API 7.x (v2)          | [https://localhost/odsv7-adminv2-multi-api](https://localhost/odsv7-adminv2-multi-api)             |
-| Multi-tenant Admin API 2.x (v2 mode)   | [https://localhost/odsv7-adminv2-multi-adminapi](https://localhost/odsv7-adminv2-multi-adminapi)   |
-| Single-Tenant ODS/API 7.x (v2)         | [https://localhost/odsv7-adminv2-single-api](https://localhost/odsv7-adminv2-single-api)           |
-| Single-Tenant Admin API 2.x (v2 mode)  | [https://localhost/odsv7-adminv2-single-adminapi](https://localhost/odsv7-adminv2-single-adminapi) |
-| Multi-Tenant ODS/API 7.x (v3)          | [https://localhost/odsv7-adminv3-multi-api](https://localhost/odsv7-adminv3-multi-api)             |
-| Multi-tenant Admin API 2.x (v3 mode)   | [https://localhost/odsv7-adminv3-multi-adminapi](https://localhost/odsv7-adminv3-multi-adminapi)   |
-| Single-Tenant ODS/API 7.x (v3)         | [https://localhost/odsv7-adminv3-single-api](https://localhost/odsv7-adminv3-single-api)           |
-| Single-Tenant Admin API 2.x (v3 mode)  | [https://localhost/odsv7-adminv3-single-adminapi](https://localhost/odsv7-adminv3-single-adminapi) |
-| ODS/API 6.x                            | [https://localhost/v6-api](https://localhost/v6-api)                         |
-| Admin API 2.x in v1 mode               | [https://localhost/v6-adminapi](https://localhost/v6-adminapi)               |
-| Keycloak                               | [https://localhost/auth](https://localhost/auth)                             |
-| Yopass                                 | [http://localhost:8082](http://localhost:8082)                               |
-| PGAdmin4                               | [https://localhost/pgadmin](https://localhost/pgadmin)                       |
-| Admin App API Swagger (container)      | [https://localhost/adminapp-api/api/](https://localhost/adminapp-api/api/)   |
-| Admin App UI (container)               | [https://localhost/adminapp](https://localhost/adminapp)                     |
-| Admin App API Swagger (local)          | [http://localhost:3333/api/](http://localhost:3333/api)                      |
-| Admin App UI (local)                   | [http://localhost:4200](https://localhost:4200)                              |
+| App                                   | URL                                                                                                |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Multi-Tenant ODS/API 7.x (v2)         | [https://localhost/odsv7-adminv2-multi-api](https://localhost/odsv7-adminv2-multi-api)             |
+| Multi-tenant Admin API 2.x (v2 mode)  | [https://localhost/odsv7-adminv2-multi-adminapi](https://localhost/odsv7-adminv2-multi-adminapi)   |
+| Single-Tenant ODS/API 7.x (v2)        | [https://localhost/odsv7-adminv2-single-api](https://localhost/odsv7-adminv2-single-api)           |
+| Single-Tenant Admin API 2.x (v2 mode) | [https://localhost/odsv7-adminv2-single-adminapi](https://localhost/odsv7-adminv2-single-adminapi) |
+| Multi-Tenant ODS/API 7.x (v3)         | [https://localhost/odsv7-adminv3-multi-api](https://localhost/odsv7-adminv3-multi-api)             |
+| Multi-tenant Admin API 2.x (v3 mode)  | [https://localhost/odsv7-adminv3-multi-adminapi](https://localhost/odsv7-adminv3-multi-adminapi)   |
+| Single-Tenant ODS/API 7.x (v3)        | [https://localhost/odsv7-adminv3-single-api](https://localhost/odsv7-adminv3-single-api)           |
+| Single-Tenant Admin API 2.x (v3 mode) | [https://localhost/odsv7-adminv3-single-adminapi](https://localhost/odsv7-adminv3-single-adminapi) |
+| ODS/API 6.x                           | [https://localhost/v6-api](https://localhost/v6-api)                                               |
+| Admin API 2.x in v1 mode              | [https://localhost/v6-adminapi](https://localhost/v6-adminapi)                                     |
+| Keycloak                              | [https://localhost/auth](https://localhost/auth)                                                   |
+| Yopass                                | [http://localhost:8082](http://localhost:8082)                                                     |
+| PGAdmin4                              | [https://localhost/pgadmin](https://localhost/pgadmin)                                             |
+| Admin App API Swagger (container)     | [https://localhost/adminapp-api/api/](https://localhost/adminapp-api/api/)                         |
+| Admin App UI (container)              | [https://localhost/adminapp](https://localhost/adminapp)                                           |
+| Admin App API Swagger (local)         | [http://localhost:3333/api/](http://localhost:3333/api)                                            |
+| Admin App UI (local)                  | [http://localhost:4200](https://localhost:4200)                                                    |
 
 ## Authentication Flows
 
@@ -446,7 +636,7 @@ authentication flow:
    AUTH0_CONFIG_SECRET_VALUE: {
      ISSUER: 'https://localhost/auth/realms/edfi',
      CLIENT_ID: 'edfiadminapp',
-     CLIENT_SECRET: 'big-secret-123',
+     CLIENT_SECRET: '<KEYCLOAK_EDFIADMINAPP_DEV_CLIENT_SECRET from compose/.env>',
      MACHINE_AUDIENCE: 'edfiadminapp-api',
    }
    ```
@@ -495,8 +685,8 @@ tenant.
 > Bruno E2E tooling) because doing so would require a dedicated Entra test
 > tenant with stored credentials rather than an ephemeral local container. The
 > [`idp-entra-setup.ps1`](https://github.com/Ed-Fi-Exchange-OSS/Admin-App-Installation-Scripts/blob/main/windows-install/idp-entra-setup.ps1)
-> script in the Admin-App-Installation-Scripts repo automates the *human
-> login* (delegated OIDC) app registration, but not this app-only/M2M flow —
+> script in the Admin-App-Installation-Scripts repo automates the _human
+> login_ (delegated OIDC) app registration, but not this app-only/M2M flow —
 > it's referenced below only for the general shape of scripting an app
 > registration via Microsoft Graph, not as a drop-in.
 
@@ -574,6 +764,33 @@ use it the same way as the Keycloak machine token in
 
 ## Troubleshooting
 
+### Admin App healthcheck failures
+
+Start by inspecting the response body and the recent API logs:
+
+```powershell
+docker logs --since 10m edfiadminapp-api
+docker inspect --format '{{.State.Health.Status}}' edfiadminapp-api
+```
+
+The inspection command displays only the health label, not container configuration
+or credentials. Review logs locally and redact sensitive information before sharing.
+If the API is running outside Docker, use its process logs instead.
+
+| Symptom                                                                        | Checks and action                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HTTP 503 with `ECONNREFUSED` or `ESOCKET`                                      | Check that the selected database is running and reachable from the API network. Verify the configured host, port, and engine; a database container being healthy does not prove the API can connect to it.                                                                            |
+| HTTP 503 with `ELOGIN` or `28P01`                                              | Verify the application's database login and access to the configured database. Check secret configuration locally; do not paste passwords or connection strings into incident reports.                                                                                                |
+| HTTP 503 with a response-timeout warning                                       | Check database load, locks, network latency, and application pool availability. Repeated polls can share one stalled operation. Allow pending work to settle after restoring the database; escalate persistent stalls rather than repeatedly restarting the API.                      |
+| HTTP 503 while Docker still says healthy                                       | Allow for the probe interval and failure threshold. If it persists, verify the deployed image and active healthcheck command.                                                                                                                                                         |
+| HTTP 200 with an unhealthy body                                                | Verify the deployed API version. Older images retained HTTP 200 on failure; inspect the body until all instances are upgraded.                                                                                                                                                        |
+| SQL Server logs structurally invalid login packets at the healthcheck interval | Verify the API image and `DB_ENGINE`/database host configuration. A PostgreSQL client contacting SQL Server can cause this; the current probe uses the configured TypeORM driver. Other clients can also send invalid packets, so correlate timestamps before attributing the source. |
+| No HTTP response or proxy error                                                | Inspect API startup and proxy routing first. A failure before the API starts listening cannot produce a healthcheck JSON response.                                                                                                                                                    |
+
+If SQL Server is reachable but the application database does not exist, follow
+[Admin App database does not exist on SQL Server](#admin-app-database-does-not-exist-on-sql-server).
+Do not delete database volumes merely to clear an unhealthy healthcheck.
+
 ### `relation "pgboss.job_common" does not exist`
 
 If the `edfiadminapp-api` container fails to start and restart-loops with:
@@ -602,6 +819,48 @@ docker volume rm vol-edfiadminapp-db
 
 After startup, `select version from pgboss.version;` in the `sbaa` database should
 report `31` (or the current pg-boss schema version).
+
+### Admin App database does not exist on SQL Server
+
+If `edfiadminapp-mssql` reports `Up (healthy)` and `sa` logins work, but `edfiadminapp-api`
+aborts at startup with:
+
+```shell
+[Nest] ERROR SQL Server at "edfiadminapp-mssql" is reachable and the credentials are valid,
+             but the database "sbaa" is not available to login "sa".
+[Nest] ERROR Database is not available - API startup aborted
+```
+
+the SQL Server container did not create the database. It only does so on **first** boot,
+while `/var/opt/mssql/data` is still empty — on a volume left over from an earlier run it
+logs `Creation of db sbaa was requested, but the data directory is not empty, ignoring.`
+and creates nothing. Check with:
+
+```powershell
+docker logs edfiadminapp-mssql | Select-String 'Creating database|not empty, ignoring'
+```
+
+Pick one of two fixes. The first keeps your data:
+
+```powershell
+docker exec edfiadminapp-mssql /bin/bash -c '/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -Q "CREATE DATABASE [sbaa]"'
+docker restart edfiadminapp-api
+```
+
+The `/bin/bash -c '...'` wrapper matters: `docker exec` runs the binary directly with no
+shell in the container, so without it `$MSSQL_SA_PASSWORD` would be expanded by _your_ shell
+(where it is not set) and you would get a misleading `Login failed for user 'sa'.`
+
+The second re-initializes SQL Server from scratch. **This destroys the local `sbaa`
+database**, so only do this in local/dev environments:
+
+```powershell
+./stop.ps1
+docker volume rm vol-edfiadminapp-mssql
+./start-services.ps1 -MSSQL
+```
+
+The API runs its migrations automatically on the next successful start, either way.
 
 ### Error registering OIDC provider
 
@@ -633,7 +892,7 @@ missing or incorrect, authentication will fail.
    ```shell
     id |               issuer               |     clientId     |  clientSecret  | scope
    ----+------------------------------------+------------------+----------------+-------
-     1 | https://localhost/auth/realms/edfi | edfiadminapp-dev | big-secret-123 |
+     1 | https://localhost/auth/realms/edfi | edfiadminapp-dev | <dev client secret> |
    ```
 
    - For main services (`edfiadminapp` client):
@@ -642,19 +901,21 @@ missing or incorrect, authentication will fail.
 
     id |               issuer               |     clientId     |  clientSecret  | scope
    ----+------------------------------------+------------------+----------------+-------
-     1 | https://localhost/auth/realms/edfi | edfiadminapp     | big-secret-123 |
+     1 | https://localhost/auth/realms/edfi | edfiadminapp     | <client secret>     |
    ```
+
+   The `clientSecret` column must equal the value of `KEYCLOAK_EDFIADMINAPP_CLIENT_SECRET` (container client `edfiadminapp`) or `KEYCLOAK_EDFIADMINAPP_DEV_CLIENT_SECRET` (hot-reload client `edfiadminapp-dev`) from `compose/.env`.
 
 2. If the required OIDC record is missing, you can manually insert it, or run the helper script:
 
-   - Run `./settings/populate-oidc.ps1` with parameters to add a oidc:
+   - Run `./settings/populate-oidc.ps1` (`-ClientSecret` is required) with parameters to add an OIDC connection:
 
      ```powershell
-     ./settings/populate-oidc.ps1 -ClientId "edfiadminapp" -ClientSecret "big-secret-123" -Issuer "https://localhost/auth/realms/edfi"
+     ./settings/populate-oidc.ps1 -ClientId "edfiadminapp" -ClientSecret "<value from compose/.env>" -Issuer "https://localhost/auth/realms/edfi"
 
      OR
 
-     ./settings/populate-oidc.ps1 -ClientId "edfiadminapp-dev" -ClientSecret "big-secret-123" -Issuer "https://localhost/auth/realms/edfi"
+     ./settings/populate-oidc.ps1 -ClientId "edfiadminapp-dev" -ClientSecret "<value from compose/.env>" -Issuer "https://localhost/auth/realms/edfi"
 
      ```
 

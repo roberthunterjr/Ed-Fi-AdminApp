@@ -13,7 +13,7 @@ import {
 import { Icons, PageTemplate } from '@edanalytics/common-ui';
 import { PostVendorDto } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { noop } from '@tanstack/react-table';
+import noop from 'lodash/noop';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
@@ -30,7 +30,7 @@ export const CreateVendor = () => {
   const navigate = useNavigate();
   const goToView = (id: string | number) =>
     navigate(
-      `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/vendors/${id}`
+      `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/vendors/${id}`,
     );
   const parentPath = useNavToParent();
   const postVendor = vendorQueriesV1.post({
@@ -56,9 +56,9 @@ export const CreateVendor = () => {
                 {
                   ...mutationErrCallback({ popGlobalBanner: popBanner, setFormError: setError }),
                   onSuccess: (result) => goToView(result.id),
-                }
+                },
               )
-              .catch(noop)
+              .catch(noop),
           )}
         >
           <FormControl isInvalid={!!errors.company}>

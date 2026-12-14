@@ -10,7 +10,7 @@ import {
   chakra,
 } from '@chakra-ui/react';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { noop } from '@tanstack/react-table';
+import noop from 'lodash/noop';
 import { useMemo } from 'react';
 import { DefaultValues, Path, useForm } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router';
@@ -50,7 +50,7 @@ function EditVendorForm<D extends PutVendorDtoV2 | PutVendorDtoV3>(props: {
   const { teamId, edfiTenant } = useTeamEdfiTenantNavContextLoaded();
   const goToView = () =>
     navigate(
-      `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/vendors/${params.vendorId}`
+      `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/vendors/${params.vendorId}`,
     );
   const putVendor = queries.put({
     edfiTenant,
@@ -81,8 +81,7 @@ function EditVendorForm<D extends PutVendorDtoV2 | PutVendorDtoV3>(props: {
   const field = (name: keyof PutVendorDtoV2 & keyof PutVendorDtoV3) => name as Path<D>;
   const errorMessage = (name: keyof PutVendorDtoV2 & keyof PutVendorDtoV3): string | undefined =>
     (errors as Record<string, { message?: unknown } | undefined>)[name]?.message as
-      | string
-      | undefined;
+      string | undefined;
 
   return props.vendor ? (
     <chakra.form
@@ -94,9 +93,9 @@ function EditVendorForm<D extends PutVendorDtoV2 | PutVendorDtoV3>(props: {
             {
               ...mutationErrCallback({ popGlobalBanner: popBanner, setFormError: setError }),
               onSuccess: goToView,
-            }
+            },
           )
-          .catch(noop)
+          .catch(noop),
       )}
     >
       <FormControl isInvalid={!!errors.company}>
@@ -116,10 +115,7 @@ function EditVendorForm<D extends PutVendorDtoV2 | PutVendorDtoV3>(props: {
             </chakra.span>
           </Tooltip>
         </FormLabel>
-        <Input
-          {...register(field('namespacePrefixes'))}
-          placeholder="uri://ed-fi.org, uri://..."
-        />
+        <Input {...register(field('namespacePrefixes'))} placeholder="uri://ed-fi.org, uri://..." />
         <FormErrorMessage>{errorMessage('namespacePrefixes')}</FormErrorMessage>
       </FormControl>
       <FormControl isInvalid={!!errors.contactName}>

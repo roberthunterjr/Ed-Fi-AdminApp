@@ -14,7 +14,7 @@ export const SbEnvironmentGlobalPage = () => {
   const sbEnvironment = useQuery(
     sbEnvironmentQueries.getOne({
       id: params.sbEnvironmentId,
-    })
+    }),
   ).data;
   const { edit } = useSearchParamsObject() as {
     edit?: 'sb-environment-meta' | 'name';

@@ -1,15 +1,15 @@
 import axios from 'axios';
-import {
-  fetchAdminApiTenancy,
-  AdminApiTenancyError,
-} from './admin-api-tenancy';
+import { fetchAdminApiTenancy, AdminApiTenancyError } from './admin-api-tenancy';
 
 jest.mock('axios');
 jest.mock('config', () => ({ EDFI_URLS_TIMEOUT_MS: 5000 }));
 
 const mockedAxios = axios as jest.Mocked<typeof axios>;
 
-const infoWithTenancy = { specificationVersion: 'v2', urls: { tenancy: 'https://host/v2/tenancy' } };
+const infoWithTenancy = {
+  specificationVersion: 'v2',
+  urls: { tenancy: 'https://host/v2/tenancy' },
+};
 
 describe('fetchAdminApiTenancy', () => {
   beforeEach(() => {
@@ -24,7 +24,10 @@ describe('fetchAdminApiTenancy', () => {
   });
 
   it('returns not-supported and makes no HTTP call when urls.tenancy is an empty string (v1)', async () => {
-    const result = await fetchAdminApiTenancy({ specificationVersion: 'v1', urls: { tenancy: '' } });
+    const result = await fetchAdminApiTenancy({
+      specificationVersion: 'v1',
+      urls: { tenancy: '' },
+    });
 
     expect(result).toEqual({ supported: false });
     expect(mockedAxios.get).not.toHaveBeenCalled();
@@ -35,7 +38,11 @@ describe('fetchAdminApiTenancy', () => {
 
     const result = await fetchAdminApiTenancy(infoWithTenancy);
 
-    expect(result).toEqual({ supported: true, tenants: ['tenant1', 'tenant2'], mode: 'MultiTenant' });
+    expect(result).toEqual({
+      supported: true,
+      tenants: ['tenant1', 'tenant2'],
+      mode: 'MultiTenant',
+    });
     expect(mockedAxios.get).toHaveBeenCalledWith('https://host/v2/tenancy', {
       headers: { Accept: 'application/json' },
       timeout: 5000,
@@ -75,7 +82,8 @@ describe('fetchAdminApiTenancy', () => {
           type: 'urn:ed-fi:management-api:service-unavailable',
           title: 'Error',
           status: 503,
-          detail: 'MultiTenancy is enabled but no tenants are configured. Check the Tenants section of appsettings.',
+          detail:
+            'MultiTenancy is enabled but no tenants are configured. Check the Tenants section of appsettings.',
           correlationId: '0HNO9PVAK5HPV:00000005',
         },
       },
@@ -86,7 +94,7 @@ describe('fetchAdminApiTenancy', () => {
     expect(error).toBeInstanceOf(AdminApiTenancyError);
     expect(error.kind).toBe('MISCONFIGURED');
     expect(error.detail).toBe(
-      'MultiTenancy is enabled but no tenants are configured. Check the Tenants section of appsettings.'
+      'MultiTenancy is enabled but no tenants are configured. Check the Tenants section of appsettings.',
     );
   });
 
@@ -95,7 +103,8 @@ describe('fetchAdminApiTenancy', () => {
       response: {
         status: 503,
         data: {
-          message: 'MultiTenancy is enabled but no tenants are configured. Check the Tenants section of appsettings.',
+          message:
+            'MultiTenancy is enabled but no tenants are configured. Check the Tenants section of appsettings.',
         },
       },
     });
@@ -104,12 +113,14 @@ describe('fetchAdminApiTenancy', () => {
 
     expect(error.kind).toBe('MISCONFIGURED');
     expect(error.detail).toBe(
-      'MultiTenancy is enabled but no tenants are configured. Check the Tenants section of appsettings.'
+      'MultiTenancy is enabled but no tenants are configured. Check the Tenants section of appsettings.',
     );
   });
 
   it('throws UNAVAILABLE with no detail on a bodiless 503 (proxy or stopped container)', async () => {
-    mockedAxios.get.mockRejectedValue({ response: { status: 503, data: '<html>503 Service Unavailable</html>' } });
+    mockedAxios.get.mockRejectedValue({
+      response: { status: 503, data: '<html>503 Service Unavailable</html>' },
+    });
 
     const error = await fetchAdminApiTenancy(infoWithTenancy).catch((e) => e);
 
@@ -165,7 +176,7 @@ describe('fetchAdminApiTenancy', () => {
   describe('SSRF guard — tenancy URL origin must match the configured Admin API URL', () => {
     it('refuses to call the tenancy endpoint when its origin differs from adminApiUrl, without making an HTTP call', async () => {
       const error = await fetchAdminApiTenancy(infoWithTenancy, 'https://attacker.example').catch(
-        (e) => e
+        (e) => e,
       );
 
       expect(error).toBeInstanceOf(AdminApiTenancyError);

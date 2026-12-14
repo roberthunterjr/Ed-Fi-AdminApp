@@ -15,7 +15,7 @@ import { whereIds } from '../auth/helpers/where-ids';
 export class IntegrationProvidersTeamController {
   constructor(
     @InjectRepository(IntegrationProvider)
-    private integrationProvidersRepository: Repository<IntegrationProvider>
+    private integrationProvidersRepository: Repository<IntegrationProvider>,
   ) {}
 
   async findOneById(id: number) {
@@ -30,10 +30,10 @@ export class IntegrationProvidersTeamController {
   async findMany(
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @InjectFilter('team.integration-provider.application:read')
-    validIds: Ids
+    validIds: Ids,
   ) {
     return toGetIntegrationProviderDto(
-      await this.integrationProvidersRepository.findBy({ ...whereIds(validIds) })
+      await this.integrationProvidersRepository.findBy({ ...whereIds(validIds) }),
     );
   }
 
@@ -44,7 +44,7 @@ export class IntegrationProvidersTeamController {
   })
   async findOne(
     @Param('teamId', new ParseIntPipe()) teamId: number,
-    @Param('integrationProviderId', new ParseIntPipe()) integrationProviderId?: number
+    @Param('integrationProviderId', new ParseIntPipe()) integrationProviderId?: number,
   ) {
     return toGetIntegrationProviderDto(await this.findOneById(integrationProviderId));
   }

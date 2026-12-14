@@ -11,7 +11,7 @@ jest.mock('../../helpers', () => ({
 // '../../api' itself) to isolate that unrelated module-load-time failure
 // without faking the queries this test needs to be real.
 jest.mock('../../../config/config', () => ({
-  config: { showRequestCertification: false, apiUrl: '/api' },
+  config: { apiUrl: '/api' },
 }));
 
 // Same rationale as the config/config mock above: the real '../../api'

@@ -9,7 +9,7 @@ import {
 } from '@chakra-ui/react';
 import { GetOwnershipDto, PutOwnershipDto, RoleType } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { noop } from '@tanstack/react-table';
+import noop from 'lodash/noop';
 import { useForm } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
@@ -60,7 +60,7 @@ export const EditOwnershipGlobal = (props: { ownership: GetOwnershipDto }) => {
             {
               ...mutationErrCallback({ popGlobalBanner: popBanner, setFormError: setError }),
               onSuccess: goToView,
-            }
+            },
           )
           .catch(noop);
       })}
@@ -72,14 +72,14 @@ export const EditOwnershipGlobal = (props: { ownership: GetOwnershipDto }) => {
         {ownership.edorg
           ? ownership.edorg.displayName
           : ownership.ods
-          ? ownership.ods.displayName
-          : ownership.edfiTenant
-          ? ownership.edfiTenant.displayName
-          : ownership.sbEnvironment
-          ? ownership.sbEnvironment.displayName
-          : ownership.integrationProvider
-          ? ownership.integrationProvider.name
-          : '-'}
+            ? ownership.ods.displayName
+            : ownership.edfiTenant
+              ? ownership.edfiTenant.displayName
+              : ownership.sbEnvironment
+                ? ownership.sbEnvironment.displayName
+                : ownership.integrationProvider
+                  ? ownership.integrationProvider.name
+                  : '-'}
       </Text>
       <FormControl w="form-width" isInvalid={!!errors.roleId}>
         <FormLabel>Role</FormLabel>

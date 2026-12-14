@@ -17,19 +17,19 @@ export const ViewApplication = ({ application }: { application: GetApplicationDt
     edorgQueries.getAll({
       teamId,
       edfiTenant,
-    })
+    }),
   );
   const vendors = useQuery(
     vendorQueriesV1.getAll({
       edfiTenant,
       teamId,
-    })
+    }),
   );
   const claimsets = useQuery(
     claimsetQueriesV1.getAll({
       teamId,
       edfiTenant,
-    })
+    }),
   );
   const edorgsByEdorgId = {
     ...edorgs,
@@ -50,7 +50,11 @@ export const ViewApplication = ({ application }: { application: GetApplicationDt
 
   const url =
     application && edfiTenant.sbEnvironment.domain
-      ? GetApplicationDto.apiUrl(edfiTenant.sbEnvironment.startingBlocks, edfiTenant.sbEnvironment.domain, application.applicationName)
+      ? GetApplicationDto.apiUrl(
+          edfiTenant.sbEnvironment.startingBlocks,
+          edfiTenant.sbEnvironment.domain,
+          application.applicationName,
+        )
       : undefined;
 
   return application ? (

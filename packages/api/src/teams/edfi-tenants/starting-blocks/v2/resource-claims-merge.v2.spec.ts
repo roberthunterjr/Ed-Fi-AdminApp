@@ -15,7 +15,13 @@ describe('mergeResourceClaimsV2', () => {
       } as unknown as GetResourceClaimDtoV2,
     ];
     const detail: GetResourceClaimDetailDtoV2[] = [
-      { id: 1, name: 'types', parentId: 0, parentName: null, children: [] } as unknown as GetResourceClaimDetailDtoV2,
+      {
+        id: 1,
+        name: 'types',
+        parentId: 0,
+        parentName: null,
+        children: [],
+      } as unknown as GetResourceClaimDetailDtoV2,
     ];
 
     const result = mergeResourceClaimsV2(existing, detail);
@@ -40,7 +46,9 @@ describe('mergeResourceClaimsV2', () => {
         name: 'types',
         parentId: 0,
         parentName: null,
-        children: [{ id: 12, name: 'schoolYearType', parentId: 1, parentName: 'types', children: [] }],
+        children: [
+          { id: 12, name: 'schoolYearType', parentId: 1, parentName: 'types', children: [] },
+        ],
       } as unknown as GetResourceClaimDetailDtoV2,
     ];
 
@@ -67,7 +75,9 @@ describe('mergeResourceClaimsV2', () => {
         name: 'types',
         parentId: 0,
         parentName: null,
-        children: [{ id: 12, name: 'schoolYearType', parentId: 1, parentName: 'types', children: [] }],
+        children: [
+          { id: 12, name: 'schoolYearType', parentId: 1, parentName: 'types', children: [] },
+        ],
       } as unknown as GetResourceClaimDetailDtoV2,
     ];
 

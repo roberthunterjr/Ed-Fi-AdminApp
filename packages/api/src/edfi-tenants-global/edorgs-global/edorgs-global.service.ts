@@ -8,7 +8,7 @@ import { throwNotFound } from '../../utils';
 export class EdorgsGlobalService {
   constructor(
     @InjectRepository(Edorg)
-    private edorgsRepository: Repository<Edorg>
+    private edorgsRepository: Repository<Edorg>,
   ) {}
 
   findAll(edfiTenantId: number) {

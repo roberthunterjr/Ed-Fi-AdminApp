@@ -1,5 +1,5 @@
 import { ActionsType, Icons } from '@edanalytics/common-ui';
-import { GetOdsDto } from '@edanalytics/models';
+import { DeleteInstanceResponseDto, GetOdsDto } from '@edanalytics/models';
 import { useNavigate, useParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
@@ -10,14 +10,18 @@ import {
   useOdsTerminology,
   useTeamEdfiTenantNavContextLoaded,
 } from '../../helpers';
+import { popSyncBanner } from '../../helpers/popSyncBanner';
 import { mutationErrCallback } from '../../helpers/mutationErrCallback';
 
 const withPendingDeleteStatus = <T extends { status: string | null }>(value: T): T =>
   Object.assign(Object.create(Object.getPrototypeOf(value)), value, { status: 'PendingDelete' });
 
-export const useOdsActions = (ods: Pick<GetOdsDto, 'id' | 'instanceManageId' | 'status'>): ActionsType => {
+export const useOdsActions = (
+  ods: Pick<GetOdsDto, 'id' | 'instanceManageId' | 'status'>,
+): ActionsType => {
   const navigate = useNavigate();
-  const { edfiTenantId, edfiTenant, sbEnvironmentId, sbEnvironment, teamId } = useTeamEdfiTenantNavContextLoaded();
+  const { edfiTenantId, edfiTenant, sbEnvironmentId, sbEnvironment, teamId } =
+    useTeamEdfiTenantNavContextLoaded();
   const popBanner = usePopBanner();
   const { odsId } = useParams();
   const queryClient = useQueryClient();
@@ -28,15 +32,21 @@ export const useOdsActions = (ods: Pick<GetOdsDto, 'id' | 'instanceManageId' | '
       ods.id,
       edfiTenantId,
       teamId,
-      'team.sb-environment.edfi-tenant:delete-ods'
-    )
+      'team.sb-environment.edfi-tenant:delete-ods',
+    ),
   );
   const deleteOds = odsQueries.delete({ edfiTenant, teamId });
   const deleteInstance = instancesV2.delete({ edfiTenant, teamId });
   const isStartingBlocks = sbEnvironment.startingBlocks;
   const canDeleteInstance =
-    typeof ods.instanceManageId === 'number' && ods.instanceManageId > 0 && ods.status === 'Created';
-  const deleteMutation = isStartingBlocks ? deleteOds : canDeleteInstance ? deleteInstance : undefined;
+    typeof ods.instanceManageId === 'number' &&
+    ods.instanceManageId > 0 &&
+    ods.status === 'Created';
+  const deleteMutation = isStartingBlocks
+    ? deleteOds
+    : canDeleteInstance
+      ? deleteInstance
+      : undefined;
   const deleteId = isStartingBlocks ? ods.id : ods.instanceManageId;
 
   const applyPendingDeleteOptimistic = () => {
@@ -47,11 +57,11 @@ export const useOdsActions = (ods: Pick<GetOdsDto, 'id' | 'instanceManageId' | '
         const current = prev[ods.id];
         if (!current) return prev;
         return { ...prev, [ods.id]: withPendingDeleteStatus(current) };
-      }
+      },
     );
     queryClient.setQueryData<GetOdsDto>(
       odsQueries.getOne({ id: ods.id, edfiTenant, teamId }).queryKey,
-      (prev) => (prev ? withPendingDeleteStatus(prev) : prev)
+      (prev) => (prev ? withPendingDeleteStatus(prev) : prev),
     );
   };
 
@@ -70,12 +80,25 @@ export const useOdsActions = (ods: Pick<GetOdsDto, 'id' | 'instanceManageId' | '
                 { id: deleteId },
                 {
                   ...mutationErrCallback({ popGlobalBanner: popBanner }),
-                  onSuccess: () =>
-                    odsId &&
-                    navigate(
-                      `/as/${teamId}/sb-environments/${sbEnvironmentId}/edfi-tenants/${edfiTenantId}/odss`
-                    ),
-                }
+                  onSuccess: (data: unknown) => {
+                    const syncQueue = isStartingBlocks
+                      ? undefined
+                      : (data as DeleteInstanceResponseDto | undefined)?.syncQueue;
+                    if (syncQueue) {
+                      popSyncBanner({
+                        popBanner,
+                        syncQueue,
+                        linkTo: `/as/${teamId}/sb-environments/${sbEnvironmentId}/edfi-tenants/${edfiTenantId}/odss/jobs/delete/${syncQueue.id}`,
+                        subject: `${terminology.singular} deletion`,
+                      });
+                    }
+                    if (odsId) {
+                      navigate(
+                        `/as/${teamId}/sb-environments/${sbEnvironmentId}/edfi-tenants/${edfiTenantId}/odss`,
+                      );
+                    }
+                  },
+                },
               );
             },
             confirm: true,

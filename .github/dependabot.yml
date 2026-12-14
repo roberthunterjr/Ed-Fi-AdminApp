@@ -12,6 +12,20 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # All nx/@nx/* packages must share one version, so bump them together in a
+      # single PR (any update type). Must stay above the catch-all groups, because
+      # Dependabot puts a dependency in the first group that matches it.
+      # Major bumps still need `npx nx migrate` (see AC-707).
+      nx:
+        applies-to: version-updates
+        patterns:
+          - 'nx'
+          - '@nx/*'
+      nx-security:
+        applies-to: security-updates
+        patterns:
+          - 'nx'
+          - '@nx/*'
       minor-patches:
         applies-to: version-updates
         patterns:
@@ -30,5 +44,13 @@ updates:
       # Nx's babel tooling (@nx/react, @nx/js) hard-requires Babel 7.x;
       # Babel 8 breaks `nx run fe:test` until Nx adds support.
       - dependency-name: '@babel/*'
+        update-types:
+          - 'version-update:semver-major'
+
+      # semantic-release 26+ depends on @semantic-release/core, which requires
+      # Node >=26.13. The project is pinned to Node 24 (.nvmrc), so `npm ci` fails
+      # with EBADENGINE. Remove when AC-723 moves .nvmrc and package.json engines
+      # to Node >=26.13.
+      - dependency-name: 'semantic-release'
         update-types:
           - 'version-update:semver-major'

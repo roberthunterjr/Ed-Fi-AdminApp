@@ -1,8 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  PageActions,
-  PageTemplate,
-} from '@edanalytics/common-ui';
+import { PageActions, PageTemplate } from '@edanalytics/common-ui';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useParams } from 'react-router';
 import { useSearchParamsObject } from '../../helpers/useSearch';
@@ -45,7 +42,7 @@ export const ProfilePageV2 = () => {
       teamId,
       id: params.profileId,
       edfiTenant,
-    })
+    }),
   ).data;
   return (
     <PageTemplate

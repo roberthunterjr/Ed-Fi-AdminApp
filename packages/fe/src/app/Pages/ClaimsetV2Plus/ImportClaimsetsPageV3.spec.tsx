@@ -34,7 +34,7 @@ jest.mock('@chakra-ui/react', () => {
       React.createElement(
         'div',
         null,
-        typeof children === 'function' ? children({ isOpen: false }) : children
+        typeof children === 'function' ? children({ isOpen: false }) : children,
       ),
     PopoverArrow: div,
     PopoverBody: div,
@@ -92,9 +92,9 @@ describe('ImportClaimsetsPageV3 / ClaimsetItemV3', () => {
   it('disables the Import button for a name containing spaces', async () => {
     render(<ClaimsetItemV3 maybeClaimset={{ name: 'Has Spaces', resourceClaims: [] }} />);
     await screen.findByText('Claimset validation failed');
-    expect(
-      (screen.getByRole('button', { name: 'Import' }) as HTMLButtonElement).disabled
-    ).toBe(true);
+    expect((screen.getByRole('button', { name: 'Import' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
   });
 
   it('does not surface an error for a whitespace-free name', async () => {
@@ -104,9 +104,9 @@ describe('ImportClaimsetsPageV3 / ClaimsetItemV3', () => {
       await Promise.resolve();
     });
     expect(screen.queryByText('Claimset validation failed')).toBeNull();
-    expect(
-      (screen.getByRole('button', { name: 'Import' }) as HTMLButtonElement).disabled
-    ).toBe(false);
+    expect((screen.getByRole('button', { name: 'Import' }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
   });
 });
 
@@ -117,11 +117,21 @@ describe('ClaimsetItemV3 async validation race', () => {
     let resolveFirst: (errors: unknown[]) => void = () => undefined;
     let resolveSecond: (errors: unknown[]) => void = () => undefined;
     mockValidate
-      .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }))
-      .mockImplementationOnce(() => new Promise((resolve) => { resolveSecond = resolve; }));
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSecond = resolve;
+          }),
+      );
 
     const { rerender } = render(
-      <ClaimsetItemV3 maybeClaimset={{ name: 'First', resourceClaims: [] }} />
+      <ClaimsetItemV3 maybeClaimset={{ name: 'First', resourceClaims: [] }} />,
     );
 
     // Same component instance (index-keyed list item) picks up a second file,
@@ -132,9 +142,9 @@ describe('ClaimsetItemV3 async validation race', () => {
     await act(async () => {
       resolveSecond([]);
     });
-    expect(
-      (screen.getByRole('button', { name: 'Import' }) as HTMLButtonElement).disabled
-    ).toBe(false);
+    expect((screen.getByRole('button', { name: 'Import' }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
 
     // The stale first validation resolves afterwards with an error. Without
     // the cancellation guard, this stale resolution would flip isInvalid back
@@ -143,9 +153,9 @@ describe('ClaimsetItemV3 async validation race', () => {
     await act(async () => {
       resolveFirst([{ constraints: { matches: 'bad' } } as never]);
     });
-    expect(
-      (screen.getByRole('button', { name: 'Import' }) as HTMLButtonElement).disabled
-    ).toBe(false);
+    expect((screen.getByRole('button', { name: 'Import' }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
     expect(screen.queryByText('Claimset validation failed')).toBeNull();
   });
 });
@@ -166,7 +176,9 @@ describe('lowercaseFirstLetterOfKeys', () => {
   });
 
   it('does not let constructor/prototype keys pass through either', () => {
-    const malicious = JSON.parse('{"constructor": {"bad": true}, "prototype": {"bad": true}, "Name": "x"}');
+    const malicious = JSON.parse(
+      '{"constructor": {"bad": true}, "prototype": {"bad": true}, "Name": "x"}',
+    );
 
     const result = lowercaseFirstLetterOfKeys(malicious);
 
@@ -182,7 +194,7 @@ describe('ImportClaimsetsPageV3 / stale state on invalid input', () => {
   // renders beside the new error.
   it('clears a previously parsed claimset when the entry is replaced by an array', async () => {
     const { rerender } = render(
-      <ClaimsetItemV3 maybeClaimset={{ name: 'ValidName', resourceClaims: [] }} />
+      <ClaimsetItemV3 maybeClaimset={{ name: 'ValidName', resourceClaims: [] }} />,
     );
     await act(async () => {
       await Promise.resolve();

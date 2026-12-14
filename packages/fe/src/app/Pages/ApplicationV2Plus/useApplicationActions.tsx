@@ -54,9 +54,9 @@ export const useSingleApplicationActions = ({
                 ods: odsInstanceId,
               }),
             },
-          }))
+          })),
         )
-      : undefined
+      : undefined,
   );
 
   // TODO add "or" option to multi-configured useAuthorize
@@ -87,9 +87,9 @@ export const useSingleApplicationActions = ({
                 ods: odsInstanceId,
               }),
             },
-          }))
+          })),
         )
-      : undefined
+      : undefined,
   );
 
   return application === undefined
@@ -104,7 +104,7 @@ export const useSingleApplicationActions = ({
                 to: `/as/${asId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/applications/${application.id}`,
                 onClick: () =>
                   navigate(
-                    `/as/${asId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/applications/${application.id}`
+                    `/as/${asId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/applications/${application.id}`,
                   ),
               },
             }
@@ -119,7 +119,7 @@ export const useSingleApplicationActions = ({
                 to: `/as/${asId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/applications/${application.id}/apiClients`,
                 onClick: () =>
                   navigate(
-                    `/as/${asId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/applications/${application.id}/apiClients`
+                    `/as/${asId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/applications/${application.id}/apiClients`,
                   ),
               },
             }
@@ -134,7 +134,7 @@ export const useSingleApplicationActions = ({
                 to: `/as/${asId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/applications/${application.id}?edit=true`,
                 onClick: () =>
                   navigate(
-                    `/as/${asId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/applications/${application.id}?edit=true`
+                    `/as/${asId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/applications/${application.id}?edit=true`,
                   ),
               },
             }
@@ -170,7 +170,7 @@ export const useSingleApplicationActions = ({
                           navigate(parentPath);
                         }
                       },
-                    }
+                    },
                   ),
 
                 confirm: true,

@@ -27,5 +27,5 @@ export const InjectFilter = createParamDecorator(
 
     if (ids === undefined) return new Set() as SpecificIds;
     return ids;
-  }
+  },
 );

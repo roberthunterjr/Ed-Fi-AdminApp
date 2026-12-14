@@ -26,7 +26,7 @@ export const ViewTeam = () => {
   const team = useQuery(
     teamQueries.getOne({
       id: params.teamId,
-    })
+    }),
   ).data;
 
   return team ? (
@@ -84,7 +84,7 @@ export const TeamMembershipsTable = (props: { team: GetTeamDto }) => {
       <SbaaTableAllInOne
         queryKeyPrefix="utm"
         data={Object.values(userTeamMemberships?.data || {}).filter(
-          (m) => m.teamId === props.team.id
+          (m) => m.teamId === props.team.id,
         )}
         columns={[
           {

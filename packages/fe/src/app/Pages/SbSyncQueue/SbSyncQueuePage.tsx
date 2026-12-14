@@ -4,15 +4,17 @@ import omit from 'lodash/omit';
 import { useParams } from 'react-router';
 import { sbSyncQueueQueries } from '../../api';
 import { ViewSbSyncQueue } from './ViewSbSyncQueue';
+import { syncQueueRefetchInterval } from './syncQueueStates';
 import { useSbSyncQueueActions } from './useSbSyncQueueActions';
 
 export const SbSyncQueuePage = () => {
   const params = useParams() as { sbSyncQueueId: string };
-  const sbSyncQueue = useQuery(
-    sbSyncQueueQueries.getOne({
+  const sbSyncQueue = useQuery({
+    ...sbSyncQueueQueries.getOne({
       id: params.sbSyncQueueId,
-    })
-  ).data;
+    }),
+    refetchInterval: syncQueueRefetchInterval,
+  }).data;
   const actions = useSbSyncQueueActions(sbSyncQueue);
   return (
     <PageTemplate

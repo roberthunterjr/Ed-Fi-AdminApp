@@ -1,11 +1,4 @@
-import {
-  Box,
-  Heading,
-  Text,
-  VStack,
-  chakra,
-  useBoolean,
-} from '@chakra-ui/react';
+import { Box, Heading, Text, VStack, chakra, useBoolean } from '@chakra-ui/react';
 import type { SystemStyleObject } from '@chakra-ui/system';
 import { ConfirmAction, SecretValue } from '@edanalytics/common-ui';
 import { useState } from 'react';

@@ -74,7 +74,9 @@ export const CreateApplicationPageV2 = () =>
     ),
   });
 
-function CreateApplicationForm<D extends PostApplicationFormDtoV2 | PostApplicationFormDtoV3>(props: {
+function CreateApplicationForm<
+  D extends PostApplicationFormDtoV2 | PostApplicationFormDtoV3,
+>(props: {
   // `post`'s entity/options are parameterized by this component's own D
   // rather than pinned to typeof applicationQueriesV2.post: V2's and V3's
   // post() differ in both response DTO (ApplicationResponseV2 vs
@@ -88,12 +90,10 @@ function CreateApplicationForm<D extends PostApplicationFormDtoV2 | PostApplicat
   // the call site below) stay checked without widening to `any`.
   config: {
     queries: {
-      post: (
-        params: Parameters<typeof applicationQueriesV2.post>[0]
-      ) => {
+      post: (params: Parameters<typeof applicationQueriesV2.post>[0]) => {
         mutateAsync: (
           args: { entity: D },
-          options?: MutateOptions<{ id: number }, unknown, { entity: D }, unknown>
+          options?: MutateOptions<{ id: number }, unknown, { entity: D }, unknown>,
         ) => Promise<{ id: number }>;
       };
     };
@@ -131,13 +131,13 @@ function CreateApplicationForm<D extends PostApplicationFormDtoV2 | PostApplicat
   // same shape as CreateVendorForm — parameter type is the field-name
   // intersection of both branches (every field here except odsFieldName is
   // identical in name across V2/V3):
-  const field = (
-    name: keyof PostApplicationFormDtoV2 & keyof PostApplicationFormDtoV3
-  ) => name as Path<D>;
+  const field = (name: keyof PostApplicationFormDtoV2 & keyof PostApplicationFormDtoV3) =>
+    name as Path<D>;
   const errorMessage = (
-    name: keyof PostApplicationFormDtoV2 & keyof PostApplicationFormDtoV3
+    name: keyof PostApplicationFormDtoV2 & keyof PostApplicationFormDtoV3,
   ): string | undefined =>
-    (errors as Record<string, { message?: unknown } | undefined>)[name]?.message as string | undefined;
+    (errors as Record<string, { message?: unknown } | undefined>)[name]?.message as
+      string | undefined;
   // Scoped accessor for the one field whose *name* diverges (odsInstanceId
   // vs dataStoreId) — same shape as 527-design.md's v3Field, except this
   // field exists on both branches under a different name, so it's
@@ -145,8 +145,7 @@ function CreateApplicationForm<D extends PostApplicationFormDtoV2 | PostApplicat
   const odsField = () => props.odsFieldName as Path<D>;
   const odsErrorMessage = (): string | undefined =>
     (errors as Record<string, { message?: unknown } | undefined>)[props.odsFieldName]?.message as
-      | string
-      | undefined;
+      string | undefined;
 
   const edorgsByEdorgId = useMemo(
     () => ({
@@ -155,7 +154,7 @@ function CreateApplicationForm<D extends PostApplicationFormDtoV2 | PostApplicat
         return map;
       }, {}),
     }),
-    [edorgs.data]
+    [edorgs.data],
   );
 
   const selectedOds = watch(props.odsFieldName as Path<D>) as number;
@@ -164,7 +163,8 @@ function CreateApplicationForm<D extends PostApplicationFormDtoV2 | PostApplicat
   // doesn't see a fresh array identity on every render when watch()'s
   // default-value fallback isn't honored (e.g. by the test's watch mock).
   const selectedEdorgs = useMemo(() => watchedEdorgs ?? [], [watchedEdorgs]);
-  const setSelectedEdorgs = (edorgs: number[]) => setValue('educationOrganizationIds' as Path<D>, edorgs as never);
+  const setSelectedEdorgs = (edorgs: number[]) =>
+    setValue('educationOrganizationIds' as Path<D>, edorgs as never);
   const filteredEdorgOptions = useMemo(() => {
     const filteredEdorgs = { ...edorgsByEdorgId.data };
     const selectedEdorgsSet = new Set(selectedEdorgs);
@@ -192,12 +192,13 @@ function CreateApplicationForm<D extends PostApplicationFormDtoV2 | PostApplicat
           subLabel: `${v.educationOrganizationId} ${v.discriminatorShort}`,
           discriminator: v.discriminator,
         },
-      ])
+      ]),
     );
   }, [edorgsByEdorgId, selectedEdorgs, selectedOds]);
 
   const selectedProfileIds = watch('profileIds' as Path<D>, [] as never) as number[];
-  const setSelectedProfiles = (profiles: number[]) => setValue('profileIds' as Path<D>, profiles as never);
+  const setSelectedProfiles = (profiles: number[]) =>
+    setValue('profileIds' as Path<D>, profiles as never);
   const filteredProfileOptions = useMemo(() => {
     const filteredProfiles = { ...profiles.data };
     const selectedProfiles = new Set(selectedProfileIds);
@@ -208,7 +209,7 @@ function CreateApplicationForm<D extends PostApplicationFormDtoV2 | PostApplicat
       }
     });
     return Object.fromEntries(
-      Object.entries(filteredProfiles).map(([, { id, name }]) => [id, { value: id, label: name }])
+      Object.entries(filteredProfiles).map(([, { id, name }]) => [id, { value: id, label: name }]),
     );
   }, [profiles.data, selectedProfileIds]);
 
@@ -218,13 +219,13 @@ function CreateApplicationForm<D extends PostApplicationFormDtoV2 | PostApplicat
 
     if (selectedOds && selectedOds > 0) {
       const selectedAppOdsInstance = Object.values(appOdsInstances.data ?? {}).find(
-        (instance) => instance.odsInstanceId === selectedOds
+        (instance) => instance.odsInstanceId === selectedOds,
       );
 
       const selectedAppOdsInstanceName = selectedAppOdsInstance?.odsInstanceName;
 
       const odsInstanceAdminApi = Object.values(odsInstancesAdminApi.data ?? {}).find(
-        (odsInstance) => odsInstance.name.trim() === selectedAppOdsInstanceName?.trim()
+        (odsInstance) => odsInstance.name.trim() === selectedAppOdsInstanceName?.trim(),
       );
 
       if (!odsInstanceAdminApi) {
@@ -250,7 +251,8 @@ function CreateApplicationForm<D extends PostApplicationFormDtoV2 | PostApplicat
           }
         }
 
-        (dataCopy as unknown as Record<string, unknown>)[props.odsFieldName] = odsInstanceAdminApi.id;
+        (dataCopy as unknown as Record<string, unknown>)[props.odsFieldName] =
+          odsInstanceAdminApi.id;
       }
     }
 
@@ -273,11 +275,11 @@ function CreateApplicationForm<D extends PostApplicationFormDtoV2 | PostApplicat
           });
           navigate(
             `/as/${asId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/applications/${response.id}`,
-            { state: response }
+            { state: response },
           );
         },
         ...mutationErrCallback({ popGlobalBanner, setFormError }),
-      }
+      },
     );
   };
 
@@ -299,7 +301,9 @@ function CreateApplicationForm<D extends PostApplicationFormDtoV2 | PostApplicat
               setValue(odsField(), value as never);
               setValue(
                 'educationOrganizationIds' as Path<D>,
-                selectedEdorgs.filter((edorg) => !!edorgsByEdorgId.data[edorgKeyV2({ edorg, ods: value })]) as never
+                selectedEdorgs.filter(
+                  (edorg) => !!edorgsByEdorgId.data[edorgKeyV2({ edorg, ods: value })],
+                ) as never,
               );
             }}
           />
@@ -317,7 +321,7 @@ function CreateApplicationForm<D extends PostApplicationFormDtoV2 | PostApplicat
                       <Text as="span">
                         {getRelationDisplayName(
                           edorgKeyV2({ edorg: edorgId, ods: selectedOds }),
-                          edorgsByEdorgId
+                          edorgsByEdorgId,
                         )}
                       </Text>
                       &nbsp;&nbsp;

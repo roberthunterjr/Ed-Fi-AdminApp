@@ -21,7 +21,7 @@ export const ViewVendor = () => {
       teamId,
       id: params.vendorId,
       edfiTenant,
-    })
+    }),
   ).data;
 
   return vendor ? (

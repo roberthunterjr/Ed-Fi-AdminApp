@@ -20,9 +20,10 @@ export const useEdorgsActions = ({ ods }: { ods?: GetOdsDto }): ActionsType => {
         '__filtered__',
         edfiTenantId,
         teamId,
-        'team.sb-environment.edfi-tenant.ods:create-edorg'
-      )
-    ) && (sbEnvironment?.version === 'v2' || sbEnvironment?.version === 'v3');
+        'team.sb-environment.edfi-tenant.ods:create-edorg',
+      ),
+    ) &&
+    (sbEnvironment?.version === 'v2' || sbEnvironment?.version === 'v3');
   return canPost && sbEnvironment.startingBlocks
     ? {
         Create: {

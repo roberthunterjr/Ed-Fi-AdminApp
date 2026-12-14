@@ -17,7 +17,7 @@ export const UserPage = () => {
     userQueries.getOne({
       id: params.userId,
       teamId: params.asId,
-    })
+    }),
   ).data;
   const { edit } = useSearchParamsObject() as { edit?: boolean };
 

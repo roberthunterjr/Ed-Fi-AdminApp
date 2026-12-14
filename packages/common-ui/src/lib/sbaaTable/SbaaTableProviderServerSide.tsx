@@ -1,15 +1,12 @@
 import { useBoolean } from '@chakra-ui/react';
 import {
-  ColumnDef,
   ColumnFiltersState,
   OnChangeFn,
+  ReactTable,
   RowSelectionState,
-  Table,
-  getCoreRowModel,
-  getExpandedRowModel,
-  useReactTable,
+  useTable,
 } from '@tanstack/react-table';
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { SbaaTableContext, diffSearchParams } from '.';
 import {
@@ -23,24 +20,24 @@ import {
   setPaginationParams,
   setSortParams,
 } from '../dataTable';
+import { SbaaColumnDef, SbaaTableFeatures, sbaaTableFeatures } from './sbaaTableFeatures';
 
 export function SbaaTableProviderServerSide<
   UseSubRows extends boolean,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  T extends UseSubRows extends true ? { id: any; subRows: T[] } : { id: any }
+  T extends (UseSubRows extends true ? { id: any; subRows: T[] } : { id: any }),
 >(props: {
   useSubRows?: UseSubRows;
   children?: React.ReactNode;
   data: T[] | IterableIterator<T>;
-  columns: ColumnDef<T>[];
+  columns: SbaaColumnDef<T>[];
   enableRowSelection?: boolean;
   rowSelectionState?: RowSelectionState;
   onRowSelectionChange?: OnChangeFn<RowSelectionState> | undefined;
   pageSizes?: number[];
   rowCount: number;
-  getFacetedMinMaxValues: (table: Table<T>, columnId: string) => () => undefined | [number, number];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  getFacetedUniqueValues: (table: Table<T>, columnId: string) => () => Map<any, number>;
+  getFacetedMinMaxValues: NonNullable<SbaaTableFeatures['facetedMinMaxValues']>;
+  getFacetedUniqueValues: NonNullable<SbaaTableFeatures['facetedUniqueValues']>;
   queryKeyPrefix?: string | undefined;
 }) {
   const data = useMemo(() => [...props.data], [props.data]);
@@ -58,11 +55,11 @@ export function SbaaTableProviderServerSide<
 
   const columnFilters = getColumnFilterParam(searchParams, props.queryKeyPrefix);
   const setColumnFilters = (
-    updater: ColumnFiltersState | ((old: ColumnFiltersState) => ColumnFiltersState)
+    updater: ColumnFiltersState | ((old: ColumnFiltersState) => ColumnFiltersState),
   ) => {
     if (typeof updater === 'function') {
       setSearchParams(
-        setColumnFilterParam(updater(columnFilters), searchParams, props.queryKeyPrefix)
+        setColumnFilterParam(updater(columnFilters), searchParams, props.queryKeyPrefix),
       );
     } else {
       setSearchParams(setColumnFilterParam(updater, searchParams, props.queryKeyPrefix));
@@ -73,7 +70,7 @@ export function SbaaTableProviderServerSide<
   const globalFilter = getGlobalFilterParam(searchParams, props.queryKeyPrefix);
   const setGlobalFilter = (value: string | undefined) => {
     setSearchParams(
-      setGlobalFilterParam(value === '' ? undefined : value, searchParams, props.queryKeyPrefix)
+      setGlobalFilterParam(value === '' ? undefined : value, searchParams, props.queryKeyPrefix),
     );
   };
   const sortParams = getSortParams(searchParams, props.queryKeyPrefix);
@@ -82,12 +79,32 @@ export function SbaaTableProviderServerSide<
 
   const showSettings = useBoolean(sortParams.length > 1 || columnFilters.length > 0);
 
-  const table = useReactTable({
+  // Filtering, sorting, and pagination happen on the server (see the `manual*`
+  // options below), so only the faceting slots are swapped for the caller's
+  // server-backed implementations. TanStack Table v9 caches each column's facet
+  // function on the table for its whole lifetime, so the registered slots are
+  // stable delegates that call through to the latest props on every read —
+  // otherwise facets would freeze at whatever data existed on first access.
+  const facetFnsRef = useRef({
+    getFacetedUniqueValues: props.getFacetedUniqueValues,
+    getFacetedMinMaxValues: props.getFacetedMinMaxValues,
+  });
+  facetFnsRef.current = {
+    getFacetedUniqueValues: props.getFacetedUniqueValues,
+    getFacetedMinMaxValues: props.getFacetedMinMaxValues,
+  };
+  const [features] = useState<SbaaTableFeatures>(() => ({
+    ...sbaaTableFeatures,
+    facetedUniqueValues: (table, columnId) => () =>
+      facetFnsRef.current.getFacetedUniqueValues(table, columnId)(),
+    facetedMinMaxValues: (table, columnId) => () =>
+      facetFnsRef.current.getFacetedMinMaxValues(table, columnId)(),
+  }));
+
+  const table = useTable({
+    features,
     data,
     columns,
-    filterFns: {
-      fuzzy: fuzzyFilter,
-    },
     state: {
       sorting: sortParams,
       globalFilter,
@@ -100,8 +117,8 @@ export function SbaaTableProviderServerSide<
         setSortParams(
           typeof updater === 'function' ? updater(sortParams) : updater,
           searchParams,
-          props.queryKeyPrefix
-        )
+          props.queryKeyPrefix,
+        ),
       ),
     onPaginationChange: (updater) =>
       setSearchParams(
@@ -109,17 +126,14 @@ export function SbaaTableProviderServerSide<
           typeof updater === 'function' ? updater(paginationParams) : updater,
           searchParams,
           pageSizes[0],
-          props.queryKeyPrefix
-        )
+          props.queryKeyPrefix,
+        ),
       ),
     globalFilterFn: fuzzyFilter,
     ...(props.onRowSelectionChange ? { onRowSelectionChange: props.onRowSelectionChange } : {}),
     onGlobalFilterChange: setGlobalFilter,
     onColumnFiltersChange: setColumnFilters,
-    getCoreRowModel: getCoreRowModel(),
-    getFacetedUniqueValues: props.getFacetedUniqueValues,
-    getFacetedMinMaxValues: props.getFacetedMinMaxValues,
-    getExpandedRowModel: props.useSubRows ? getExpandedRowModel() : undefined,
+    manualExpanding: !props.useSubRows,
     enableMultiRowSelection: props.enableRowSelection,
     getRowId: (row) => row.id,
     enableMultiSort: true,
@@ -131,13 +145,14 @@ export function SbaaTableProviderServerSide<
     pageCount: Math.ceil(props.rowCount / paginationParams.pageSize),
     initialState: {
       pagination: {
+        pageIndex: 0,
         pageSize: pageSizes[0],
       },
     },
   });
 
   useEffect(() => {
-    if (table.getState().pagination.pageIndex > table.getPageCount() - 1) {
+    if (table.state.pagination.pageIndex > table.getPageCount() - 1) {
       table.setPageIndex(table.getPageCount() - 1);
     }
   });
@@ -145,7 +160,10 @@ export function SbaaTableProviderServerSide<
   return (
     <SbaaTableContext.Provider
       value={{
-        table,
+        // The context is shared by tables of every row type; v9's invariant `TData`
+        // generic means the concrete table has to be widened explicitly here.
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        table: table as unknown as ReactTable<SbaaTableFeatures, any>,
         pageSizes,
         pendingFilterColumn,
         setPendingFilterColumn,

@@ -10,7 +10,7 @@ export class EdorgMgmtServiceV2 extends BaseMgmtServiceV2 {
   async add(
     sbEnvironment: SbEnvironment,
     edfiTenant: Pick<EdfiTenant, 'name'>,
-    dto: AddEdorgDtoV2
+    dto: AddEdorgDtoV2,
   ) {
     //throw error before sending to lambda function
     if (Number(dto.EdOrgId) > Number.MAX_SAFE_INTEGER) {
@@ -34,7 +34,7 @@ export class EdorgMgmtServiceV2 extends BaseMgmtServiceV2 {
     sbEnvironment: SbEnvironment,
     edfiTenant: Pick<EdfiTenant, 'name'>,
     odsName: string,
-    educationOrganizationId: string
+    educationOrganizationId: string,
   ) {
     return this.executeMgmtFunction<string>(sbEnvironment, {
       Action: 'Remove',

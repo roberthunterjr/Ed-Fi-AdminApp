@@ -84,7 +84,7 @@ export const useUserGlobalActions = (user: GetUserDto | undefined): ActionsType 
                         });
                         navigate(`/users`);
                       },
-                    }
+                    },
                   ),
                 confirm: true,
               },

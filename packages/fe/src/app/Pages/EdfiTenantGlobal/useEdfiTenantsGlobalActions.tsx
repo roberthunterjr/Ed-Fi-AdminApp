@@ -11,15 +11,16 @@ export const useEdfiTenantsGlobalActions = (): ActionsType => {
   const navigate = useNavigate();
 
   const canCreate = useAuthorize(
-    globalEdfiTenantAuthConfig('__filtered__', 'sb-environment.edfi-tenant:create')
+    globalEdfiTenantAuthConfig('__filtered__', 'sb-environment.edfi-tenant:create'),
   );
 
-  return canCreate && sbEnvironment.startingBlocks ? {
-      Create: {
-        icon: Icons.Plus,
-        text: 'Create',
-        title: 'Create new tenant.',
-        to: `/sb-environments/${sbEnvironmentId}/edfi-tenants/create`,
+  return canCreate && sbEnvironment.startingBlocks
+    ? {
+        Create: {
+          icon: Icons.Plus,
+          text: 'Create',
+          title: 'Create new tenant.',
+          to: `/sb-environments/${sbEnvironmentId}/edfi-tenants/create`,
           onClick: () => navigate(`/sb-environments/${sbEnvironmentId}/edfi-tenants/create`),
         },
       }

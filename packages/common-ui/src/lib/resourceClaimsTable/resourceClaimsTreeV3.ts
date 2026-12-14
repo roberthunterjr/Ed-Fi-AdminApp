@@ -24,7 +24,7 @@ export const groupByParent = (resourceClaims: GetResourceClaimDtoV3[]) => {
 
 export const extractActions = (
   rc: GetResourceClaimDtoV3,
-  byParent: Map<string | null, GetResourceClaimDtoV3[]>
+  byParent: Map<string | null, GetResourceClaimDtoV3[]>,
 ): string[] => {
   const children = byParent.get(rc.claimName) ?? [];
   return [
@@ -37,7 +37,7 @@ export const extractActions = (
 
 export const mapRows = (
   rc: GetResourceClaimDtoV3,
-  byParent: Map<string | null, GetResourceClaimDtoV3[]>
+  byParent: Map<string | null, GetResourceClaimDtoV3[]>,
 ) => {
   const children = byParent.get(rc.claimName) ?? [];
   const output: ResourceClaimRow = {

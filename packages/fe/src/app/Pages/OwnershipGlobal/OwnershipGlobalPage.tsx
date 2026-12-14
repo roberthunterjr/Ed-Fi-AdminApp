@@ -15,7 +15,7 @@ export const OwnershipGlobalPage = () => {
   const ownership = useQuery(
     ownershipQueries.getOne({
       id: params.ownershipId,
-    })
+    }),
   ).data;
   const { edit } = useSearchParamsObject() as { edit?: boolean };
   const actions = useOwnershipGlobalActions(ownership);

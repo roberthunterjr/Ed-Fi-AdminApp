@@ -1,16 +1,30 @@
-import { Controller, Get, Header, Logger, NotFoundException, Param } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  Header,
+  HttpStatus,
+  Logger,
+  NotFoundException,
+  Param,
+  Res,
+} from '@nestjs/common';
+import { ApiOkResponse, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
+import { Expose } from 'class-transformer';
 import { IsUUID } from 'class-validator';
 import axios from 'axios';
 import config from 'config';
+import type { Response } from 'express';
 import { Public } from '../auth/authorization/public.decorator';
 import { Throttle } from '@nestjs/throttler';
 
 class SecretIdDto {
+  // @Expose() is required: the global pipe strips unexposed properties (AC-642).
+  @Expose()
   @IsUUID(4, { message: 'secretId must be a valid UUID' })
   secretId: string;
 }
 import { HealthStatus, HealthService } from './health.service';
+import { describeHealthError, getHealthFailureMessage } from './health-error';
 
 @ApiTags('App')
 @Controller()
@@ -21,29 +35,35 @@ export class AppController {
 
   @Public()
   @Get('healthcheck')
-  async healthcheck(): Promise<HealthStatus> {
+  @ApiOkResponse({ description: 'The API and its configured database are healthy.' })
+  @ApiServiceUnavailableResponse({
+    description: 'The database probe failed or timed out, or the healthcheck encountered an error.',
+  })
+  async healthcheck(@Res({ passthrough: true }) response: Response): Promise<HealthStatus> {
+    let health: HealthStatus;
     try {
-      this.logger.log('Healthcheck endpoint called');
-      return await this.healthService.getHealth();
+      this.logger.debug('Healthcheck endpoint called');
+      health = await this.healthService.getHealth();
     } catch (error) {
-      this.logger.error('Healthcheck error:', error);
+      this.logger.error(`Healthcheck error: ${describeHealthError(error)}`);
 
-      // Return a safe fallback response instead of throwing
-      return {
+      health = {
         status: 'unhealthy',
         timestamp: new Date().toISOString(),
         checks: {
           api: {
             status: 'healthy',
-            message: 'API is responding'
+            message: 'API is responding',
           },
           database: {
             status: 'unhealthy',
-            message: error instanceof Error ? `Health check failed: ${error.message}` : 'Health check failed: Unknown error'
-          }
-        }
+            message: getHealthFailureMessage(error),
+          },
+        },
       };
     }
+    response.status(health.status === 'healthy' ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE);
+    return health;
   }
 
   // Override default configuration for Rate limiting and duration.

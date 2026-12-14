@@ -15,7 +15,7 @@ type DtoCreateOmit =
  */
 export type PostDto<
   EntityInterface extends object,
-  ExcludeProperties extends string = never
+  ExcludeProperties extends string = never,
 > = Omit<EntityInterface, DtoCreateOmit | ExcludeProperties> & {
   createdById?: number | undefined;
 };

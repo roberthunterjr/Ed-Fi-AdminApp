@@ -6,7 +6,12 @@ import { ViewApplication } from './ViewApplication';
 jest.mock('@tanstack/react-query', () => ({ useQuery: jest.fn(() => ({ data: {} })) }));
 jest.mock('../../helpers', () => ({
   useTeamEdfiTenantNavContextLoaded: jest.fn(() => ({ edfiTenant: {}, teamId: 1 })),
-  useOdsTerminology: jest.fn(() => ({ singular: 'ODS', plural: 'Ods', listTitle: 'ODS', createTitle: 'Create ODS' })),
+  useOdsTerminology: jest.fn(() => ({
+    singular: 'ODS',
+    plural: 'Ods',
+    listTitle: 'ODS',
+    createTitle: 'Create ODS',
+  })),
 }));
 jest.mock('../../api', () => ({
   edorgQueries: { getAll: jest.fn() },
@@ -42,16 +47,18 @@ describe('ViewApplication', () => {
     mockUseClaimsetConfig.mockReturnValue({ queries: { getAll: jest.fn() } });
     render(
       <ViewApplication
-        application={{
-          id: 1,
-          applicationName: 'App1',
-          vendorId: 1,
-          claimSetName: 'CS',
-          profileIds: [],
-          educationOrganizationIds: [2],
-        } as never}
+        application={
+          {
+            id: 1,
+            applicationName: 'App1',
+            vendorId: 1,
+            claimSetName: 'CS',
+            profileIds: [],
+            educationOrganizationIds: [2],
+          } as never
+        }
         dataStoreIds={[42]}
-      />
+      />,
     );
     expect(screen.getByText('ods-42')).toBeInTheDocument();
   });
@@ -61,17 +68,19 @@ describe('ViewApplication', () => {
     expect(() =>
       render(
         <ViewApplication
-          application={{
-            id: 1,
-            applicationName: 'App1',
-            vendorId: 1,
-            claimSetName: 'CS',
-            profileIds: [],
-            educationOrganizationIds: [2],
-          } as never}
+          application={
+            {
+              id: 1,
+              applicationName: 'App1',
+              vendorId: 1,
+              claimSetName: 'CS',
+              profileIds: [],
+              educationOrganizationIds: [2],
+            } as never
+          }
           dataStoreIds={[]}
-        />
-      )
+        />,
+      ),
     ).not.toThrow();
   });
 
@@ -80,16 +89,18 @@ describe('ViewApplication', () => {
     mockUseClaimsetConfig.mockReturnValue({ queries: { getAll: claimsetGetAll } });
     render(
       <ViewApplication
-        application={{
-          id: 1,
-          applicationName: 'App1',
-          vendorId: 1,
-          claimSetName: 'CS',
-          profileIds: [],
-          educationOrganizationIds: [2],
-        } as never}
+        application={
+          {
+            id: 1,
+            applicationName: 'App1',
+            vendorId: 1,
+            claimSetName: 'CS',
+            profileIds: [],
+            educationOrganizationIds: [2],
+          } as never
+        }
         dataStoreIds={[42]}
-      />
+      />,
     );
     expect(claimsetGetAll).toHaveBeenCalled();
   });

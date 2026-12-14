@@ -13,6 +13,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { AuditDelete } from '../../../audit/audit-delete.decorator';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -41,7 +42,7 @@ export class EdorgsController {
     private readonly edorgService: EdorgsService,
     @InjectRepository(Edorg)
     private edorgsRepository: Repository<Edorg>,
-    @InjectRepository(Ods) private odsRepository: Repository<Ods>
+    @InjectRepository(Ods) private odsRepository: Repository<Ods>,
   ) {}
 
   @Get()
@@ -56,10 +57,10 @@ export class EdorgsController {
   async findAll(
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number,
-    @InjectFilter('team.sb-environment.edfi-tenant.ods.edorg:read') validIds: Ids
+    @InjectFilter('team.sb-environment.edfi-tenant.ods.edorg:read') validIds: Ids,
   ) {
     return toGetEdorgDto(
-      await this.edorgsRepository.findBy({ ...whereIds(validIds), edfiTenantId })
+      await this.edorgsRepository.findBy({ ...whereIds(validIds), edfiTenantId }),
     );
   }
 
@@ -75,7 +76,7 @@ export class EdorgsController {
   async findOne(
     @Param('edorgId', new ParseIntPipe()) edorgId: number,
     @Param('teamId', new ParseIntPipe()) _teamId: number,
-    @Param('edfiTenantId', new ParseIntPipe()) _edfiTenantId: number
+    @Param('edfiTenantId', new ParseIntPipe()) _edfiTenantId: number,
   ) {
     return toGetEdorgDto(await this.edorgService.findOne(edorgId));
   }
@@ -97,7 +98,7 @@ export class EdorgsController {
     @Body() dto: AddEdorgDtoV2,
     @CheckAbility() checkAbility: CheckAbilityType,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    @Req() request: any
+    @Req() request: any,
   ) {
     const ods = await this.odsRepository.findOneBy({ edfiTenantId, odsInstanceName: dto.ODSName });
     if (ods === null) {
@@ -137,6 +138,7 @@ export class EdorgsController {
   @SbVersion('v2', 'v3')
   @Operation('Deleting edorgs')
   @Delete(':edorgId')
+  @AuditDelete(Edorg, 'edorgId')
   @Authorize({
     privilege: EDORG_PRIVILEGES.DELETE,
     subject: {
@@ -153,7 +155,7 @@ export class EdorgsController {
     @ReqSbEnvironment() sbEnvironment: SbEnvironment,
     @CheckAbility() checkAbility: CheckAbilityType,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    @Req() request: any
+    @Req() request: any,
   ) {
     if (
       // check for edorg read privilege which is required as a dependency of delete
@@ -190,7 +192,7 @@ export class EdorgsController {
       sbEnvironment,
       edfiTenant,
       ods.odsInstanceName,
-      String(edorg.educationOrganizationId)
+      String(edorg.educationOrganizationId),
     );
   }
 }

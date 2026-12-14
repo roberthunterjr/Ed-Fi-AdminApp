@@ -76,7 +76,7 @@ describe('createVersionedResource', () => {
         (useResource.match as (h: Record<string, (c: TestConfig) => unknown>) => unknown)({
           v2: jest.fn(),
           v3: jest.fn(),
-        })
+        }),
       ).toThrow('No resource registered for admin API version "v1"');
     });
   });

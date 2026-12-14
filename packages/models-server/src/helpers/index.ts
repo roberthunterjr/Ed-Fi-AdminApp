@@ -31,7 +31,7 @@ import {
  */
 export const addUserModifying = <IEntity extends { modifiedById?: number }>(
   entity: IEntity,
-  user: GetUserDto
+  user: GetUserDto,
 ): IEntity => {
   entity.modifiedById = user.id;
   return entity;
@@ -46,7 +46,7 @@ export const addUserModifying = <IEntity extends { modifiedById?: number }>(
  */
 export const addUserCreating = <IEntity extends { createdById?: number }>(
   entity: IEntity,
-  user?: GetUserDto | undefined
+  user?: GetUserDto | undefined,
 ) => {
   entity.createdById = user?.id;
   return entity;
@@ -71,7 +71,7 @@ export const regarding = (
     | Role
     | GetRoleDto
     | Ownership
-    | GetOwnershipDto
+    | GetOwnershipDto,
 ) => {
   const name = entity.constructor.name;
   return `${entity.displayName} (${entityNamesMap[name as keyof typeof entityNamesMap]})`;

@@ -7,6 +7,6 @@ import { Repository } from 'typeorm';
 export class OwnershipsService {
   constructor(
     @InjectRepository(Ownership)
-    private ownershipsRepository: Repository<Ownership>
+    private ownershipsRepository: Repository<Ownership>,
   ) {}
 }

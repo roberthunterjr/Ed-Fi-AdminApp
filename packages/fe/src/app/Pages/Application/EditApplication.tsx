@@ -13,7 +13,7 @@ import {
 import { GetApplicationDto, GetClaimsetDto, PutApplicationForm } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { useQuery } from '@tanstack/react-query';
-import { noop } from '@tanstack/react-table';
+import noop from 'lodash/noop';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
@@ -36,21 +36,21 @@ export const EditApplication = (props: {
   const navigate = useNavigate();
   const goToView = () => {
     navigate(
-      `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/applications/${application.id}`
+      `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/applications/${application.id}`,
     );
   };
   const edorgs = useQuery(
     edorgQueries.getAll({
       edfiTenant,
       teamId,
-    })
+    }),
   );
 
   const claimsets = useQuery(
     claimsetQueriesV1.getAll({
       edfiTenant,
       teamId,
-    })
+    }),
   );
 
   const putApplication = applicationQueriesV1.put({
@@ -84,9 +84,9 @@ export const EditApplication = (props: {
             {
               onSuccess: goToView,
               ...mutationErrCallback({ popGlobalBanner: popBanner, setFormError: setError }),
-            }
+            },
           )
-          .catch(noop)
+          .catch(noop),
       )}
     >
       <Box width="30em">

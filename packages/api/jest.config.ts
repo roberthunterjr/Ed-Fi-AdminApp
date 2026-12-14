@@ -12,13 +12,13 @@ export default {
   },
   setupFiles: ['<rootDir>/jest.setup.js'],
   reporters: [
-     'default',
-     [
-       'jest-junit',
-       {
-         outputDirectory: './test-results',
-         outputName: 'junit-api.xml',
-       },
-     ],
-   ],
+    'default',
+    [
+      'jest-junit',
+      {
+        outputDirectory: '<rootDir>/../../test-results',
+        outputName: 'junit-api.xml',
+      },
+    ],
+  ],
 };

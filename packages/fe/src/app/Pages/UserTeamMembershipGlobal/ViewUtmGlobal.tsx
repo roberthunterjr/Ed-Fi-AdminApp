@@ -10,7 +10,7 @@ export const ViewUtmGlobal = () => {
   const userTeamMembership = useQuery(
     userTeamMembershipQueries.getOne({
       id: params.userTeamMembershipId,
-    })
+    }),
   ).data;
   const teams = useQuery(teamQueries.getAll({}));
   const roles = useQuery(roleQueries.getAll({}));

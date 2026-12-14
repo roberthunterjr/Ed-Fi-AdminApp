@@ -16,7 +16,7 @@ export type VersionedResourceKey = 'v2' | 'v3';
  * each branch by eye when adding a new entity's config.
  */
 export function createVersionedResource<Config extends { version: string }>(
-  byVersion: Partial<Record<VersionedResourceKey, Config>>
+  byVersion: Partial<Record<VersionedResourceKey, Config>>,
 ) {
   function useVersionedResource(): Config {
     const { edfiTenant } = useTeamEdfiTenantNavContextLoaded();
@@ -33,9 +33,9 @@ export function createVersionedResource<Config extends { version: string }>(
   // version correlation at the type level, because `queries`/`PostDto` end up
   // typed as a union across branches. `.match()` keeps each handler scoped to
   // its own narrowed branch instead.
-  useVersionedResource.match = function useVersionedResourceMatch<R>(
-    handlers: { [K in Config['version']]: (cfg: Extract<Config, { version: K }>) => R }
-  ): R {
+  useVersionedResource.match = function useVersionedResourceMatch<R>(handlers: {
+    [K in Config['version']]: (cfg: Extract<Config, { version: K }>) => R;
+  }): R {
     const cfg = useVersionedResource();
     const handler = handlers[cfg.version as Config['version']];
     return handler(cfg as Extract<Config, { version: typeof cfg.version }>);

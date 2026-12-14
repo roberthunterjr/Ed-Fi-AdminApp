@@ -5,10 +5,10 @@ import {
   PageTemplate,
   TableRowActions,
   ValueAsDate,
+  SbaaCellContext,
 } from '@edanalytics/common-ui';
 
 import { GetUserTeamMembershipDto } from '@edanalytics/models';
-import { CellContext } from '@tanstack/react-table';
 import { useParams } from 'react-router';
 import { roleQueries, userQueries, userTeamMembershipQueries } from '../../../api';
 import { getEntityFromQuery } from '../../../helpers';
@@ -16,12 +16,12 @@ import { getRelationDisplayName } from '../../../helpers/getRelationDisplayName'
 import { useReadTeamEntity } from '../../../helpers/useStandardRowActionsNew';
 import { UserLink, userRoute } from '../../../routes';
 
-const NameCell = (info: CellContext<GetUserTeamMembershipDto, unknown>) => {
+const NameCell = (info: SbaaCellContext<GetUserTeamMembershipDto>) => {
   const params = useParams() as { asId: string };
   const users = useQuery(
     userQueries.getAll({
       teamId: params.asId,
-    })
+    }),
   );
 
   const View = useReadTeamEntity({
@@ -45,7 +45,7 @@ export const UsersPage = () => {
   const users = useQuery(
     userQueries.getAll({
       teamId: params.asId,
-    })
+    }),
   );
 
   const roles = useQuery(roleQueries.getAll({ teamId: params.asId }));
@@ -53,7 +53,7 @@ export const UsersPage = () => {
   const userTeamMemberships = useQuery(
     userTeamMembershipQueries.getAll({
       teamId: params.asId,
-    })
+    }),
   );
 
   return (

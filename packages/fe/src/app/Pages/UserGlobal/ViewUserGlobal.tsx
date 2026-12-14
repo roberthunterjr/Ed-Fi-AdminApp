@@ -17,7 +17,7 @@ export const ViewUserGlobal = () => {
   const user = useQuery(
     userQueries.getOne({
       id: params.userId,
-    })
+    }),
   ).data;
   const roles = useQuery(roleQueries.getAll({}));
 

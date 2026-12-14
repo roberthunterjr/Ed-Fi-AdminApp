@@ -13,7 +13,7 @@ import {
 import { GetClaimsetDto, PutClaimsetDto } from '@edanalytics/models';
 import { flattenFieldErrors } from '@edanalytics/utils';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { noop } from '@tanstack/react-table';
+import noop from 'lodash/noop';
 import { useForm } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
@@ -34,7 +34,7 @@ export const EditClaimset = (props: { claimset: GetClaimsetDto }) => {
   const { teamId, edfiTenant } = useTeamEdfiTenantNavContextLoaded();
   const goToView = () =>
     navigate(
-      `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/claimsets/${params.claimsetId}`
+      `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/claimsets/${params.claimsetId}`,
     );
   const putClaimset = claimsetQueriesV1.put({
     edfiTenant,
@@ -60,9 +60,9 @@ export const EditClaimset = (props: { claimset: GetClaimsetDto }) => {
             {
               ...mutationErrCallback({ popGlobalBanner: popBanner, setFormError: setError }),
               onSuccess: goToView,
-            }
+            },
           )
-          .catch(noop)
+          .catch(noop),
       )}
     >
       <FormControl w="form-width" isInvalid={!!errors.name}>

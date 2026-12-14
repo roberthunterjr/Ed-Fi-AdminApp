@@ -42,7 +42,7 @@ export const regarding = (
     | GetUserDto
     | GetTeamDto
     | GetRoleDto
-    | GetOwnershipDto
+    | GetOwnershipDto,
 ) => {
   const name = entity.constructor.name;
   return `${entity.displayName} (${entityNamesMap[name as keyof typeof entityNamesMap]})`;

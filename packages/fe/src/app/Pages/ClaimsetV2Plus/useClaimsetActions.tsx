@@ -23,16 +23,16 @@ export const useClaimsetActions = ({
   const popBanner = usePopBanner();
 
   const canView = useAuthorize(
-    claimsetAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.claimset:read')
+    claimsetAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.claimset:read'),
   );
   const canDelete =
     useAuthorize(
-      claimsetAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.claimset:delete')
+      claimsetAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.claimset:delete'),
     ) &&
     claimset &&
     !claimset._isSystemReserved;
   const canCreate = useAuthorize(
-    claimsetAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.claimset:create')
+    claimsetAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.claimset:create'),
   );
 
   return claimset
@@ -80,7 +80,7 @@ export const useClaimsetActions = ({
                           regarding: 'Expires after five minutes.',
                         });
                       },
-                    }
+                    },
                   ),
               },
             }
@@ -101,9 +101,9 @@ export const useClaimsetActions = ({
                       ...mutationErrCallback({ popGlobalBanner: popBanner }),
                       onSuccess: () =>
                         navigate(
-                          `/as/${asId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/claimsets`
+                          `/as/${asId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/claimsets`,
                         ),
-                    }
+                    },
                   ),
                 confirm: true,
               },
@@ -138,10 +138,10 @@ export const useManyClaimsetActions = ({
   const navigate = useNavigate();
   const toImport = `/as/${asId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenantId}/claimsets/import`;
   const canCreate = useAuthorize(
-    claimsetAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.claimset:create')
+    claimsetAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.claimset:create'),
   );
   const canRead = useAuthorize(
-    claimsetAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.claimset:read')
+    claimsetAuthConfig(edfiTenantId, asId, 'team.sb-environment.edfi-tenant.claimset:read'),
   );
 
   return {
@@ -195,7 +195,7 @@ export const useManyClaimsetActions = ({
                       regarding: 'Expires after five minutes.',
                     });
                   },
-                }
+                },
               ),
           },
         }

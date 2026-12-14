@@ -53,7 +53,7 @@ const setup = (version: 'v2' | 'v3', claimset: object) => {
   mockUseQuery.mockReturnValue({ data: claimset });
   const config = { version, queries: { getOne: jest.fn(() => ({})) } };
   mockMatch.mockImplementation((handlers: Record<string, (cfg: typeof config) => unknown>) =>
-    handlers[version](config)
+    handlers[version](config),
   );
 };
 

@@ -27,12 +27,12 @@ export const EdfiTenantsTable = () => {
     edfiTenantQueries.getAll({
       teamId,
       sbEnvironmentId,
-    })
+    }),
   );
   const userAuth = useAuthorize(
     teamId === undefined
       ? globalUserAuthConfig('user:read')
-      : teamUserAuthConfig('__filtered__', teamId, 'team.user:read')
+      : teamUserAuthConfig('__filtered__', teamId, 'team.user:read'),
   );
   const users = useQuery(userQueries.getAll({ teamId: asId, enabled: userAuth }));
 

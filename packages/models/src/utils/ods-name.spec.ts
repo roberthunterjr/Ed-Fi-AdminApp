@@ -1,4 +1,8 @@
-import { MAX_ODS_NAME_LENGTH, MAX_PORTABLE_DATABASE_NAME_LENGTH, ODS_NAME_PATTERN } from './ods-name';
+import {
+  MAX_ODS_NAME_LENGTH,
+  MAX_PORTABLE_DATABASE_NAME_LENGTH,
+  ODS_NAME_PATTERN,
+} from './ods-name';
 
 /**
  * Pins AdminApp to the database name ODS-Admin-API builds in

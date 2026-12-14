@@ -8,7 +8,7 @@ import { mutationErrCallback } from '../../helpers/mutationErrCallback';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
 
 export function useOneIntegrationAppActions(
-  integrationApp: GetIntegrationAppDto | undefined
+  integrationApp: GetIntegrationAppDto | undefined,
 ): ActionsType {
   const paths = usePaths();
   const { asId: asTeamId } = useTeamNavContext();
@@ -24,7 +24,7 @@ export function useOneIntegrationAppActions(
             teamId: asTeamId,
           },
         }
-      : undefined
+      : undefined,
   );
 
   const canReset = useAuthorize(
@@ -36,7 +36,7 @@ export function useOneIntegrationAppActions(
             teamId: asTeamId,
           },
         }
-      : undefined
+      : undefined,
   );
 
   const { mutateAsync: resetCredentials, isPending } = useResetIntegrationAppCredentials();
@@ -67,7 +67,7 @@ export function useOneIntegrationAppActions(
             state: result.link,
           });
         },
-      }
+      },
     );
   };
   const resetAction: ActionsType = canReset

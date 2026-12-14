@@ -68,7 +68,7 @@ export class User implements IUser {
 
   @OneToMany(
     'UserTeamMembership',
-    (userTeamMembership: IUserTeamMembership) => userTeamMembership.user
+    (userTeamMembership: IUserTeamMembership) => userTeamMembership.user,
   )
   userTeamMemberships: IUserTeamMembership[];
 

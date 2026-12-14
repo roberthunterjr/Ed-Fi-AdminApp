@@ -16,7 +16,7 @@ export class DatabaseConfigService {
       const retryDelay = config.TYPEORM_RETRY_DELAY;
 
       this.logger.log(
-        `TypeORM configured with ${retryAttempts} retry attempts and ${retryDelay}ms delay`
+        `TypeORM configured with ${retryAttempts} retry attempts and ${retryDelay}ms delay`,
       );
 
       return {

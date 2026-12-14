@@ -28,12 +28,11 @@ export class BaseMgmtServiceV2 {
       errorType?: string;
       requestId?: string;
       stackTrace?: string[];
-    } = { errorMessage: string; errorType: string; requestId: string; stackTrace?: string[] }
+    } = { errorMessage: string; errorType: string; requestId: string; stackTrace?: string[] },
   >(sbEnvironment: SbEnvironment, payload: object) {
     const configPublic = sbEnvironment.configPublic;
     const versionedConfig =
-      'version' in configPublic &&
-      (configPublic.version === 'v2' || configPublic.version === 'v3')
+      'version' in configPublic && (configPublic.version === 'v2' || configPublic.version === 'v3')
         ? configPublic.values
         : undefined;
     const arnStr = versionedConfig?.meta?.[this.arnPropertyName];
@@ -50,7 +49,7 @@ export class BaseMgmtServiceV2 {
             FunctionName: arnStr,
             InvocationType: 'RequestResponse',
             Payload: JSON.stringify(payload),
-          })
+          }),
         )
         .then((result) => {
           const payload = JSON.parse(Buffer.from(result.Payload).toString('utf8'));

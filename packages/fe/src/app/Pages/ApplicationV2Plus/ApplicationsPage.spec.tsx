@@ -21,9 +21,16 @@ jest.mock('../../api', () => ({
 
 jest.mock('../../helpers', () => ({
   useTeamEdfiTenantNavContextLoaded: jest.fn(),
-  useOdsTerminology: jest.fn(() => ({ singular: 'ODS', plural: 'Ods', listTitle: 'ODS', createTitle: 'Create ODS' })),
+  useOdsTerminology: jest.fn(() => ({
+    singular: 'ODS',
+    plural: 'Ods',
+    listTitle: 'ODS',
+    createTitle: 'Create ODS',
+  })),
 }));
-jest.mock('../../helpers/getRelationDisplayName', () => ({ getRelationDisplayName: jest.fn(() => '-') }));
+jest.mock('../../helpers/getRelationDisplayName', () => ({
+  getRelationDisplayName: jest.fn(() => '-'),
+}));
 jest.mock('../../routes/claimset.routes', () => ({ ClaimsetLinkV2: () => null }));
 jest.mock('../../routes/edorg.routes', () => ({ EdorgLink: () => null }));
 jest.mock('../../routes/ods.routes', () => ({ OdsLink: () => null }));
@@ -31,7 +38,9 @@ jest.mock('../../routes/profile.routes', () => ({ ProfileLink: () => null }));
 jest.mock('../../routes/vendor.routes', () => ({ VendorLinkV2: () => null }));
 jest.mock('./NameCell', () => ({ NameCell: () => null }));
 jest.mock('./useApplicationActions', () => ({ useMultiApplicationActions: jest.fn(() => ({})) }));
-jest.mock('../../api-v2', () => ({ useGetManyApplications: jest.fn(() => ({ data: [{ id: 1 }] })) }));
+jest.mock('../../api-v2', () => ({
+  useGetManyApplications: jest.fn(() => ({ data: [{ id: 1 }] })),
+}));
 jest.mock('./applicationConfig', () => ({
   useApplicationConfig: jest.fn(),
   getDataStoreIds: jest.requireActual('./applicationEntity').getDataStoreIds,
@@ -83,7 +92,7 @@ describe('AllApplicationsTable', () => {
     render(<AllApplicationsTable />);
 
     expect(mockUseGetManyApplications).toHaveBeenCalledWith(
-      expect.objectContaining({ enabled: false })
+      expect.objectContaining({ enabled: false }),
     );
   });
 
@@ -95,7 +104,7 @@ describe('AllApplicationsTable', () => {
     render(<AllApplicationsTable />);
 
     expect(mockUseGetManyApplications).toHaveBeenCalledWith(
-      expect.objectContaining({ enabled: true })
+      expect.objectContaining({ enabled: true }),
     );
   });
 

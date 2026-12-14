@@ -5,10 +5,10 @@ export class AddMachineUserColumns1742186909224 implements MigrationInterface {
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
-      `ALTER TABLE [user] ADD [userType] VARCHAR(10) NOT NULL DEFAULT 'human'`
+      `ALTER TABLE [user] ADD [userType] VARCHAR(10) NOT NULL DEFAULT 'human'`,
     );
     await queryRunner.query(
-      `ALTER TABLE [user] ADD CONSTRAINT [CHK_user_userType] CHECK ([userType] IN ('human', 'machine'))`
+      `ALTER TABLE [user] ADD CONSTRAINT [CHK_user_userType] CHECK ([userType] IN ('human', 'machine'))`,
     );
     await queryRunner.query(`ALTER TABLE [user] ADD [clientId] NVARCHAR(255) NULL`);
     await queryRunner.query(`ALTER TABLE [user] ADD [description] NVARCHAR(255) NULL`);

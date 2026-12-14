@@ -17,8 +17,8 @@ export const useOdssActions = (): ActionsType => {
       '__filtered__',
       edfiTenantId,
       teamId,
-      'team.sb-environment.edfi-tenant:create-ods'
-    )
+      'team.sb-environment.edfi-tenant:create-ods',
+    ),
   );
   return canPost
     ? {
@@ -30,7 +30,7 @@ export const useOdssActions = (): ActionsType => {
           onClick: () =>
             edfiTenantId !== undefined &&
             navigate(
-              `/as/${teamId}/sb-environments/${sbEnvironmentId}/edfi-tenants/${edfiTenantId}/odss/create`
+              `/as/${teamId}/sb-environments/${sbEnvironmentId}/edfi-tenants/${edfiTenantId}/odss/create`,
             ),
         },
       }

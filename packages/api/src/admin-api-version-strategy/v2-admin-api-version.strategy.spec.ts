@@ -64,7 +64,10 @@ describe('V2AdminApiVersionStrategy', () => {
       } as PostSbEnvironmentDto,
       odsApiMetaResponse: { version: '5.3' },
       tenantMode: 'MultiTenant',
-    }) as unknown as { version: string; values: ISbEnvironmentConfigPublicV2 & { adminApiUuid: string } };
+    }) as unknown as {
+      version: string;
+      values: ISbEnvironmentConfigPublicV2 & { adminApiUuid: string };
+    };
 
     expect(result.version).toBe('v2');
     expect(result.values.meta).toEqual({
@@ -87,7 +90,7 @@ describe('V2AdminApiVersionStrategy', () => {
         version: 'v2',
         values: { meta: { domainName: 'old.test.com', mode: 'SingleTenant' } },
       } as SbEnvironmentConfigPublic,
-      'https://new.test.com/'
+      'https://new.test.com/',
     );
     expect(patch).toEqual({
       meta: { domainName: 'new.test.com', mode: 'SingleTenant' },
@@ -123,14 +126,17 @@ describe('V2AdminApiVersionStrategy', () => {
 
   describe('dispatchSync', () => {
     it('enqueues a job and returns the polled queue item once it leaves a pending state', async () => {
-      queueRepository.findOneBy.mockResolvedValue({ id: 'job-1', state: 'completed' } as SbSyncQueue);
+      queueRepository.findOneBy.mockResolvedValue({
+        id: 'job-1',
+        state: 'completed',
+      } as SbSyncQueue);
 
       const result = await strategy.dispatchSync({ id: 42 } as SbEnvironment);
 
       expect(jobQueue.send).toHaveBeenCalledWith(
         'sbe-sync',
         { sbEnvironmentId: 42 },
-        { expireInHours: 2 }
+        { expireInHours: 2 },
       );
       expect(result).toEqual({ kind: 'queued', syncQueue: { id: 'job-1', state: 'completed' } });
     });
@@ -172,7 +178,8 @@ describe('V2AdminApiVersionStrategy', () => {
       expect(tenancySpy).toHaveBeenCalled();
       expect(mockedAxios.post).toHaveBeenCalledTimes(2);
 
-      const values = (env.configPublic as unknown as { values: ISbEnvironmentConfigPublicV2 }).values;
+      const values = (env.configPublic as unknown as { values: ISbEnvironmentConfigPublicV2 })
+        .values;
       expect(values.tenants['tenant-a'].adminApiKey).toEqual(expect.any(String));
       expect(values.tenants['tenant-b'].adminApiKey).toEqual(expect.any(String));
 
@@ -247,7 +254,7 @@ describe('V2AdminApiVersionStrategy', () => {
       });
       const tenancyError = new AdminApiTenancyError(
         'UNAVAILABLE',
-        'Could not determine tenancy for this Management API.'
+        'Could not determine tenancy for this Management API.',
       );
       jest.spyOn(adminApiTenancy, 'fetchAdminApiTenancy').mockRejectedValue(tenancyError);
 
@@ -280,7 +287,8 @@ describe('V2AdminApiVersionStrategy', () => {
       await strategy.bootstrapCredentials(env);
 
       expect(tenancySpy).not.toHaveBeenCalled();
-      const values = (env.configPublic as unknown as { values: ISbEnvironmentConfigPublicV2 }).values;
+      const values = (env.configPublic as unknown as { values: ISbEnvironmentConfigPublicV2 })
+        .values;
       expect(values.tenants['default'].adminApiKey).toEqual(expect.any(String));
       expect(sbEnvironmentsRepository.save).toHaveBeenCalledTimes(1);
     });
@@ -292,7 +300,8 @@ describe('V2AdminApiVersionStrategy', () => {
         specificationVersion: 'v2',
         urls: { tenancy: 'https://api.test.com/v2/tenancy' },
       });
-      const detail = 'MultiTenancy is enabled but no tenants are configured. Check the Tenants section of appsettings.';
+      const detail =
+        'MultiTenancy is enabled but no tenants are configured. Check the Tenants section of appsettings.';
       const tenancyError = new AdminApiTenancyError('MISCONFIGURED', detail, detail);
       jest.spyOn(adminApiTenancy, 'fetchAdminApiTenancy').mockRejectedValue(tenancyError);
 
@@ -309,6 +318,46 @@ describe('V2AdminApiVersionStrategy', () => {
       expect(mockedAxios.post).not.toHaveBeenCalled();
       expect(sbEnvironmentsRepository.save).not.toHaveBeenCalled();
     });
+
+    it.each([
+      [
+        'a trailing slash',
+        'https://localhost/odsv7-adminv2-single-adminapi/',
+        'https://localhost/odsv7-adminv2-single-adminapi/connect/register',
+      ],
+      [
+        'repeated trailing slashes',
+        'https://localhost/odsv7-adminv2-single-adminapi//',
+        'https://localhost/odsv7-adminv2-single-adminapi/connect/register',
+      ],
+      // SbEnvironment.adminApiUrl returns new URL(...).toString(), which appends "/" to a path-less URL
+      [
+        'no path (normalized by new URL)',
+        'https://api.test.com/',
+        'https://api.test.com/connect/register',
+      ],
+    ])(
+      'does not produce a double slash in the registration URL when adminApiUrl has %s',
+      async (_case, adminApiUrl, expectedRegisterUrl) => {
+        jest.clearAllMocks();
+        sbEnvironmentsRepository.save = jest.fn();
+        mockedAxios.post.mockResolvedValue({ status: 200 } as unknown as AxiosResponse);
+
+        const env = {
+          name: 'my-env',
+          adminApiUrl,
+          configPublic: { version: 'v2', values: { meta: { mode: 'SingleTenant' }, tenants: {} } },
+        } as unknown as SbEnvironment;
+
+        await strategy.bootstrapCredentials(env);
+
+        expect(mockedAxios.post).toHaveBeenCalledWith(
+          expectedRegisterUrl,
+          expect.any(String),
+          expect.any(Object),
+        );
+      },
+    );
 
     it('continues provisioning remaining tenants and still saves when one tenant registration fails', async () => {
       jest.clearAllMocks();
@@ -334,7 +383,8 @@ describe('V2AdminApiVersionStrategy', () => {
 
       await strategy.bootstrapCredentials(env);
 
-      const values = (env.configPublic as unknown as { values: ISbEnvironmentConfigPublicV2 }).values;
+      const values = (env.configPublic as unknown as { values: ISbEnvironmentConfigPublicV2 })
+        .values;
       expect(values.tenants['tenant-a']).toBeUndefined();
       expect(values.tenants['tenant-b'].adminApiKey).toEqual(expect.any(String));
 
@@ -363,7 +413,13 @@ describe('V2AdminApiVersionStrategy', () => {
       const env = {
         name: 'my-env',
         adminApiUrl: 'https://api.test.com',
-        configPublic: { version: 'v2', values: { meta: { mode: 'MultiTenant' }, tenants: { 'tenant-a': { adminApiKey: 'existing' } } } },
+        configPublic: {
+          version: 'v2',
+          values: {
+            meta: { mode: 'MultiTenant' },
+            tenants: { 'tenant-a': { adminApiKey: 'existing' } },
+          },
+        },
       } as unknown as SbEnvironment;
       const discovered: TenantDto[] = [
         { id: 'tenant-a', name: 'tenant-a', odsInstances: [] },
@@ -373,7 +429,8 @@ describe('V2AdminApiVersionStrategy', () => {
       await strategy.provisionCredentialsForNewTenants(env, discovered);
 
       expect(mockedAxios.post).toHaveBeenCalledTimes(1);
-      const values = (env.configPublic as unknown as { values: ISbEnvironmentConfigPublicV2 }).values;
+      const values = (env.configPublic as unknown as { values: ISbEnvironmentConfigPublicV2 })
+        .values;
       expect(values.tenants['tenant-a']).toEqual({ adminApiKey: 'existing' });
       expect(values.tenants['tenant-b'].adminApiKey).toEqual(expect.any(String));
 
@@ -403,7 +460,8 @@ describe('V2AdminApiVersionStrategy', () => {
 
       await strategy.provisionCredentialsForNewTenants(env, discovered);
 
-      const values = (env.configPublic as unknown as { values: ISbEnvironmentConfigPublicV2 }).values;
+      const values = (env.configPublic as unknown as { values: ISbEnvironmentConfigPublicV2 })
+        .values;
       expect(values.tenants['tenant-a']).toBeUndefined();
       expect(values.tenants['tenant-b'].adminApiKey).toEqual(expect.any(String));
 

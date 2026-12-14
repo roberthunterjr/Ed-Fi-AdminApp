@@ -10,7 +10,7 @@ import { QueryRunner } from 'typeorm';
  */
 export async function hasPgbossArchive(queryRunner: QueryRunner): Promise<boolean> {
   const result: Array<{ hasArchive: boolean }> = await queryRunner.query(
-    `select to_regclass('pgboss.archive') is not null as "hasArchive"`
+    `select to_regclass('pgboss.archive') is not null as "hasArchive"`,
   );
   return result[0]?.hasArchive === true;
 }

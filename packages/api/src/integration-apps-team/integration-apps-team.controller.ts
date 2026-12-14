@@ -5,7 +5,11 @@ import { IntegrationAppsTeamService } from './integration-apps-team.service';
 import { AdminApiServiceV2 } from '../teams/edfi-tenants/starting-blocks';
 import { EdfiTenant, SbEnvironment } from '@edanalytics/models-server';
 import { InjectRepository } from '@nestjs/typeorm';
-import { GetApplicationDtoV2, SecretSharingMethod, toApplicationYopassResponseDto } from '@edanalytics/models';
+import {
+  GetApplicationDtoV2,
+  SecretSharingMethod,
+  toApplicationYopassResponseDto,
+} from '@edanalytics/models';
 import { Repository } from 'typeorm';
 import { postYopassSecret } from '../utils';
 
@@ -19,7 +23,7 @@ export class IntegrationAppsTeamController {
     private readonly sbService: AdminApiServiceV2,
     @InjectRepository(EdfiTenant) private readonly edfiTenantRepository: Repository<EdfiTenant>,
     @InjectRepository(SbEnvironment)
-    private readonly sbEnvironmentRepository: Repository<SbEnvironment>
+    private readonly sbEnvironmentRepository: Repository<SbEnvironment>,
   ) {}
 
   @Get()
@@ -29,7 +33,7 @@ export class IntegrationAppsTeamController {
   })
   async getIntegrationApps(
     @Param('teamId', new ParseIntPipe()) teamId: number,
-    @Param('integrationProviderId') integrationProviderId: number
+    @Param('integrationProviderId') integrationProviderId: number,
   ) {
     return await this.integrationAppsTeamService.findAll({ integrationProviderId });
   }
@@ -42,7 +46,7 @@ export class IntegrationAppsTeamController {
   async getOneIntegrationApp(
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @Param('integrationProviderId', new ParseIntPipe()) integrationProviderId: number,
-    @Param('integrationAppId', new ParseIntPipe()) integrationAppId: number
+    @Param('integrationAppId', new ParseIntPipe()) integrationAppId: number,
   ) {
     return await this.integrationAppsTeamService.findOneById({
       integrationAppId,
@@ -62,7 +66,7 @@ export class IntegrationAppsTeamController {
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @Param('integrationProviderId', new ParseIntPipe()) integrationProviderId: number,
     @Param('integrationAppId', new ParseIntPipe()) integrationAppId: number,
-    @Query('shouldGetOneTimeShareLink') shouldGetOneTimeShareLink: boolean
+    @Query('shouldGetOneTimeShareLink') shouldGetOneTimeShareLink: boolean,
   ) {
     const integrationApp = await this.integrationAppsTeamService.findOneById({
       integrationAppId,
@@ -80,7 +84,7 @@ export class IntegrationAppsTeamController {
 
     const adminApiResponse = await this.sbService.putApplicationResetCredential(
       edfiTenant,
-      integrationApp.applicationId
+      integrationApp.applicationId,
     );
 
     const body = {
@@ -89,7 +93,7 @@ export class IntegrationAppsTeamController {
         sbEnvironment.startingBlocks,
         sbEnvironment.domain,
         integrationApp.applicationName,
-        edfiTenant.name
+        edfiTenant.name,
       ),
     };
 

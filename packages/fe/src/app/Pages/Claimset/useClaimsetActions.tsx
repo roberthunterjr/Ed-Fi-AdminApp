@@ -21,17 +21,17 @@ export const useClaimsetActions = ({
   const popBanner = usePopBanner();
 
   const canView = useAuthorize(
-    claimsetAuthConfig(edfiTenant.id, teamId, 'team.sb-environment.edfi-tenant.claimset:read')
+    claimsetAuthConfig(edfiTenant.id, teamId, 'team.sb-environment.edfi-tenant.claimset:read'),
   );
   const canEdit =
     useAuthorize(
-      claimsetAuthConfig(edfiTenant.id, teamId, 'team.sb-environment.edfi-tenant.claimset:update')
+      claimsetAuthConfig(edfiTenant.id, teamId, 'team.sb-environment.edfi-tenant.claimset:update'),
     ) &&
     claimset &&
     !claimset.isSystemReserved;
   const canDelete =
     useAuthorize(
-      claimsetAuthConfig(edfiTenant.id, teamId, 'team.sb-environment.edfi-tenant.claimset:delete')
+      claimsetAuthConfig(edfiTenant.id, teamId, 'team.sb-environment.edfi-tenant.claimset:delete'),
     ) &&
     claimset &&
     !claimset.isSystemReserved;
@@ -56,7 +56,7 @@ export const useClaimsetActions = ({
                     `${API_URL}/teams/${teamId}/edfi-tenants/${
                       edfiTenant.id
                     }/admin-api/v1/claimsets/export?id=${claimset.id}`,
-                    '_blank'
+                    '_blank',
                   );
                 },
               },
@@ -88,9 +88,9 @@ export const useClaimsetActions = ({
                       ...mutationErrCallback({ popGlobalBanner: popBanner }),
                       onSuccess: () =>
                         navigate(
-                          `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/claimsets`
+                          `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/claimsets`,
                         ),
-                    }
+                    },
                   ),
                 confirm: true,
               },
@@ -110,10 +110,10 @@ export const useManyClaimsetActions = ({
   const navigate = useNavigate();
   const toImport = `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/claimsets/import`;
   const canCreate = useAuthorize(
-    claimsetAuthConfig(edfiTenant.id, teamId, 'team.sb-environment.edfi-tenant.claimset:create')
+    claimsetAuthConfig(edfiTenant.id, teamId, 'team.sb-environment.edfi-tenant.claimset:create'),
   );
   const canRead = useAuthorize(
-    claimsetAuthConfig(edfiTenant.id, teamId, 'team.sb-environment.edfi-tenant.claimset:read')
+    claimsetAuthConfig(edfiTenant.id, teamId, 'team.sb-environment.edfi-tenant.claimset:read'),
   );
 
   return {
@@ -146,7 +146,7 @@ export const useManyClaimsetActions = ({
                 `${API_URL}/teams/${teamId}/edfi-tenants/${
                   edfiTenant.id
                 }/admin-api/v1/claimsets/export?id=${Object.keys(selectionState).join('&id=')}`,
-                '_blank'
+                '_blank',
               );
             },
           },

@@ -28,7 +28,7 @@ const VendorBreadcrumbV1 = () => {
       id: params.vendorId,
       teamId,
       edfiTenant,
-    })
+    }),
   );
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return (vendor.data?.displayName ?? params.vendorId) as any;
@@ -57,7 +57,7 @@ const VendorBreadcrumbV2Plus = () => {
       id: params.vendorId,
       teamId,
       edfiTenant,
-    })
+    }),
   );
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return (vendor.data?.displayName ?? params.vendorId) as any;

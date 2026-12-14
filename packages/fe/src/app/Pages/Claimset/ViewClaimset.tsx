@@ -21,7 +21,7 @@ const ViewClaimset = () => {
       id: params.claimsetId,
       edfiTenant,
       teamId,
-    })
+    }),
   ).data;
 
   return claimset ? (

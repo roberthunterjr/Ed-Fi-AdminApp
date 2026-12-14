@@ -1,12 +1,7 @@
 import { IEntityBase } from './entity-base.interface';
 
 type DtoWriteOmit =
-  | 'createdBy'
-  | 'modifiedBy'
-  | 'createdById'
-  | 'created'
-  | 'modified'
-  | 'displayName';
+  'createdBy' | 'modifiedBy' | 'createdById' | 'created' | 'modified' | 'displayName';
 export type PutDto<EntityInterface extends object, ExcludeProperties extends string = never> = Omit<
   EntityInterface,
   DtoWriteOmit | ExcludeProperties

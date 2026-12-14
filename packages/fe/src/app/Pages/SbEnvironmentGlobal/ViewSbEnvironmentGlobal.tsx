@@ -92,9 +92,7 @@ export const ViewSbEnvironmentGlobal = (props: { sbEnvironment: GetSbEnvironment
           <PageContentCard>
             <ContentSection heading="Sync queue">
               <SbSyncQueuesTable
-                defaultFilters={[
-                  { id: 'sbEnvironmentId', value: sbEnvironment.id },
-                ]}
+                defaultFilters={[{ id: 'sbEnvironmentId', value: sbEnvironment.id }]}
                 onSyncSettled={() => {
                   queryClient.invalidateQueries({
                     queryKey: edfiTenantQueriesGlobal.getAll({

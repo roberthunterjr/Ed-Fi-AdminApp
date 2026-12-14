@@ -34,7 +34,7 @@ describe('hasPgbossArchive', () => {
 
     expect(queryRunner.query).toHaveBeenCalledTimes(1);
     expect(queryRunner.query).toHaveBeenCalledWith(
-      `select to_regclass('pgboss.archive') is not null as "hasArchive"`
+      `select to_regclass('pgboss.archive') is not null as "hasArchive"`,
     );
   });
 

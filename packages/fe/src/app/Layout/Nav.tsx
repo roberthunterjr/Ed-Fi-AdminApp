@@ -52,15 +52,15 @@ export const Nav = () => {
     authorize({
       queryClient,
       config,
-    })
+    }),
   )
     ? true
     : // global auth cache in particular
-    queryClient.getQueryState(authCacheKey({ teamId: undefined, edfiTenantId: undefined }))
-        ?.status === 'success'
-    ? false
-    : // not done loading yet
-      undefined;
+      queryClient.getQueryState(authCacheKey({ teamId: undefined, edfiTenantId: undefined }))
+          ?.status === 'success'
+      ? false
+      : // not done loading yet
+        undefined;
 
   return (
     <Box

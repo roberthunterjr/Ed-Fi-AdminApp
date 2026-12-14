@@ -37,18 +37,23 @@ const normalizeUrl = (url: string): string => {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const transformEnvironmentToFormData = (sbEnvironment: any): PutSbEnvironmentDto => {
   // Transform the environment data from the API into the form structure
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const tenants = sbEnvironment.edfiTenants?.map((tenant: any) => ({
-    id: tenant.id, // Preserve tenant ID for stable keys
-    name: tenant.name || tenant.displayName,
+  const tenants =
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    odss: tenant.odss?.map((ods: any) => ({
-      id: ods.id,
-      name: ods.name,
-      dbName: ods.dbName,
-      allowedEdOrgs: typeof ods.allowedEdOrgs === 'string' ? ods.allowedEdOrgs : (ods.allowedEdOrgs || '').toString(),
-    })) || [],
-  })) || [];
+    sbEnvironment.edfiTenants?.map((tenant: any) => ({
+      id: tenant.id, // Preserve tenant ID for stable keys
+      name: tenant.name || tenant.displayName,
+      odss:
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        tenant.odss?.map((ods: any) => ({
+          id: ods.id,
+          name: ods.name,
+          dbName: ods.dbName,
+          allowedEdOrgs:
+            typeof ods.allowedEdOrgs === 'string'
+              ? ods.allowedEdOrgs
+              : (ods.allowedEdOrgs || '').toString(),
+        })) || [],
+    })) || [];
 
   return {
     name: sbEnvironment.name,
@@ -70,7 +75,7 @@ export const EditSbEnvironmentGlobalPage = () => {
   const sbEnvironment = useQuery(
     sbEnvironmentQueriesGlobal.getOne({
       id: Number(sbEnvironmentId),
-    })
+    }),
   ).data;
 
   const putSbEnvironment = sbEnvironmentQueriesGlobal.put({});
@@ -115,15 +120,19 @@ export const EditSbEnvironmentGlobalPage = () => {
 
   const validateVersionAndTenantMode = async (odsApiDiscoveryUrl: string): Promise<boolean> => {
     const normalizedUrl = normalizeUrl(odsApiDiscoveryUrl);
-    const errorMessage = 'Could not fetch version from API Discovery URL. Please check the URL and try again.';
+    const errorMessage =
+      'Could not fetch version from API Discovery URL. Please check the URL and try again.';
 
     if (!sbEnvironment?.startingBlocks && normalizedUrl) {
       try {
         const result = await checkEdFiVersionAndTenantMode.mutateAsync(
-          { entity: { odsApiDiscoveryUrl: normalizedUrl, adminApiUrl: getValues('adminApiUrl') }, pathParams: null },
+          {
+            entity: { odsApiDiscoveryUrl: normalizedUrl, adminApiUrl: getValues('adminApiUrl') },
+            pathParams: null,
+          },
           {
             ...mutationErrCallback({ setFormError: setError, popGlobalBanner: popBanner }),
-          }
+          },
         );
 
         if (!result) {
@@ -190,7 +199,8 @@ export const EditSbEnvironmentGlobalPage = () => {
     const normalizedUrl = normalizeUrl(adminApiUrl);
     const currentOdsApiUrl = getValues('odsApiDiscoveryUrl');
     const normalizedOdsUrl = normalizeUrl(currentOdsApiUrl || '');
-    const errorMessage = 'Management API is not responding. Please check the URL and ensure it is valid.';
+    const errorMessage =
+      'Management API is not responding. Please check the URL and ensure it is valid.';
 
     if (!sbEnvironment?.startingBlocks && normalizedUrl) {
       try {
@@ -201,7 +211,7 @@ export const EditSbEnvironmentGlobalPage = () => {
           },
           {
             ...mutationErrCallback({ setFormError: setError, popGlobalBanner: popBanner }),
-          }
+          },
         );
 
         if (!result) {
@@ -234,7 +244,9 @@ export const EditSbEnvironmentGlobalPage = () => {
   };
 
   // Helper function to validate that the first tenant has at least one ODS instance
-  const validateFirstTenantHasOds = (tenants: PostSbEnvironmentTenantDTO[] | undefined): boolean => {
+  const validateFirstTenantHasOds = (
+    tenants: PostSbEnvironmentTenantDTO[] | undefined,
+  ): boolean => {
     return Boolean(tenants?.length && tenants[0]?.odss?.length);
   };
 
@@ -281,7 +293,9 @@ export const EditSbEnvironmentGlobalPage = () => {
       if (currentVersion === 'v1') {
         // v1 is always single-tenant, ensure we have at least one tenant with ODS instances
         if (!validateFirstTenantHasOds(data.tenants)) {
-          setError('tenants.0.odss', { message: 'At least one ODS instance is required for v1 deployment' });
+          setError('tenants.0.odss', {
+            message: 'At least one ODS instance is required for v1 deployment',
+          });
           isValid = false;
         }
       }
@@ -295,28 +309,37 @@ export const EditSbEnvironmentGlobalPage = () => {
           }
 
           if (!tenant.odss || tenant.odss.length === 0) {
-            setError(`tenants.${tenantIndex}.odss`, { message: 'At least one ODS instance is required' });
+            setError(`tenants.${tenantIndex}.odss`, {
+              message: 'At least one ODS instance is required',
+            });
             isValid = false;
           }
 
           tenant.odss?.forEach((ods, odsIndex) => {
             if (!ods.name || ods.name.trim() === '') {
-              setError(`tenants.${tenantIndex}.odss.${odsIndex}.name`, { message: 'ODS name is required' });
+              setError(`tenants.${tenantIndex}.odss.${odsIndex}.name`, {
+                message: 'ODS name is required',
+              });
               isValid = false;
             }
             if (!ods.dbName || ods.dbName.trim() === '') {
-              setError(`tenants.${tenantIndex}.odss.${odsIndex}.dbName`, { message: 'DB name is required' });
+              setError(`tenants.${tenantIndex}.odss.${odsIndex}.dbName`, {
+                message: 'DB name is required',
+              });
               isValid = false;
             }
             if (!ods.allowedEdOrgs || ods.allowedEdOrgs.trim() === '') {
-              setError(`tenants.${tenantIndex}.odss.${odsIndex}.allowedEdOrgs`, { message: 'Education Organization Identifier(s) is required' });
+              setError(`tenants.${tenantIndex}.odss.${odsIndex}.allowedEdOrgs`, {
+                message: 'Education Organization Identifier(s) is required',
+              });
               isValid = false;
             } else {
               // Validate that allowedEdOrgs contains only numbers separated by commas
               const edOrgPattern = /^\s*\d+(\s*,\s*\d+)*\s*$/;
               if (!edOrgPattern.test(ods.allowedEdOrgs.trim())) {
                 setError(`tenants.${tenantIndex}.odss.${odsIndex}.allowedEdOrgs`, {
-                  message: 'Education Organization Identifier(s) must be numbers separated by commas (e.g., "1, 255901, 25590100")'
+                  message:
+                    'Education Organization Identifier(s) must be numbers separated by commas (e.g., "1, 255901, 25590100")',
                 });
                 isValid = false;
               }
@@ -378,14 +401,14 @@ export const EditSbEnvironmentGlobalPage = () => {
             });
           },
           ...mutationErrCallback({ setFormError: setError, popGlobalBanner: popBanner }),
-        }
+        },
       )
       .catch((error) => {
         console.error('Error updating environment:', error);
       });
   };
 
- if (!sbEnvironment) {
+  if (!sbEnvironment) {
     return (
       <PageTemplate title={'Edit Environment'} actions={undefined}>
         <Box w="70%">
@@ -452,7 +475,7 @@ export const EditSbEnvironmentGlobalPage = () => {
                   </Tooltip>
                 </FormLabel>
                 <Text fontSize="sm" color="orange.600" mb={1}>
-                    ⚠️ Ensure Management API version and tenant mode are compatible with Ed-Fi API
+                  ⚠️ Ensure Management API version and tenant mode are compatible with Ed-Fi API
                 </Text>
                 <Input
                   {...register('adminApiUrl')}
@@ -507,7 +530,10 @@ export const EditSbEnvironmentGlobalPage = () => {
                 <FormControl mb={4}>
                   <FormLabel>
                     Tenant Mode{' '}
-                    <Tooltip label="The tenant mode is determined by the API version and cannot be changed after creation" hasArrow>
+                    <Tooltip
+                      label="The tenant mode is determined by the API version and cannot be changed after creation"
+                      hasArrow
+                    >
                       <chakra.span>
                         <Icons.InfoCircle />
                       </chakra.span>
@@ -515,10 +541,10 @@ export const EditSbEnvironmentGlobalPage = () => {
                   </FormLabel>
                   <Text fontSize="md" mb={1}>
                     {currentVersion === 'v1'
-                      ? "Single-tenant (v1 environments only support single-tenant mode)"
+                      ? 'Single-tenant (v1 environments only support single-tenant mode)'
                       : isMultitenant
-                        ? "Multi-tenant"
-                        : "Single-tenant"}
+                        ? 'Multi-tenant'
+                        : 'Single-tenant'}
                   </Text>
                 </FormControl>
               )}
@@ -531,7 +557,9 @@ export const EditSbEnvironmentGlobalPage = () => {
                     tenants={
                       tenants.length > 0
                         ? tenants
-                        : (sbEnvironment ? (transformEnvironmentToFormData(sbEnvironment).tenants || []) : [])
+                        : sbEnvironment
+                          ? transformEnvironmentToFormData(sbEnvironment).tenants || []
+                          : []
                     }
                     register={register}
                     setValue={setValue}

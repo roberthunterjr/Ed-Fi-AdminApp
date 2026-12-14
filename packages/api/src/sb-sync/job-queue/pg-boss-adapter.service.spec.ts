@@ -38,13 +38,15 @@ function buildPgBossMock(): MockBoss {
 }
 
 /** Build a minimal JobWithMetadata shape as returned by pg-boss v12. */
-function buildPgJob(overrides: Partial<{
-  id: string;
-  name: string;
-  state: 'created' | 'retry' | 'active' | 'completed' | 'cancelled' | 'failed';
-  singletonKey: string | null;
-  createdOn: Date;
-}> = {}) {
+function buildPgJob(
+  overrides: Partial<{
+    id: string;
+    name: string;
+    state: 'created' | 'retry' | 'active' | 'completed' | 'cancelled' | 'failed';
+    singletonKey: string | null;
+    createdOn: Date;
+  }> = {},
+) {
   return {
     id: overrides.id ?? '11111111-1111-1111-1111-111111111111',
     name: overrides.name ?? 'test-queue',
@@ -100,8 +102,54 @@ describe('PgBossAdapter', () => {
 
       expect(returned).toBe('aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa');
       // Verify the map entry exists by successfully calling getJobById
-      boss.getJobById.mockResolvedValue(buildPgJob({ id: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa', state: 'active' }));
-      await expect(adapter.getJobById('aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa')).resolves.toMatchObject({ id: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa' });
+      boss.getJobById.mockResolvedValue(
+        buildPgJob({ id: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa', state: 'active' }),
+      );
+      await expect(
+        adapter.getJobById('aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'),
+      ).resolves.toMatchObject({ id: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa' });
+    });
+  });
+
+  describe('send() — expireInSeconds', () => {
+    it('passes expireInSeconds through to boss.send', async () => {
+      boss.send.mockResolvedValue('aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa');
+
+      await adapter.send('my-queue', null, { expireInSeconds: 7200, retryLimit: 0 });
+
+      expect(boss.send).toHaveBeenCalledWith(
+        'my-queue',
+        {},
+        expect.objectContaining({ expireInSeconds: 7200, retryLimit: 0 }),
+      );
+    });
+
+    it('omits expireInSeconds when not provided', async () => {
+      boss.send.mockResolvedValue('aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa');
+
+      await adapter.send('my-queue', null, { expireInHours: 1 });
+
+      const sendOptions = boss.send.mock.calls[0][2];
+      expect(sendOptions).toEqual({ expireInHours: 1 });
+      expect(sendOptions).not.toHaveProperty('expireInSeconds');
+    });
+  });
+
+  describe('work() — options', () => {
+    it('passes localConcurrency to boss.work', async () => {
+      await adapter.work('my-queue', jest.fn(), { localConcurrency: 5 });
+
+      expect(boss.work).toHaveBeenCalledWith(
+        'my-queue',
+        expect.objectContaining({ includeMetadata: true, localConcurrency: 5 }),
+        expect.any(Function),
+      );
+    });
+
+    it('does not set localConcurrency when no options are given', async () => {
+      await adapter.work('my-queue', jest.fn());
+
+      expect(boss.work.mock.calls[0][1]).not.toHaveProperty('localConcurrency');
     });
   });
 
@@ -135,13 +183,22 @@ describe('PgBossAdapter', () => {
 
     it('stores the real UUID in the map so getJobById succeeds (singletonKey case)', async () => {
       boss.send.mockResolvedValue(null);
-      boss.findJobs.mockResolvedValue([buildPgJob({ id: '22222222-2222-2222-2222-222222222222', state: 'active' })]);
+      boss.findJobs.mockResolvedValue([
+        buildPgJob({ id: '22222222-2222-2222-2222-222222222222', state: 'active' }),
+      ]);
 
       const id = await adapter.send('my-queue', null, { singletonKey: 'k' });
 
-      boss.getJobById.mockResolvedValue(buildPgJob({ id: '22222222-2222-2222-2222-222222222222', state: 'active' }));
-      await expect(adapter.getJobById(id)).resolves.toMatchObject({ id: '22222222-2222-2222-2222-222222222222' });
-      expect(boss.getJobById).toHaveBeenCalledWith('my-queue', '22222222-2222-2222-2222-222222222222');
+      boss.getJobById.mockResolvedValue(
+        buildPgJob({ id: '22222222-2222-2222-2222-222222222222', state: 'active' }),
+      );
+      await expect(adapter.getJobById(id)).resolves.toMatchObject({
+        id: '22222222-2222-2222-2222-222222222222',
+      });
+      expect(boss.getJobById).toHaveBeenCalledWith(
+        'my-queue',
+        '22222222-2222-2222-2222-222222222222',
+      );
     });
 
     it('stores sentinel → queueName in the map when findJobs returns empty (race condition)', async () => {
@@ -178,45 +235,50 @@ describe('PgBossAdapter', () => {
     const TERMINAL_STATES = ['completed', 'failed', 'cancelled', 'expired'] as const;
     const NON_TERMINAL_STATES = ['created', 'retry', 'active'] as const;
 
-    it.each(TERMINAL_STATES)(
-      'removes map entry after returning a "%s" job',
-      async (state) => {
-        boss.send.mockResolvedValue('44444444-4444-4444-4444-444444444444');
-        await adapter.send('q', null);
+    it.each(TERMINAL_STATES)('removes map entry after returning a "%s" job', async (state) => {
+      boss.send.mockResolvedValue('44444444-4444-4444-4444-444444444444');
+      await adapter.send('q', null);
 
-        // pg-boss reports terminal state
-        // We mock the raw pg-boss state to the terminal state via the adapter's internal mapping.
-        // For 'expired', pg-boss v12 stores 'failed' with expiry; simulate via the adapter's
-        // TERMINAL_STATES set which includes 'expired'.  Instead, mock getJobById to return a
-        // fabricated state value matching exactly what the adapter checks.
-        boss.getJobById.mockResolvedValue({ ...buildPgJob({ id: '44444444-4444-4444-4444-444444444444' }), state } as ReturnType<typeof buildPgJob>);
+      // pg-boss reports terminal state
+      // We mock the raw pg-boss state to the terminal state via the adapter's internal mapping.
+      // For 'expired', pg-boss v12 stores 'failed' with expiry; simulate via the adapter's
+      // TERMINAL_STATES set which includes 'expired'.  Instead, mock getJobById to return a
+      // fabricated state value matching exactly what the adapter checks.
+      boss.getJobById.mockResolvedValue({
+        ...buildPgJob({ id: '44444444-4444-4444-4444-444444444444' }),
+        state,
+      } as ReturnType<typeof buildPgJob>);
 
-        const job = await adapter.getJobById('44444444-4444-4444-4444-444444444444');
-        expect(job.state).toBe(state);
+      const job = await adapter.getJobById('44444444-4444-4444-4444-444444444444');
+      expect(job.state).toBe(state);
 
-        // Second call must fail with NotFoundException (entry was cleaned up)
-        await expect(adapter.getJobById('44444444-4444-4444-4444-444444444444')).rejects.toThrow(NotFoundException);
-        // pg-boss should NOT be called again for the second attempt
-        expect(boss.getJobById).toHaveBeenCalledTimes(1);
-      }
-    );
+      // Second call must fail with NotFoundException (entry was cleaned up)
+      await expect(adapter.getJobById('44444444-4444-4444-4444-444444444444')).rejects.toThrow(
+        NotFoundException,
+      );
+      // pg-boss should NOT be called again for the second attempt
+      expect(boss.getJobById).toHaveBeenCalledTimes(1);
+    });
 
-    it.each(NON_TERMINAL_STATES)(
-      'keeps map entry for non-terminal "%s" state',
-      async (state) => {
-        boss.send.mockResolvedValue('55555555-5555-5555-5555-555555555555');
-        await adapter.send('q', null);
+    it.each(NON_TERMINAL_STATES)('keeps map entry for non-terminal "%s" state', async (state) => {
+      boss.send.mockResolvedValue('55555555-5555-5555-5555-555555555555');
+      await adapter.send('q', null);
 
-        boss.getJobById.mockResolvedValue(buildPgJob({ id: '55555555-5555-5555-5555-555555555555', state }));
+      boss.getJobById.mockResolvedValue(
+        buildPgJob({ id: '55555555-5555-5555-5555-555555555555', state }),
+      );
 
-        await adapter.getJobById('55555555-5555-5555-5555-555555555555');
+      await adapter.getJobById('55555555-5555-5555-5555-555555555555');
 
-        // Entry still present — second call reaches pg-boss
-        boss.getJobById.mockResolvedValue(buildPgJob({ id: '55555555-5555-5555-5555-555555555555', state }));
-        await expect(adapter.getJobById('55555555-5555-5555-5555-555555555555')).resolves.toMatchObject({ id: '55555555-5555-5555-5555-555555555555' });
-        expect(boss.getJobById).toHaveBeenCalledTimes(2);
-      }
-    );
+      // Entry still present — second call reaches pg-boss
+      boss.getJobById.mockResolvedValue(
+        buildPgJob({ id: '55555555-5555-5555-5555-555555555555', state }),
+      );
+      await expect(
+        adapter.getJobById('55555555-5555-5555-5555-555555555555'),
+      ).resolves.toMatchObject({ id: '55555555-5555-5555-5555-555555555555' });
+      expect(boss.getJobById).toHaveBeenCalledTimes(2);
+    });
   });
 
   // -------------------------------------------------------------------------
@@ -242,12 +304,17 @@ describe('PgBossAdapter', () => {
       expect(id).toBe('66666666-6666-6666-6666-666666666666');
 
       // Poll 1 — still active
-      boss.getJobById.mockResolvedValueOnce(buildPgJob({ id: '66666666-6666-6666-6666-666666666666', state: 'active' }));
+      boss.getJobById.mockResolvedValueOnce(
+        buildPgJob({ id: '66666666-6666-6666-6666-666666666666', state: 'active' }),
+      );
       const active = await adapter.getJobById(id);
       expect(active.state).toBe('active');
 
       // Poll 2 — completed (terminal)
-      boss.getJobById.mockResolvedValueOnce({ ...buildPgJob({ id: '66666666-6666-6666-6666-666666666666' }), state: 'completed' } as ReturnType<typeof buildPgJob>);
+      boss.getJobById.mockResolvedValueOnce({
+        ...buildPgJob({ id: '66666666-6666-6666-6666-666666666666' }),
+        state: 'completed',
+      } as ReturnType<typeof buildPgJob>);
       const done = await adapter.getJobById(id);
       expect(done.state).toBe('completed');
 
@@ -263,14 +330,20 @@ describe('PgBossAdapter', () => {
 
       // Second send is deduped; findJobs returns the existing job
       boss.send.mockResolvedValueOnce(null);
-      boss.findJobs.mockResolvedValue([buildPgJob({ id: '77777777-7777-7777-7777-777777777777', state: 'active' })]);
+      boss.findJobs.mockResolvedValue([
+        buildPgJob({ id: '77777777-7777-7777-7777-777777777777', state: 'active' }),
+      ]);
       const id2 = await adapter.send('sync-queue', null);
 
       // Both resolve to the same UUID
       expect(id2).toBe('77777777-7777-7777-7777-777777777777');
 
-      boss.getJobById.mockResolvedValue(buildPgJob({ id: '77777777-7777-7777-7777-777777777777', state: 'active' }));
-      await expect(adapter.getJobById(id2)).resolves.toMatchObject({ id: '77777777-7777-7777-7777-777777777777' });
+      boss.getJobById.mockResolvedValue(
+        buildPgJob({ id: '77777777-7777-7777-7777-777777777777', state: 'active' }),
+      );
+      await expect(adapter.getJobById(id2)).resolves.toMatchObject({
+        id: '77777777-7777-7777-7777-777777777777',
+      });
     });
   });
 
@@ -287,8 +360,16 @@ describe('PgBossAdapter', () => {
       const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
       const oneMinuteAgo = new Date(Date.now() - 1 * 60 * 1000);
       boss.findJobs.mockResolvedValue([
-        buildPgJob({ id: 'a0000000-0000-0000-0000-000000000001', state: 'completed', createdOn: tenMinutesAgo }),
-        buildPgJob({ id: 'a0000000-0000-0000-0000-000000000002', state: 'active',    createdOn: oneMinuteAgo  }),
+        buildPgJob({
+          id: 'a0000000-0000-0000-0000-000000000001',
+          state: 'completed',
+          createdOn: tenMinutesAgo,
+        }),
+        buildPgJob({
+          id: 'a0000000-0000-0000-0000-000000000002',
+          state: 'active',
+          createdOn: oneMinuteAgo,
+        }),
       ]);
 
       const returned = await adapter.send('my-queue', null, { singletonKey: 'k' });
@@ -298,10 +379,18 @@ describe('PgBossAdapter', () => {
 
     it('picks the newest in-flight job when multiple in-flight jobs exist', async () => {
       const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
-      const oneMinuteAgo  = new Date(Date.now() - 1 * 60 * 1000);
+      const oneMinuteAgo = new Date(Date.now() - 1 * 60 * 1000);
       boss.findJobs.mockResolvedValue([
-        buildPgJob({ id: 'b0000000-0000-0000-0000-000000000001', state: 'active',  createdOn: fiveMinutesAgo }),
-        buildPgJob({ id: 'b0000000-0000-0000-0000-000000000002', state: 'created', createdOn: oneMinuteAgo  }),
+        buildPgJob({
+          id: 'b0000000-0000-0000-0000-000000000001',
+          state: 'active',
+          createdOn: fiveMinutesAgo,
+        }),
+        buildPgJob({
+          id: 'b0000000-0000-0000-0000-000000000002',
+          state: 'created',
+          createdOn: oneMinuteAgo,
+        }),
       ]);
 
       const returned = await adapter.send('my-queue', null, { singletonKey: 'k' });
@@ -311,10 +400,18 @@ describe('PgBossAdapter', () => {
 
     it('picks the newest terminal job when all jobs are in terminal state (no in-flight)', async () => {
       const twentyMinutesAgo = new Date(Date.now() - 20 * 60 * 1000);
-      const fiveMinutesAgo   = new Date(Date.now() -  5 * 60 * 1000);
+      const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
       boss.findJobs.mockResolvedValue([
-        buildPgJob({ id: 'c0000000-0000-0000-0000-000000000001', state: 'completed', createdOn: twentyMinutesAgo }),
-        buildPgJob({ id: 'c0000000-0000-0000-0000-000000000002', state: 'completed', createdOn: fiveMinutesAgo   }),
+        buildPgJob({
+          id: 'c0000000-0000-0000-0000-000000000001',
+          state: 'completed',
+          createdOn: twentyMinutesAgo,
+        }),
+        buildPgJob({
+          id: 'c0000000-0000-0000-0000-000000000002',
+          state: 'completed',
+          createdOn: fiveMinutesAgo,
+        }),
       ]);
 
       const returned = await adapter.send('my-queue', null, { singletonKey: 'k' });

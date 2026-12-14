@@ -2,7 +2,12 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectEntityManager, InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { EdfiTenant, SbEnvironment } from '@edanalytics/models-server';
-import { TenantDto, ISbEnvironmentConfigPrivateV2, ISbEnvironmentConfigPublicV2, ISbEnvironmentConfigPublicV3 } from '@edanalytics/models';
+import {
+  TenantDto,
+  ISbEnvironmentConfigPrivateV2,
+  ISbEnvironmentConfigPublicV2,
+  ISbEnvironmentConfigPublicV3,
+} from '@edanalytics/models';
 import { transformTenantData } from '../../utils/admin-api-data-adapter-utils';
 import { persistSyncTenant } from '../sync-ods';
 import { CacheService } from '../../app/cache.module';
@@ -73,9 +78,8 @@ export class AdminApiSyncService {
     @InjectEntityManager()
     private readonly entityManager: EntityManager,
     @Inject(CacheService) private readonly cacheService: CacheService,
-    private readonly strategyFactory: AdminApiVersionStrategyFactory
-  ) {
-  }
+    private readonly strategyFactory: AdminApiVersionStrategyFactory,
+  ) {}
 
   /**
    * Flushes the in-process team ownership cache so that UI requests
@@ -90,12 +94,15 @@ export class AdminApiSyncService {
   /**
    * Private helper method to process and persist a single tenant's data
    * Handles transformation and database persistence for both new and existing tenants
-   * 
+   *
    * @param tenantData - The tenant data from Admin API
    * @param sbEnvironment - The parent SB Environment
    * @returns Promise<void>
    */
-  private async processTenantData(tenantData: TenantDto, sbEnvironment: SbEnvironment): Promise<void> {
+  private async processTenantData(
+    tenantData: TenantDto,
+    sbEnvironment: SbEnvironment,
+  ): Promise<void> {
     this.logger.log(`Processing tenant: ${tenantData.name}`);
     this.logger.log(`Tenant has ${tenantData.odsInstances?.length || 0} ODS instances`);
 
@@ -106,7 +113,7 @@ export class AdminApiSyncService {
     if (transformedData.odss && transformedData.odss.length > 0) {
       transformedData.odss.forEach((ods, idx) => {
         this.logger.log(
-          `  ODS ${idx}: id=${ods.odsInstanceId}, name="${ods.odsInstanceName}", dbName="${ods.odsInstanceName}"`
+          `  ODS ${idx}: id=${ods.odsInstanceId}, name="${ods.odsInstanceName}", dbName="${ods.odsInstanceName}"`,
         );
       });
     }
@@ -134,7 +141,7 @@ export class AdminApiSyncService {
       if (edfiTenant.odss && edfiTenant.odss.length > 0) {
         edfiTenant.odss.forEach((ods, idx) => {
           this.logger.log(
-            `    Existing ODS ${idx}: id=${ods.id}, odsInstanceId=${ods.odsInstanceId}, name="${ods.odsInstanceName}", dbName="${ods.dbName}"`
+            `    Existing ODS ${idx}: id=${ods.id}, odsInstanceId=${ods.odsInstanceId}, name="${ods.odsInstanceName}", dbName="${ods.dbName}"`,
           );
         });
       }
@@ -145,12 +152,12 @@ export class AdminApiSyncService {
     // that are genuinely absent from the incoming data, avoiding unintended cascade deletes
     // on tables (e.g. Ownership, IntegrationApp) that reference Ods/Edorg via FK.
     this.logger.log(
-      `Syncing ${transformedData.odss?.length || 0} ODS instance(s) for tenant: ${tenantData.name}`
+      `Syncing ${transformedData.odss?.length || 0} ODS instance(s) for tenant: ${tenantData.name}`,
     );
 
     await this.entityManager.transaction(async (em) => {
       // Map to SyncableOds format expected by persistSyncTenant
-      const syncableOdss = (transformedData.odss ?? []).map(ods => ({
+      const syncableOdss = (transformedData.odss ?? []).map((ods) => ({
         id: ods.odsInstanceId,
         name: ods.odsInstanceName,
         dbName: ods.odsInstanceName || `ods-${ods.odsInstanceId}`,
@@ -159,13 +166,14 @@ export class AdminApiSyncService {
         status: ods.status ?? null,
         databaseTemplate: ods.databaseTemplate ?? null,
         databaseName: ods.databaseName ?? null,
-        edorgs: ods.edorgs?.map(edorg => ({
-          educationorganizationid: edorg.educationOrganizationId,
-          nameofinstitution: edorg.nameOfInstitution,
-          shortnameofinstitution: edorg.shortNameOfInstitution || null,
-          discriminator: edorg.discriminator,
-          parent: edorg.parentId,
-        })) || [],
+        edorgs:
+          ods.edorgs?.map((edorg) => ({
+            educationorganizationid: edorg.educationOrganizationId,
+            nameofinstitution: edorg.nameOfInstitution,
+            shortnameofinstitution: edorg.shortNameOfInstitution || null,
+            discriminator: edorg.discriminator,
+            parent: edorg.parentId,
+          })) || [],
       }));
 
       this.logger.log(`Calling persistSyncTenant with ${syncableOdss.length} syncable ODS`);
@@ -177,7 +185,7 @@ export class AdminApiSyncService {
 
   /**
    * Supports both v1 and v2 Admin API versions
-   * 
+   *
    * @param sbEnvironment - The SB Environment to sync
    * @returns Promise<SyncResult> - Result containing status and processing details
    */
@@ -187,7 +195,9 @@ export class AdminApiSyncService {
     try {
       // Validate environment has necessary Admin API configuration
       if (!sbEnvironment.adminApiUrl) {
-        this.logger.error(`Environment ${sbEnvironment.name} does not have Admin API URL configured`);
+        this.logger.error(
+          `Environment ${sbEnvironment.name} does not have Admin API URL configured`,
+        );
         return {
           status: 'NO_ADMIN_API_CONFIG',
           message: 'Admin API URL is not configured for this environment',
@@ -199,14 +209,18 @@ export class AdminApiSyncService {
       try {
         strategy = this.strategyFactory.getStrategy(sbEnvironment.version);
       } catch (error) {
-        this.logger.error(`Environment ${sbEnvironment.name} has invalid or missing version: ${sbEnvironment.version}`);
+        this.logger.error(
+          `Environment ${sbEnvironment.name} has invalid or missing version: ${sbEnvironment.version}`,
+        );
         return {
           status: 'INVALID_VERSION',
           message: error instanceof Error ? error.message : String(error),
         };
       }
 
-      this.logger.log(`Environment ${sbEnvironment.name} is using Admin API version: ${strategy.version}`);
+      this.logger.log(
+        `Environment ${sbEnvironment.name} is using Admin API version: ${strategy.version}`,
+      );
 
       // For brand-new environments (no stored credentials yet), register credentials
       // first so getTenants() can authenticate successfully.
@@ -214,7 +228,9 @@ export class AdminApiSyncService {
       const adminApiService = strategy.getAdminApiService();
       try {
         await strategy.bootstrapCredentials(sbEnvironment);
-        const reloaded = await this.sbEnvironmentsRepository.findOne({ where: { id: sbEnvironment.id } });
+        const reloaded = await this.sbEnvironmentsRepository.findOne({
+          where: { id: sbEnvironment.id },
+        });
         if (reloaded) sbEnvironment = reloaded;
 
         // Discover tenants from the Admin API
@@ -223,7 +239,7 @@ export class AdminApiSyncService {
       } catch (error) {
         if (error instanceof AdminApiTenancyError) {
           this.logger.error(
-            `Environment ${sbEnvironment.name}: tenancy could not be determined (${error.kind}): ${error.message}`
+            `Environment ${sbEnvironment.name}: tenancy could not be determined (${error.kind}): ${error.message}`,
           );
           const { isMisconfigured, detail } = describeTenancyFailure(error);
           return {
@@ -234,12 +250,13 @@ export class AdminApiSyncService {
         if (error instanceof ValidationHttpException) {
           this.logger.error(
             `Environment ${sbEnvironment.name}: could not reach Admin API to determine tenancy: ${JSON.stringify(
-              error.getResponse()
-            )}`
+              error.getResponse(),
+            )}`,
           );
           return {
             status: 'TENANCY_UNAVAILABLE',
-            message: 'Could not reach the Management API to determine tenancy for this environment.',
+            message:
+              'Could not reach the Management API to determine tenancy for this environment.',
           };
         }
         throw error;
@@ -290,15 +307,15 @@ export class AdminApiSyncService {
         // consumer, not an HTTP request, so it doesn't block a user-facing call).
         const refreshJobId = await strategy.getAdminApiService().triggerEdOrgRefresh(sbEnvironment);
         if (refreshJobId) {
-          const jobStatus = await strategy.getAdminApiService().pollJobStatus(sbEnvironment, refreshJobId);
+          const jobStatus = await strategy
+            .getAdminApiService()
+            .pollJobStatus(sbEnvironment, refreshJobId);
           if (jobStatus === 'failed') {
             this.logger.error(
-              `EdOrg refresh job ${refreshJobId} failed — syncing with potentially stale data`
+              `EdOrg refresh job ${refreshJobId} failed — syncing with potentially stale data`,
             );
           } else if (jobStatus === 'timeout') {
-            this.logger.warn(
-              `EdOrg refresh job ${refreshJobId} timed out — proceeding with sync`
-            );
+            this.logger.warn(`EdOrg refresh job ${refreshJobId} timed out — proceeding with sync`);
           }
         }
 
@@ -311,7 +328,9 @@ export class AdminApiSyncService {
               where: { name: tenantData.name, sbEnvironmentId: sbEnvironment.id },
             });
             if (!edfiTenant) {
-              this.logger.log(`Creating EdfiTenant row for newly discovered tenant: ${tenantData.name}`);
+              this.logger.log(
+                `Creating EdfiTenant row for newly discovered tenant: ${tenantData.name}`,
+              );
               edfiTenant = await this.edfiTenantsRepository.save({
                 name: tenantData.name,
                 sbEnvironmentId: sbEnvironment.id,
@@ -326,37 +345,39 @@ export class AdminApiSyncService {
             if (result.status === 'SUCCESS') {
               processedCount++;
             } else {
-              this.logger.error(
-                `Sync failed for tenant ${tenantData.name}: ${result.message}`
-              );
+              this.logger.error(`Sync failed for tenant ${tenantData.name}: ${result.message}`);
             }
           } catch (tenantError) {
             this.logger.error(
               `Error processing tenant ${tenantData.name}: ${tenantError.message}`,
-              tenantError.stack
+              tenantError.stack,
             );
           }
         }
 
         this.logger.log(
           `Admin API v2 sync completed for environment: ${sbEnvironment.name}. ` +
-          `Processed ${processedCount}/${tenants.length} tenant(s)`
+            `Processed ${processedCount}/${tenants.length} tenant(s)`,
         );
 
         // Remove tenants that exist in the DB but were not returned by the API.
         // Their ODS and EdOrgs cascade-delete via FK (onDelete: 'CASCADE').
         const mayPruneV2 = this.canPruneOrphans(processedCount, tenants.length);
-        const apiTenantNamesV2 = new Set(tenants.map(t => t.name));
-        const dbTenantsV2 = await this.edfiTenantsRepository.find({
-          where: { sbEnvironmentId: sbEnvironment.id },
-        }) ?? [];
+        const apiTenantNamesV2 = new Set(tenants.map((t) => t.name));
+        const dbTenantsV2 =
+          (await this.edfiTenantsRepository.find({
+            where: { sbEnvironmentId: sbEnvironment.id },
+          })) ?? [];
         const orphanedV2Ids = dbTenantsV2
-          .filter(t => !apiTenantNamesV2.has(t.name))
-          .map(t => t.id);
+          .filter((t) => !apiTenantNamesV2.has(t.name))
+          .map((t) => t.id);
         if (mayPruneV2 && orphanedV2Ids.length > 0) {
           this.logger.log(
             `Removing ${orphanedV2Ids.length} orphaned tenant(s): ` +
-            dbTenantsV2.filter(t => !apiTenantNamesV2.has(t.name)).map(t => t.name).join(', ')
+              dbTenantsV2
+                .filter((t) => !apiTenantNamesV2.has(t.name))
+                .map((t) => t.name)
+                .join(', '),
           );
           await this.edfiTenantsRepository.delete(orphanedV2Ids);
         }
@@ -381,29 +402,33 @@ export class AdminApiSyncService {
         } catch (tenantError) {
           this.logger.error(
             `Error processing tenant ${tenantData.name}: ${tenantError.message}`,
-            tenantError.stack
+            tenantError.stack,
           );
         }
       }
 
       this.logger.log(
         `Admin API v1 sync completed for environment: ${sbEnvironment.name}. ` +
-        `Processed ${processedCount}/${tenants.length} tenant(s)`
+          `Processed ${processedCount}/${tenants.length} tenant(s)`,
       );
 
       // Remove tenants in DB that the API no longer returns.
       const mayPrune = this.canPruneOrphans(processedCount, tenants.length);
-      const apiTenantNames = new Set(tenants.map(t => t.name));
-      const dbTenants = await this.edfiTenantsRepository.find({
-        where: { sbEnvironmentId: sbEnvironment.id },
-      }) ?? [];
+      const apiTenantNames = new Set(tenants.map((t) => t.name));
+      const dbTenants =
+        (await this.edfiTenantsRepository.find({
+          where: { sbEnvironmentId: sbEnvironment.id },
+        })) ?? [];
       const orphanedTenantIds = dbTenants
-        .filter(t => !apiTenantNames.has(t.name))
-        .map(t => t.id);
+        .filter((t) => !apiTenantNames.has(t.name))
+        .map((t) => t.id);
       if (mayPrune && orphanedTenantIds.length > 0) {
         this.logger.log(
           `Removing ${orphanedTenantIds.length} orphaned tenant(s) no longer returned by Admin API: ` +
-          dbTenants.filter(t => !apiTenantNames.has(t.name)).map(t => t.name).join(', ')
+            dbTenants
+              .filter((t) => !apiTenantNames.has(t.name))
+              .map((t) => t.name)
+              .join(', '),
         );
         await this.edfiTenantsRepository.delete(orphanedTenantIds);
       }
@@ -421,7 +446,7 @@ export class AdminApiSyncService {
 
       if (error instanceof Error) {
         errorMessage = error.message;
-        
+
         // Check if it's a CustomHttpException with additional details
         if ('response' in error && typeof error.response === 'object' && error.response !== null) {
           const response = error.response as AdminApiErrorResponseBody;
@@ -440,9 +465,9 @@ export class AdminApiSyncService {
 
       this.logger.error(
         `Failed to sync environment ${sbEnvironment.name}: ${fullMessage}`,
-        error instanceof Error ? error.stack : String(error)
+        error instanceof Error ? error.stack : String(error),
       );
-      
+
       return {
         status: 'ERROR',
         message: fullMessage,
@@ -455,7 +480,7 @@ export class AdminApiSyncService {
    * Syncs tenant-specific data including ODS instances and education organizations
    * Only supports v2 Admin API (multi-tenant mode)
    * For v1 environments, use syncEnvironmentData instead
-   * 
+   *
    * @param edfiTenant - The EdFi tenant to sync
    * @returns Promise<SyncResult> - Result containing status and processing details
    */
@@ -481,10 +506,12 @@ export class AdminApiSyncService {
 
       // Validate environment has necessary Admin API configuration
       if (!sbEnvironment.adminApiUrl) {
-        this.logger.error(`Environment for tenant ${edfiTenant.name} does not have Admin API URL configured`);
+        this.logger.error(
+          `Environment for tenant ${edfiTenant.name} does not have Admin API URL configured`,
+        );
         return {
           status: 'NO_ADMIN_API_CONFIG',
-          message: 'Admin API URL is not configured for this tenant\'s environment',
+          message: "Admin API URL is not configured for this tenant's environment",
         };
       }
 
@@ -493,7 +520,9 @@ export class AdminApiSyncService {
       try {
         strategy = this.strategyFactory.getStrategy(sbEnvironment.version);
       } catch (error) {
-        this.logger.error(`Environment for tenant ${edfiTenant.name} has invalid version: ${sbEnvironment.version}`);
+        this.logger.error(
+          `Environment for tenant ${edfiTenant.name} has invalid version: ${sbEnvironment.version}`,
+        );
         return {
           status: 'INVALID_VERSION',
           message: error instanceof Error ? error.message : String(error),
@@ -502,7 +531,9 @@ export class AdminApiSyncService {
 
       // V1 is single-tenant, so individual tenant sync is not supported
       if (strategy.version === 'v1') {
-        this.logger.warn(`Tenant sync not supported for v1 environments. Use environment-level sync instead.`);
+        this.logger.warn(
+          `Tenant sync not supported for v1 environments. Use environment-level sync instead.`,
+        );
         return {
           status: 'ERROR',
           message: 'V1 Admin API is single-tenant. Use syncEnvironmentData to sync all data.',
@@ -524,7 +555,9 @@ export class AdminApiSyncService {
           : undefined;
 
       if (!tenantConfig || !tenantConfigPrivateAll) {
-        this.logger.error(`Environment configuration is not ${strategy.version} format for tenant ${edfiTenant.name}`);
+        this.logger.error(
+          `Environment configuration is not ${strategy.version} format for tenant ${edfiTenant.name}`,
+        );
         return {
           status: 'ERROR',
           message: `Environment is not configured for Admin API ${strategy.version}`,
@@ -539,11 +572,12 @@ export class AdminApiSyncService {
         const availableTenants = Object.keys(tenantConfig?.tenants || {});
         this.logger.error(
           `No credentials found for tenant "${edfiTenant.name}" in environment "${sbEnvironment.name}". ` +
-          `Available tenants with credentials: [${availableTenants.join(', ')}]`
+            `Available tenants with credentials: [${availableTenants.join(', ')}]`,
         );
         return {
           status: 'ERROR',
-          message: `Tenant "${edfiTenant.name}" does not have credentials configured in this environment.\n\n` +
+          message:
+            `Tenant "${edfiTenant.name}" does not have credentials configured in this environment.\n\n` +
             `Available tenants: ${availableTenants.length > 0 ? availableTenants.join(', ') : '(none)'}\n\n` +
             `This usually means:\n` +
             `1. The tenant was discovered from the Admin API but you don't have credentials for it\n` +
@@ -578,12 +612,13 @@ export class AdminApiSyncService {
       let tenantDetails: RawAdminApiTenantDetails;
       try {
         // Use getAdminApiClient with tenantWithEnvironment to ensure tenant-specific authentication
-        tenantDetails = await versionedApiService.getAdminApiClient(tenantWithEnvironment)
+        tenantDetails = await versionedApiService
+          .getAdminApiClient(tenantWithEnvironment)
           .get(endpoint);
       } catch (apiError) {
         this.logger.error(
           `Failed to retrieve tenant details from Admin API: ${apiError.message}`,
-          apiError.stack
+          apiError.stack,
         );
         return {
           status: 'ERROR',
@@ -604,7 +639,7 @@ export class AdminApiSyncService {
         strategy.version === 'v3' ? tenantDetails.dataStores : tenantDetails.odsInstances;
 
       this.logger.log(
-        `Retrieved ${rawInstances?.length || 0} ODS instance(s) for tenant: ${edfiTenant.name}`
+        `Retrieved ${rawInstances?.length || 0} ODS instance(s) for tenant: ${edfiTenant.name}`,
       );
 
       // Transform the response to TenantDto format
@@ -619,15 +654,17 @@ export class AdminApiSyncService {
           status: instance.status ?? null,
           databaseTemplate: instance.databaseTemplate ?? null,
           databaseName: instance.databaseName ?? null,
-          edOrgs: (instance.educationOrganizations || []).map((edOrg: RawAdminApiEducationOrganization) => ({
-            instanceId: instance.id,
-            instanceName: instance.name,
-            educationOrganizationId: edOrg.educationOrganizationId,
-            nameOfInstitution: edOrg.nameOfInstitution,
-            shortNameOfInstitution: edOrg.shortNameOfInstitution,
-            discriminator: edOrg.discriminator,
-            parentId: edOrg.parentId,
-          })),
+          edOrgs: (instance.educationOrganizations || []).map(
+            (edOrg: RawAdminApiEducationOrganization) => ({
+              instanceId: instance.id,
+              instanceName: instance.name,
+              educationOrganizationId: edOrg.educationOrganizationId,
+              nameOfInstitution: edOrg.nameOfInstitution,
+              shortNameOfInstitution: edOrg.shortNameOfInstitution,
+              discriminator: edOrg.discriminator,
+              parentId: edOrg.parentId,
+            }),
+          ),
         })),
       };
 
@@ -648,7 +685,7 @@ export class AdminApiSyncService {
 
       if (error instanceof Error) {
         errorMessage = error.message;
-        
+
         // Check if it's a CustomHttpException or HttpException with additional details
         if ('response' in error && typeof error.response === 'object' && error.response !== null) {
           const response = error.response as AdminApiErrorResponseBody;
@@ -663,12 +700,12 @@ export class AdminApiSyncService {
               errorDetails = JSON.stringify(response.message);
             }
           }
-          
+
           // Use title as the primary error message if available
           if (response.title && typeof response.title === 'string') {
             errorMessage = response.title;
           }
-          
+
           // Include type information if available
           if (response.type && typeof response.type === 'string') {
             errorMessage = `[${response.type}] ${errorMessage}`;
@@ -680,9 +717,9 @@ export class AdminApiSyncService {
 
       this.logger.error(
         `Failed to sync tenant ${edfiTenant.name}: ${fullMessage}`,
-        error instanceof Error ? error.stack : String(error)
+        error instanceof Error ? error.stack : String(error),
       );
-      
+
       return {
         status: 'ERROR',
         message: fullMessage,
@@ -691,32 +728,15 @@ export class AdminApiSyncService {
     }
   }
 
-  /**
-   * Whether an orphan sweep may act on this run's discovered tenant list.
-   *
-   * Removal infers "this tenant no longer exists upstream" from absence, which
-   * is only sound if discovery is trustworthy. When nothing synced, the more
-   * likely explanation is that discovery itself is wrong -- and acting on it
-   * deletes real tenants along with their ODS rows by FK cascade.
-   *
-   * That is not hypothetical: on 2026-09-15 an Admin API upgrade moved the
-   * tenant list off the root endpoint, discovery degraded to ['default'], and
-   * the sweep removed the environment's real tenants immediately after logging
-   * "Processed 0/1 tenant(s)".
-   *
-   * An empty discovery needs no check here -- syncEnvironmentData already
-   * returns before reaching either sweep.
-   */
+  // Pruning infers deletion from absence; if nothing synced, discovery itself is the likelier fault.
   private canPruneOrphans(processedCount: number, discoveredCount: number): boolean {
     if (processedCount === 0) {
       this.logger.warn(
         `Skipping orphaned-tenant cleanup: none of the ${discoveredCount} discovered ` +
-          `tenant(s) synced successfully, so the discovered list is not trustworthy ` +
-          `evidence that any tenant was removed upstream.`
+          `tenant(s) synced successfully, so the list is not evidence of upstream removal.`,
       );
       return false;
     }
     return true;
   }
-
 }

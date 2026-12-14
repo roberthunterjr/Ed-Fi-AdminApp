@@ -4,7 +4,13 @@ import { useClaimsetConfig } from './claimsetConfig';
 import { claimsetAuthConfig, useAuthorize, useTeamEdfiTenantNavContextLoaded } from '../../helpers';
 
 jest.mock('@edanalytics/common-ui', () => ({
-  Icons: { View: 'ViewIcon', Delete: 'DeleteIcon', Export: 'ExportIcon', Import: 'ImportIcon', Copy: 'CopyIcon' },
+  Icons: {
+    View: 'ViewIcon',
+    Delete: 'DeleteIcon',
+    Export: 'ExportIcon',
+    Import: 'ImportIcon',
+    Copy: 'CopyIcon',
+  },
 }));
 
 jest.mock('@chakra-ui/react', () => ({
@@ -48,7 +54,7 @@ const mockNav = useTeamEdfiTenantNavContextLoaded as jest.Mock;
 // a test can deny exactly one privilege by inspecting which privilege
 // useAuthorize was actually called with — see `denyPrivilege` below.
 mockAuthConfig.mockImplementation(
-  (_edfiTenantId: unknown, _teamId: unknown, privilege: string) => ({ privilege })
+  (_edfiTenantId: unknown, _teamId: unknown, privilege: string) => ({ privilege }),
 );
 
 const setup = (version: 'v2' | 'v3') => {
@@ -79,7 +85,7 @@ const setup = (version: 'v2' | 'v3') => {
 const denyPrivilege = (privilegeSuffix: string) => {
   mockAuthorize.mockImplementation(
     (config: { privilege?: string } | undefined) =>
-      !config?.privilege?.endsWith(`:${privilegeSuffix}`)
+      !config?.privilege?.endsWith(`:${privilegeSuffix}`),
   );
 };
 
@@ -109,7 +115,7 @@ describe('useClaimsetActions Export', () => {
       const banner = popBanner.mock.calls[0][0];
       const rendered = JSON.stringify(banner.message);
       expect(rendered).toContain(`/admin-api/${version}/claimsets/export/77`);
-    }
+    },
   );
 });
 
@@ -128,7 +134,7 @@ describe('useManyClaimsetActions', () => {
       setup(version);
       const actions = useManyClaimsetActions({ selectionState: { '9': true } });
       expect(actions.Export).toBeDefined();
-    }
+    },
   );
 });
 

@@ -80,7 +80,7 @@ describe('initializeEdfiTenantPrivilegeCache', () => {
     initializeEdfiTenantPrivilegeCache(
       cache,
       new Set(['team.sb-environment.edfi-tenant.ods:read']),
-      edfiTenantId
+      edfiTenantId,
     );
     cacheAccordingToPrivileges({
       cache,
@@ -110,7 +110,7 @@ describe('initializeEdfiTenantPrivilegeCache', () => {
     initializeEdfiTenantPrivilegeCache(
       cache,
       new Set(['team.sb-environment.edfi-tenant.ods:read']),
-      edfiTenantId
+      edfiTenantId,
     );
     cacheAccordingToPrivileges({
       cache,
@@ -138,12 +138,12 @@ describe('initializeOdsPrivilegeCache', () => {
     initializeEdfiTenantPrivilegeCache(
       cache,
       new Set(['team.sb-environment.edfi-tenant.ods.edorg:read']),
-      edfiTenantId
+      edfiTenantId,
     );
     initializeOdsPrivilegeCache(
       cache,
       new Set(['team.sb-environment.edfi-tenant.ods.edorg:read']),
-      ods.edfiTenantId
+      ods.edfiTenantId,
     );
     expect(cache).toEqual(correctCurrentCacheValue);
   });
@@ -160,12 +160,12 @@ describe('initializeOdsPrivilegeCache', () => {
     initializeEdfiTenantPrivilegeCache(
       cache,
       new Set(['team.sb-environment.edfi-tenant.ods.edorg:read']),
-      edfiTenantId
+      edfiTenantId,
     );
     initializeOdsPrivilegeCache(
       cache,
       new Set(['team.sb-environment.edfi-tenant.ods.edorg:read']),
-      ods.edfiTenantId
+      ods.edfiTenantId,
     );
     expect(cache).toEqual(correctCurrentCacheValue);
   });
@@ -248,7 +248,7 @@ describe('helpers', () => {
       'team.sb-environment.edfi-tenant:read',
       'team.sb-environment.edfi-tenant.ods:read',
       'team.sb-environment:read',
-    ])
+    ]),
   );
   let correctCurrentCacheValue: ITeamCache = {
     'team.sb-environment.edfi-tenant.ods.edorg:read': { '0': new Set([2, 3]) },
@@ -318,7 +318,7 @@ describe('helpers', () => {
       cache,
       new Set([] as PrivilegeCode[]),
       edorgTree,
-      edorgOwnershipPrivileges
+      edorgOwnershipPrivileges,
     );
     expect(cache).toEqual(correctCurrentCacheValue);
   });
@@ -356,7 +356,7 @@ describe('helpers', () => {
         ]),
         ancestors: ownedAncestors,
         edfiTenant: { sbEnvironmentId: 1 },
-      })
+      }),
     ).toThrow();
     expect(cache).toEqual(correctCurrentCacheValue);
   });
@@ -406,7 +406,7 @@ describe('helpers', () => {
         resource: 'team.sb-environment.edfi-tenant.ods.edorg.application_blahblah',
         id: true,
         edfiTenantId: 1,
-      })
+      }),
     ).toThrow();
   });
 });

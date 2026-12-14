@@ -18,7 +18,7 @@ export const EdfiTenantGlobalPage = () => {
     edfiTenantQueriesGlobal.getOne({
       id: params.edfiTenantId,
       sbEnvironmentId,
-    })
+    }),
   ).data;
   const actions = useEdfiTenantGlobalActions(edfiTenant);
   const { edit } = useSearchParamsObject() as {

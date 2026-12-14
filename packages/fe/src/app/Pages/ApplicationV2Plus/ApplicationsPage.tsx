@@ -4,12 +4,12 @@ import {
   PageActions,
   PageTemplate,
   SbaaTableAllInOne,
+  SbaaColumnDef,
 } from '@edanalytics/common-ui';
 import { GetEdorgDto, GetOdsDto, edorgKeyV2 } from '@edanalytics/models';
 import { edorgQueries, odsQueries, profileQueriesV2, vendorQueriesV2 } from '../../api';
 
 import { UseQueryOptions, useQuery } from '@tanstack/react-query';
-import { ColumnDef } from '@tanstack/react-table';
 import { useOdsTerminology, useTeamEdfiTenantNavContextLoaded } from '../../helpers';
 import { getRelationDisplayName } from '../../helpers/getRelationDisplayName';
 import { ClaimsetLinkV2 } from '../../routes/claimset.routes';
@@ -93,13 +93,13 @@ export const AllApplicationsTable = () => {
     vendorQueriesV2.getAll({
       teamId: asId,
       edfiTenant: edfiTenant,
-    })
+    }),
   );
   const profiles = useQuery(
     profileQueriesV2.getAll({
       teamId: asId,
       edfiTenant: edfiTenant,
-    })
+    }),
   );
 
   const { queries: claimsetQueries } = useClaimsetConfig();
@@ -109,7 +109,7 @@ export const AllApplicationsTable = () => {
     claimsetQueries.getAll({
       teamId: asId,
       edfiTenant: edfiTenant,
-    }) as UseQueryOptions<Record<string | number, ClaimsetEntity>>
+    }) as UseQueryOptions<Record<string | number, ClaimsetEntity>>,
   );
   const claimsetsByName = {
     ...claimsets,
@@ -118,136 +118,138 @@ export const AllApplicationsTable = () => {
         map[claimset.name] = claimset;
         return map;
       },
-      {}
+      {},
     ),
   };
 
   return (
     <SbaaTableAllInOne
       data={applications ?? []}
-      columns={[
-        {
-          accessorKey: 'applicationName',
-          cell: NameCell,
-          header: 'Name',
-        },
-        {
-          id: 'edorg',
-          accessorFn: (application) =>
-            application.educationOrganizationIds
-              .flatMap((edorgId) =>
-                getDataStoreIds(application).map((odsInstanceId) =>
-                  getRelationDisplayName(
-                    edorgKeyV2({
-                      edorg: edorgId,
-                      ods: odsInstanceId,
-                    }),
-                    edorgsByEdorgId
-                  )
+      columns={
+        [
+          {
+            accessorKey: 'applicationName',
+            cell: NameCell,
+            header: 'Name',
+          },
+          {
+            id: 'edorg',
+            accessorFn: (application) =>
+              application.educationOrganizationIds
+                .flatMap((edorgId) =>
+                  getDataStoreIds(application).map((odsInstanceId) =>
+                    getRelationDisplayName(
+                      edorgKeyV2({
+                        edorg: edorgId,
+                        ods: odsInstanceId,
+                      }),
+                      edorgsByEdorgId,
+                    ),
+                  ),
                 )
-              )
-              .join(', '),
-          header: 'Education organization',
-          cell: (info) => {
-            const { educationOrganizationIds } = info.row.original;
-            const odsInstanceIds = getDataStoreIds(info.row.original);
-            const addCommas = educationOrganizationIds.length > 1;
-            return (
-              <CappedLinesText maxLines={2}>
-                {educationOrganizationIds.flatMap((edorgId, index) =>
-                  odsInstanceIds.map((odsInstanceId) => (
-                    <Fragment key={edorgId}>
-                      <EdorgLink
-                        id={edorgKeyV2({
-                          edorg: edorgId,
-                          ods: odsInstanceId,
-                        })}
-                        query={edorgsByEdorgId}
-                      />
-                      {addCommas && index < educationOrganizationIds.length - 1 ? ', ' : ''}
+                .join(', '),
+            header: 'Education organization',
+            cell: (info) => {
+              const { educationOrganizationIds } = info.row.original;
+              const odsInstanceIds = getDataStoreIds(info.row.original);
+              const addCommas = educationOrganizationIds.length > 1;
+              return (
+                <CappedLinesText maxLines={2}>
+                  {educationOrganizationIds.flatMap((edorgId, index) =>
+                    odsInstanceIds.map((odsInstanceId) => (
+                      <Fragment key={edorgId}>
+                        <EdorgLink
+                          id={edorgKeyV2({
+                            edorg: edorgId,
+                            ods: odsInstanceId,
+                          })}
+                          query={edorgsByEdorgId}
+                        />
+                        {addCommas && index < educationOrganizationIds.length - 1 ? ', ' : ''}
+                      </Fragment>
+                    )),
+                  )}
+                </CappedLinesText>
+              );
+            },
+            meta: {
+              type: 'options',
+            },
+          },
+          {
+            id: 'ods',
+            accessorFn: (application) =>
+              getDataStoreIds(application)
+                .map((odsInstanceId) => getRelationDisplayName(odsInstanceId, odssByInstanceId))
+                .join(', '),
+            header: odsTerminology.plural,
+            cell: (info) => {
+              const odsInstanceIds = getDataStoreIds(info.row.original);
+              const addCommas = odsInstanceIds.length > 1;
+              return (
+                <>
+                  {odsInstanceIds.map((odsInstanceId, index) => (
+                    <Fragment key={odsInstanceId}>
+                      <OdsLink id={odsInstanceId} query={odssByInstanceId} />
+                      {addCommas && index < odsInstanceIds.length - 1 ? ', ' : ''}
                     </Fragment>
-                  ))
-                )}
-              </CappedLinesText>
-            );
+                  ))}
+                </>
+              );
+            },
+            meta: {
+              type: 'options',
+            },
           },
-          meta: {
-            type: 'options',
+          {
+            id: 'vendor',
+            accessorFn: (info) => getRelationDisplayName(info.vendorId, vendors),
+            header: 'Vendor',
+            cell: (info) => <VendorLinkV2 query={vendors} id={info.row.original.vendorId} />,
+            meta: {
+              type: 'options',
+            },
           },
-        },
-        {
-          id: 'ods',
-          accessorFn: (application) =>
-            getDataStoreIds(application)
-              .map((odsInstanceId) => getRelationDisplayName(odsInstanceId, odssByInstanceId))
-              .join(', '),
-          header: odsTerminology.plural,
-          cell: (info) => {
-            const odsInstanceIds = getDataStoreIds(info.row.original);
-            const addCommas = odsInstanceIds.length > 1;
-            return (
-              <>
-                {odsInstanceIds.map((odsInstanceId, index) => (
-                  <Fragment key={odsInstanceId}>
-                    <OdsLink id={odsInstanceId} query={odssByInstanceId} />
-                    {addCommas && index < odsInstanceIds.length - 1 ? ', ' : ''}
-                  </Fragment>
-                ))}
-              </>
-            );
+          {
+            id: 'profiles',
+            accessorFn: (application) =>
+              application.profileIds
+                .map((profileId) => getRelationDisplayName(profileId, profiles))
+                .join(', '),
+            header: 'Profiles',
+            cell: (info) => {
+              const { profileIds } = info.row.original;
+              const addCommas = profileIds.length > 1;
+              return (
+                <>
+                  {profileIds.map((profileId, index) => (
+                    <Fragment key={profileId}>
+                      <ProfileLink query={profiles} id={profileId} />
+                      {addCommas && index < profileIds.length - 1 ? ', ' : ''}
+                    </Fragment>
+                  ))}
+                </>
+              );
+            },
           },
-          meta: {
-            type: 'options',
+          {
+            id: 'claimset',
+            accessorFn: (info) => getRelationDisplayName(info.claimSetName, claimsetsByName),
+            header: 'Claimset',
+            cell: (info) => (
+              <ClaimsetLinkV2 query={claimsetsByName} id={info.row.original.claimSetName} />
+            ),
+            meta: {
+              type: 'options',
+            },
           },
-        },
-        {
-          id: 'vendor',
-          accessorFn: (info) => getRelationDisplayName(info.vendorId, vendors),
-          header: 'Vendor',
-          cell: (info) => <VendorLinkV2 query={vendors} id={info.row.original.vendorId} />,
-          meta: {
-            type: 'options',
+          {
+            id: 'integrationProvider',
+            header: 'Integration Provider',
+            accessorFn: (application) => application.integrationProviderName,
           },
-        },
-        {
-          id: 'profiles',
-          accessorFn: (application) =>
-            application.profileIds
-              .map((profileId) => getRelationDisplayName(profileId, profiles))
-              .join(', '),
-          header: 'Profiles',
-          cell: (info) => {
-            const { profileIds } = info.row.original;
-            const addCommas = profileIds.length > 1;
-            return (
-              <>
-                {profileIds.map((profileId, index) => (
-                  <Fragment key={profileId}>
-                    <ProfileLink query={profiles} id={profileId} />
-                    {addCommas && index < profileIds.length - 1 ? ', ' : ''}
-                  </Fragment>
-                ))}
-              </>
-            );
-          },
-        },
-        {
-          id: 'claimset',
-          accessorFn: (info) => getRelationDisplayName(info.claimSetName, claimsetsByName),
-          header: 'Claimset',
-          cell: (info) => (
-            <ClaimsetLinkV2 query={claimsetsByName} id={info.row.original.claimSetName} />
-          ),
-          meta: {
-            type: 'options',
-          },
-        },
-        {
-          id: 'integrationProvider',
-          header: 'Integration Provider',
-          accessorFn: (application) => application.integrationProviderName,
-        },
-      ] as ColumnDef<ApplicationEntity>[]}
+        ] as SbaaColumnDef<ApplicationEntity>[]
+      }
     />
   );
 };

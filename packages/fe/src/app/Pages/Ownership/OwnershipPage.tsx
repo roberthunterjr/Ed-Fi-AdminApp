@@ -16,7 +16,7 @@ export const OwnershipPage = () => {
     ownershipQueries.getOne({
       id: params.ownershipId,
       teamId,
-    })
+    }),
   ).data;
 
   return (

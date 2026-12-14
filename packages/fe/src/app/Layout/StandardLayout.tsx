@@ -67,12 +67,17 @@ export const StandardLayout = () => {
                       )}
                     </Box>
                     <Box fontSize="sm" color="gray.600" textAlign="center">
-                      ©2023-{new Date().getFullYear()}, Education Analytics, Inc., Ed-Fi Alliance, LLC. All rights reserved.
+                      ©2023-{new Date().getFullYear()}, Education Analytics, Inc., Ed-Fi Alliance,
+                      LLC. All rights reserved.
                       <br />
                       Distributed under the Apache License, version 2.
                       <br />
-                      <Link href={externalUrls.supportCommunity()} target="_blank" rel="noopener noreferrer">
-                      Report an issue
+                      <Link
+                        href={externalUrls.supportCommunity()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Report an issue
                       </Link>
                     </Box>
                   </Box>

@@ -9,7 +9,7 @@ export class AdminApiVersionStrategyFactory {
   constructor(
     private readonly v1Strategy: V1AdminApiVersionStrategy,
     private readonly v2Strategy: V2AdminApiVersionStrategy,
-    private readonly v3Strategy: V3AdminApiVersionStrategy
+    private readonly v3Strategy: V3AdminApiVersionStrategy,
   ) {}
 
   getStrategy(version: string | undefined): AdminApiVersionStrategy {

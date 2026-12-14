@@ -1,12 +1,4 @@
-import {
-  Box,
-  Button,
-  Collapse,
-  HStack,
-  IconButton,
-  Text,
-  useDisclosure,
-} from '@chakra-ui/react';
+import { Box, Button, Collapse, HStack, IconButton, Text, useDisclosure } from '@chakra-ui/react';
 import { Icons } from '@edanalytics/common-ui';
 import { ReactNode, useEffect } from 'react';
 import { Link as RouterLink } from 'react-router';

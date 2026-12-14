@@ -6,7 +6,5 @@ type DbEngine = 'mssql' | 'pgsql';
  * - PostgreSQL: "column"->>'path'
  */
 export function jsonValue(column: string, path: string, engine: DbEngine): string {
-  return engine === 'mssql'
-    ? `JSON_VALUE(${column}, '$.${path}')`
-    : `"${column}"->>'${path}'`;
+  return engine === 'mssql' ? `JSON_VALUE(${column}, '$.${path}')` : `"${column}"->>'${path}'`;
 }

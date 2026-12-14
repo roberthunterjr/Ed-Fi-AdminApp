@@ -12,7 +12,7 @@ import {
 import { Icons, PageTemplate } from '@edanalytics/common-ui';
 import { PostApplicationForm } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { noop } from '@tanstack/react-table';
+import noop from 'lodash/noop';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { usePopBanner } from '../../Layout/FeedbackBanner';
@@ -63,13 +63,13 @@ export const CreateApplicationPage = () => {
                     `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/applications/${data.applicationId}`,
                     {
                       state: data,
-                    }
+                    },
                   );
                 },
                 ...mutationErrCallback({ popGlobalBanner: popBanner, setFormError: setError }),
-              }
+              },
             )
-            .catch(noop)
+            .catch(noop),
         )}
       >
         <FormControl isInvalid={!!errors.applicationName}>

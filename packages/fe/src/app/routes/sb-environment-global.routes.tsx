@@ -45,7 +45,8 @@ export const SbEnvironmentGlobalLink = (props: {
   query?: Pick<UseQueryResult<Record<string | number, GetSbEnvironmentDto>, unknown>, 'data'>;
   sbEnvironment?: GetSbEnvironmentDto;
 }) => {
-  const sbEnvironment = props.sbEnvironment ?? (props.query ? getEntityFromQuery(props.id, props.query) : undefined);
+  const sbEnvironment =
+    props.sbEnvironment ?? (props.query ? getEntityFromQuery(props.id, props.query) : undefined);
   return sbEnvironment ? (
     <Link as="span">
       <RouterLink title="Go to environment" to={`/sb-environments/${sbEnvironment.id}`}>

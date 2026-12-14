@@ -30,8 +30,12 @@ describe('SbEnvironmentsGlobalService - updateAdminApi', () => {
       save: jest.fn().mockImplementation((entity) => Promise.resolve(entity)),
     };
     mockAdminApiServiceV1 = {};
-    mockStartingBlocksServiceV1 = { saveAdminApiCredentials: jest.fn().mockResolvedValue(undefined) };
-    mockStartingBlocksServiceV2 = { saveAdminApiCredentials: jest.fn().mockResolvedValue(undefined) };
+    mockStartingBlocksServiceV1 = {
+      saveAdminApiCredentials: jest.fn().mockResolvedValue(undefined),
+    };
+    mockStartingBlocksServiceV2 = {
+      saveAdminApiCredentials: jest.fn().mockResolvedValue(undefined),
+    };
     mockEdfiTenantService = {
       pingAdminApi: jest.fn().mockResolvedValue(undefined),
     };
@@ -41,7 +45,7 @@ describe('SbEnvironmentsGlobalService - updateAdminApi', () => {
       mockAdminApiServiceV1 as AdminApiServiceV1,
       mockStartingBlocksServiceV1 as unknown as StartingBlocksServiceV1,
       mockStartingBlocksServiceV2 as unknown as StartingBlocksServiceV2,
-      mockEdfiTenantService as unknown as EdfiTenantsService
+      mockEdfiTenantService as unknown as EdfiTenantsService,
     );
   });
 
@@ -49,12 +53,16 @@ describe('SbEnvironmentsGlobalService - updateAdminApi', () => {
     const sbEnvironment = { version: 'v3' } as SbEnvironment;
     const edfiTenant = { sbEnvironmentId: 1 } as EdfiTenant;
 
-    await service.updateAdminApi(sbEnvironment, edfiTenant, updateDto as unknown as PutEdfiTenantAdminApi);
+    await service.updateAdminApi(
+      sbEnvironment,
+      edfiTenant,
+      updateDto as unknown as PutEdfiTenantAdminApi,
+    );
 
     expect(mockStartingBlocksServiceV2.saveAdminApiCredentials).toHaveBeenCalledWith(
       edfiTenant,
       sbEnvironment,
-      { ClientId: 'key', ClientSecret: 'secret', url: 'https://api.test.com' }
+      { ClientId: 'key', ClientSecret: 'secret', url: 'https://api.test.com' },
     );
     expect(mockStartingBlocksServiceV1.saveAdminApiCredentials).not.toHaveBeenCalled();
   });
@@ -63,12 +71,16 @@ describe('SbEnvironmentsGlobalService - updateAdminApi', () => {
     const sbEnvironment = { version: 'v2' } as SbEnvironment;
     const edfiTenant = { sbEnvironmentId: 1 } as EdfiTenant;
 
-    await service.updateAdminApi(sbEnvironment, edfiTenant, updateDto as unknown as PutEdfiTenantAdminApi);
+    await service.updateAdminApi(
+      sbEnvironment,
+      edfiTenant,
+      updateDto as unknown as PutEdfiTenantAdminApi,
+    );
 
     expect(mockStartingBlocksServiceV2.saveAdminApiCredentials).toHaveBeenCalledWith(
       edfiTenant,
       sbEnvironment,
-      { ClientId: 'key', ClientSecret: 'secret', url: 'https://api.test.com' }
+      { ClientId: 'key', ClientSecret: 'secret', url: 'https://api.test.com' },
     );
   });
 
@@ -77,8 +89,13 @@ describe('SbEnvironmentsGlobalService - updateAdminApi', () => {
     const edfiTenant = { sbEnvironmentId: 1 } as EdfiTenant;
 
     await expect(
-      service.updateAdminApi(sbEnvironment, edfiTenant, updateDto as unknown as PutEdfiTenantAdminApi)
-    ).rejects.toThrow('Environment does not have an established version. Please sync metadata first.');
+      service.updateAdminApi(
+        sbEnvironment,
+        edfiTenant,
+        updateDto as unknown as PutEdfiTenantAdminApi,
+      ),
+    ).rejects.toThrow(
+      'Environment does not have an established version. Please sync metadata first.',
+    );
   });
 });
-

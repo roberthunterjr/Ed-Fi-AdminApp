@@ -30,14 +30,14 @@ export class CreateDetailedIntegrationAppsView1745533840578 implements Migration
         'VIEW',
         'integration_apps_view',
         "SELECT\n      ia.*,\n      et.[name] AS [edfiTenantName],\n      ip.[name] AS [integrationProviderName],\n      (\n        SELECT STRING_AGG(e.[nameOfInstitution], ',')\n        FROM edorg e\n        WHERE ',' + ia.[edorgIds] + ',' LIKE '%,' + CAST(e.id AS VARCHAR) + ',%'\n      ) AS [edorgNames],\n      ods.[odsInstanceName] AS [odsName],\n      sbe.[name] AS [sbEnvironmentName]\n    FROM integration_app ia\n    LEFT JOIN edfi_tenant et ON et.id = ia.[edfiTenantId]\n    LEFT JOIN integration_provider ip ON ip.id = ia.[integrationProviderId]\n    LEFT JOIN ods ON ods.id = ia.[odsId]\n    LEFT JOIN sb_environment sbe ON sbe.id = ia.[sbEnvironmentId]",
-      ]
+      ],
     );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
       `DELETE FROM [typeorm_metadata] WHERE [type] = $1 AND [name] = $2 AND [schema] = $3`,
-      ['VIEW', 'integration_apps_view', 'dbo']
+      ['VIEW', 'integration_apps_view', 'dbo'],
     );
     await queryRunner.query(`DROP VIEW [integration_apps_view]`);
   }

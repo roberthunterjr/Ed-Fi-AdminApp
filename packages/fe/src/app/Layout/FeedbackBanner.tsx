@@ -54,7 +54,7 @@ export const usePopBanner = () => {
         [timestamp]: banner,
       }));
     },
-    [setBanners]
+    [setBanners],
   );
   return popBanner;
 };
@@ -77,22 +77,22 @@ export const FeedbackBanners = () => {
                 status: 'error',
               }
             : bannerValue.type === 'RequiresForceDelete' || bannerValue.type === 'Warning'
-            ? {
-                borderColor: 'orange.200',
-                bg: 'orange.100',
-                status: 'warning',
-              }
-            : bannerValue.type === 'Success'
-            ? {
-                borderColor: 'green.200',
-                bg: 'green.100',
-                status: 'success',
-              }
-            : {
-                borderColor: 'blue.200',
-                bg: 'blue.100',
-                status: 'info',
-              };
+              ? {
+                  borderColor: 'orange.200',
+                  bg: 'orange.100',
+                  status: 'warning',
+                }
+              : bannerValue.type === 'Success'
+                ? {
+                    borderColor: 'green.200',
+                    bg: 'green.100',
+                    status: 'success',
+                  }
+                : {
+                    borderColor: 'blue.200',
+                    bg: 'blue.100',
+                    status: 'info',
+                  };
         return (
           <Alert
             pos="initial"

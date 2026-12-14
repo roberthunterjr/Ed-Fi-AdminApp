@@ -21,7 +21,7 @@ export class StartingBlocksServiceV1 {
     private sbEnvironmentsRepository: Repository<SbEnvironment>,
     @InjectEntityManager()
     private readonly entityManager: EntityManager,
-    @Inject(CacheService) private readonly cacheService: CacheService
+    @Inject(CacheService) private readonly cacheService: CacheService,
   ) {}
 
   /**
@@ -41,11 +41,11 @@ export class StartingBlocksServiceV1 {
       ClientSecret: string;
       /** If omitted doesn't get updated */
       url?: string;
-    }
+    },
   ) {
     if (sbEnvironment.version !== 'v1') {
       throw new Error(
-        'Environment is not v1. You may need to run the sync before saving Admin API credentials.'
+        'Environment is not v1. You may need to run the sync before saving Admin API credentials.',
       );
     }
     if (!sbEnvironment.configPrivate) {
@@ -84,7 +84,7 @@ export class StartingBlocksServiceV1 {
     if (configPublic.startingBlocks) {
       configPublic.values = { ...configPublic.values, edfiHostname: meta.domainName };
     }
-    
+
     sbEnvironment.envLabel = meta.envlabel;
     return await this.sbEnvironmentsRepository.save(sbEnvironment);
   }
@@ -142,16 +142,14 @@ export class StartingBlocksServiceV1 {
     const metaTenant = meta;
 
     try {
-      const odss = (metaTenant.odss ?? []).map(
-        (ods): SyncableOds => ({
-          id: ods.id ?? null,
-          name: ods.name ?? null,
-          dbName: ods.dbname,
-          edorgs: ods.edorgs,
-        })
-      );
+      const odss = (metaTenant.odss ?? []).map((ods): SyncableOds => ({
+        id: ods.id ?? null,
+        name: ods.name ?? null,
+        dbName: ods.dbname,
+        edorgs: ods.edorgs,
+      }));
       const result = await this.entityManager.transaction((em) =>
-        persistSyncTenant({ em, odss, edfiTenant })
+        persistSyncTenant({ em, odss, edfiTenant }),
       );
       // Flush here (rather than only at the syncEnvironmentEverything call
       // site) so this covers every caller uniformly, including the direct

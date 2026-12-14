@@ -44,13 +44,13 @@ export const ApplicationsPageContent = () => {
     applicationQueriesV1.getAll({
       edfiTenant,
       teamId,
-    })
+    }),
   );
   const edorgs = useQuery(
     edorgQueries.getAll({
       edfiTenant,
       teamId,
-    })
+    }),
   );
   const edorgsByEdorgId = {
     ...edorgs,
@@ -68,19 +68,19 @@ export const ApplicationsPageContent = () => {
     odsQueries.getAll({
       edfiTenant: edfiTenant,
       teamId,
-    })
+    }),
   );
   const vendors = useQuery(
     vendorQueriesV1.getAll({
       edfiTenant,
       teamId,
-    })
+    }),
   );
   const claimsets = useQuery(
     claimsetQueriesV1.getAll({
       edfiTenant,
       teamId,
-    })
+    }),
   );
   const claimsetsByName = {
     ...claimsets,
@@ -89,7 +89,7 @@ export const ApplicationsPageContent = () => {
         map[claimset.name] = claimset;
         return map;
       },
-      {}
+      {},
     ),
   };
 
@@ -112,8 +112,8 @@ export const ApplicationsPageContent = () => {
                     edorg: edorgId,
                     ods: 'EdFi_Ods_' + application.odsInstanceName,
                   }),
-                  edorgsByEdorgId
-                )
+                  edorgsByEdorgId,
+                ),
               )
               .join(', '),
           header: 'Education organization',
@@ -150,10 +150,10 @@ export const ApplicationsPageContent = () => {
                         edorg: edorgId,
                         ods: 'EdFi_Ods_' + application.odsInstanceName,
                       }),
-                      edorgsByEdorgId
-                    )?.odsId
+                      edorgsByEdorgId,
+                    )?.odsId,
                 )
-                .filter((odsId) => odsId !== undefined)
+                .filter((odsId) => odsId !== undefined),
             ).join(', '),
           header: 'Ods',
           cell: ({ row: { original: application } }) =>
@@ -166,10 +166,10 @@ export const ApplicationsPageContent = () => {
                         edorg: edorgId,
                         ods: 'EdFi_Ods_' + application.odsInstanceName,
                       }),
-                      edorgsByEdorgId
-                    )?.odsId
+                      edorgsByEdorgId,
+                    )?.odsId,
                 )
-                .filter((odsId) => odsId !== undefined)
+                .filter((odsId) => odsId !== undefined),
             ).map((odsId) => <OdsLink key={odsId} id={odsId} query={odss} />),
           meta: {
             type: 'options',

@@ -85,6 +85,15 @@ export const queryKeyNew = (params: StandardQueryKeyParams) => {
   ];
 };
 
+/** Something a mutation refreshes: a partial query key, or a predicate for keys no prefix can match. */
+type InvalidationPredicate = { predicate: (query: { queryKey: QueryKey }) => boolean };
+export type InvalidationTarget = QueryKey | InvalidationPredicate;
+
+const toInvalidateFilter = (
+  target: InvalidationTarget,
+): { queryKey: QueryKey } | InvalidationPredicate =>
+  'predicate' in target ? target : { queryKey: target };
+
 type EdfiTenantParams = { edfiTenant: GetEdfiTenantDto };
 type SbEnvironmentParams = { sbEnvironmentId: string | number };
 
@@ -93,14 +102,14 @@ type BaseGetDto = { id: number | string };
 type BaseParams<
   TeamOptionsType extends TeamOptions,
   EdfiTenantOptionsType extends boolean,
-  SbEnvironmentOptionsType
+  SbEnvironmentOptionsType,
 > = (EdfiTenantOptionsType extends true ? EdfiTenantParams : Record<never, never>) &
   (SbEnvironmentOptionsType extends true ? SbEnvironmentParams : Record<never, never>) &
   (TeamOptionsType extends TeamOptions.Required
     ? { teamId: number | string }
     : TeamOptionsType extends TeamOptions.Optional
-    ? { teamId?: number | string | undefined }
-    : Record<never, never>);
+      ? { teamId?: number | string | undefined }
+      : Record<never, never>);
 
 type BaseConfigParams =
   | {
@@ -163,7 +172,7 @@ const applicationQueries = new EntityQueryBuilder({
  */
 export class EntityQueryBuilder<
   T extends EntityQueryBuilderObject,
-  ConfigType extends BaseConfigParams
+  ConfigType extends BaseConfigParams,
 > {
   private object: T;
   private baseConfig: ConfigType & { name: string };
@@ -176,7 +185,7 @@ export class EntityQueryBuilder<
     key: K,
     args: {
       ResDto: ClassConstructor<GetType>;
-    }
+    },
   ): EntityQueryBuilder<
     T &
       Record<
@@ -189,7 +198,7 @@ export class EntityQueryBuilder<
             ConfigType['includeTeam'],
             ConfigType['includeEdfiTenant'],
             ConfigType['includeSbEnvironment']
-          >
+          >,
         ) => UseQueryOptions<GetType>
       >,
     ConfigType
@@ -216,8 +225,8 @@ export class EntityQueryBuilder<
         ConfigType['includeEdfiTenant'],
         ConfigType['includeSbEnvironment']
       >,
-      extras: PathExtraParamsType
-    ) => string
+      extras: PathExtraParamsType,
+    ) => string,
   ): EntityQueryBuilder<
     T &
       Record<
@@ -231,7 +240,7 @@ export class EntityQueryBuilder<
             ConfigType['includeEdfiTenant'],
             ConfigType['includeSbEnvironment']
           >,
-          pathParams: PathExtraParamsType
+          pathParams: PathExtraParamsType,
         ) => UseQueryOptions<GetType>
       >,
     ConfigType
@@ -252,7 +261,7 @@ export class EntityQueryBuilder<
         ConfigType['includeSbEnvironment']
       >,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      pathParams?: any
+      pathParams?: any,
     ) => {
       const teamId = 'teamId' in queryParams ? queryParams.teamId : undefined;
       const sbEnvironmentId =
@@ -298,7 +307,7 @@ export class EntityQueryBuilder<
     key: K,
     args: {
       ResDto: ClassConstructor<GetType>;
-    }
+    },
   ): EntityQueryBuilder<
     T &
       Record<
@@ -311,7 +320,7 @@ export class EntityQueryBuilder<
             ConfigType['includeTeam'],
             ConfigType['includeEdfiTenant'],
             ConfigType['includeSbEnvironment']
-          >
+          >,
         ) => UseQueryOptions<Record<string | number, GetType>>
       >,
     ConfigType
@@ -337,8 +346,8 @@ export class EntityQueryBuilder<
         ConfigType['includeEdfiTenant'],
         ConfigType['includeSbEnvironment']
       >,
-      extras: PathExtraParamsType
-    ) => string
+      extras: PathExtraParamsType,
+    ) => string,
   ): EntityQueryBuilder<
     T &
       Record<
@@ -351,7 +360,7 @@ export class EntityQueryBuilder<
             ConfigType['includeEdfiTenant'],
             ConfigType['includeSbEnvironment']
           >,
-          pathParams: PathExtraParamsType
+          pathParams: PathExtraParamsType,
         ) => UseQueryOptions<Record<string | number, GetType>>
       >,
     ConfigType
@@ -371,7 +380,7 @@ export class EntityQueryBuilder<
         ConfigType['includeSbEnvironment']
       >,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      pathParams?: any
+      pathParams?: any,
     ) => {
       const teamId = 'teamId' in queryParams ? queryParams.teamId : undefined;
       const sbEnvironmentId =
@@ -424,9 +433,9 @@ export class EntityQueryBuilder<
           entity: ReqType;
           standard: QueryKey;
           standardQueryKeyParams: StandardQueryKeyParams;
-        }
-      ) => QueryKey[];
-    }
+        },
+      ) => InvalidationTarget[];
+    },
   ): EntityQueryBuilder<
     T &
       Record<
@@ -436,7 +445,7 @@ export class EntityQueryBuilder<
             ConfigType['includeTeam'],
             ConfigType['includeEdfiTenant'],
             ConfigType['includeSbEnvironment']
-          >
+          >,
         ) => UseMutationResult<ResType, unknown, { entity: ReqType }, unknown>
       >,
     ConfigType
@@ -455,8 +464,8 @@ export class EntityQueryBuilder<
           entity: ReqType;
           standard: QueryKey;
           standardQueryKeyParams: StandardQueryKeyParams;
-        }
-      ) => QueryKey[];
+        },
+      ) => InvalidationTarget[];
     },
     /** Applies after the standardized stem.
      *
@@ -474,8 +483,8 @@ export class EntityQueryBuilder<
       > & {
         entity: ReqType;
       },
-      extras: PathExtraParamsType
-    ) => string
+      extras: PathExtraParamsType,
+    ) => string,
   ): EntityQueryBuilder<
     T &
       Record<
@@ -485,7 +494,7 @@ export class EntityQueryBuilder<
             ConfigType['includeTeam'],
             ConfigType['includeEdfiTenant'],
             ConfigType['includeSbEnvironment']
-          >
+          >,
         ) => UseMutationResult<
           ResType,
           unknown,
@@ -499,7 +508,7 @@ export class EntityQueryBuilder<
   put<K extends string, ResType, ReqType extends BaseGetDto, PathExtraParamsType>(
     key: K,
     args: {
-      ResDto: ResType,
+      ResDto: ResType;
       ReqDto: ClassConstructor<ReqType>;
       keysToInvalidate?: (
         base: BaseParams<
@@ -510,8 +519,8 @@ export class EntityQueryBuilder<
           entity: ReqType;
           standard: QueryKey;
           standardQueryKeyParams: StandardQueryKeyParams;
-        }
-      ) => QueryKey[];
+        },
+      ) => InvalidationTarget[];
     },
     path: (
       base: BaseParams<
@@ -521,8 +530,8 @@ export class EntityQueryBuilder<
       > & {
         entity: ReqType;
       },
-      extras: PathExtraParamsType
-    ) => string
+      extras: PathExtraParamsType,
+    ) => string,
   ): EntityQueryBuilder<
     T &
       Record<
@@ -532,7 +541,7 @@ export class EntityQueryBuilder<
             ConfigType['includeTeam'],
             ConfigType['includeEdfiTenant'],
             ConfigType['includeSbEnvironment']
-          >
+          >,
         ) => UseMutationResult<
           ResType,
           unknown,
@@ -554,7 +563,7 @@ export class EntityQueryBuilder<
         ConfigType['includeTeam'],
         ConfigType['includeEdfiTenant'],
         ConfigType['includeSbEnvironment']
-      >
+      >,
     ) => {
       const queryClient = useQueryClient();
       const teamId = 'teamId' in queryParams ? queryParams.teamId : undefined;
@@ -576,7 +585,7 @@ export class EntityQueryBuilder<
             }),
             ReqDto,
             ResDto,
-            entity
+            entity,
           );
         },
         onSuccess: (data, { entity, pathParams }: { entity: Id; pathParams?: object }) => {
@@ -593,11 +602,11 @@ export class EntityQueryBuilder<
           const standard = queryKeyNew(standardQueryKeyParams);
           if (keysToInvalidate) {
             keysToInvalidate({ ...queryParams, entity, standard, standardQueryKeyParams }).forEach(
-              (key: QueryKey) => {
+              (key: InvalidationTarget) => {
                 queryClient.invalidateQueries({
-                  queryKey: key,
+                  ...toInvalidateFilter(key),
                 });
-              }
+              },
             );
           } else {
             queryClient.invalidateQueries({
@@ -630,9 +639,9 @@ export class EntityQueryBuilder<
           entity: ReqType;
           standard: QueryKey;
           standardQueryKeyParams: StandardQueryKeyParams;
-        }
-      ) => QueryKey[];
-    }
+        },
+      ) => InvalidationTarget[];
+    },
   ): EntityQueryBuilder<
     T &
       Record<
@@ -642,7 +651,7 @@ export class EntityQueryBuilder<
             ConfigType['includeTeam'],
             ConfigType['includeEdfiTenant'],
             ConfigType['includeSbEnvironment']
-          >
+          >,
         ) => UseMutationResult<ResType, unknown, { entity: ReqType }, unknown>
       >,
     ConfigType
@@ -661,9 +670,9 @@ export class EntityQueryBuilder<
           entity: ReqType;
           standard: QueryKey;
           standardQueryKeyParams: StandardQueryKeyParams;
-        }
-      ) => QueryKey[];
-    }
+        },
+      ) => InvalidationTarget[];
+    },
   ): EntityQueryBuilder<
     T &
       Record<
@@ -673,7 +682,7 @@ export class EntityQueryBuilder<
             ConfigType['includeTeam'],
             ConfigType['includeEdfiTenant'],
             ConfigType['includeSbEnvironment']
-          >
+          >,
         ) => UseMutationResult<ResType, unknown, { entity: ReqType }, unknown>
       >,
     ConfigType
@@ -692,8 +701,8 @@ export class EntityQueryBuilder<
           entity: ReqType;
           standard: QueryKey;
           standardQueryKeyParams: StandardQueryKeyParams;
-        }
-      ) => QueryKey[];
+        },
+      ) => InvalidationTarget[];
     },
     /** Applies after the standardized stem.
      *
@@ -711,8 +720,8 @@ export class EntityQueryBuilder<
       > & {
         entity: ReqType;
       },
-      extras: PathExtraParamsType
-    ) => string
+      extras: PathExtraParamsType,
+    ) => string,
   ): EntityQueryBuilder<
     T &
       Record<
@@ -722,7 +731,7 @@ export class EntityQueryBuilder<
             ConfigType['includeTeam'],
             ConfigType['includeEdfiTenant'],
             ConfigType['includeSbEnvironment']
-          >
+          >,
         ) => UseMutationResult<
           ResType,
           unknown,
@@ -732,7 +741,7 @@ export class EntityQueryBuilder<
       >,
     ConfigType
   >;
-  
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   post(key: any, extraConfig: any, pathConfig?: any) {
     const { ResDto, ReqDto, keysToInvalidate } = extraConfig;
@@ -744,7 +753,7 @@ export class EntityQueryBuilder<
         ConfigType['includeTeam'],
         ConfigType['includeEdfiTenant'],
         ConfigType['includeSbEnvironment']
-      >
+      >,
     ) => {
       const queryClient = useQueryClient();
       const teamId = 'teamId' in queryParams ? queryParams.teamId : undefined;
@@ -766,7 +775,7 @@ export class EntityQueryBuilder<
             }),
             ReqDto,
             ResDto,
-            entity
+            entity,
           );
         },
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -783,11 +792,11 @@ export class EntityQueryBuilder<
           const standard = queryKeyNew(standardQueryKeyParams);
           if (keysToInvalidate) {
             keysToInvalidate({ ...queryParams, entity, standard, standardQueryKeyParams }).forEach(
-              (key: QueryKey) => {
+              (key: InvalidationTarget) => {
                 queryClient.invalidateQueries({
-                  queryKey: key,
+                  ...toInvalidateFilter(key),
                 });
-              }
+              },
             );
           } else {
             queryClient.invalidateQueries({
@@ -818,9 +827,9 @@ export class EntityQueryBuilder<
           id: string | number;
           standard: QueryKey;
           standardQueryKeyParams: StandardQueryKeyParams;
-        }
-      ) => QueryKey[];
-    }
+        },
+      ) => InvalidationTarget[];
+    },
   ): EntityQueryBuilder<
     T &
       Record<
@@ -830,7 +839,7 @@ export class EntityQueryBuilder<
             ConfigType['includeTeam'],
             ConfigType['includeEdfiTenant'],
             ConfigType['includeSbEnvironment']
-          >
+          >,
         ) => UseMutationResult<
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           AxiosResponse<unknown, any>,
@@ -853,8 +862,8 @@ export class EntityQueryBuilder<
           id: string | number;
           standard: QueryKey;
           standardQueryKeyParams: StandardQueryKeyParams;
-        }
-      ) => QueryKey[];
+        },
+      ) => InvalidationTarget[];
     },
     /** Applies after the standardized stem.
      *
@@ -872,8 +881,8 @@ export class EntityQueryBuilder<
       > & {
         id: string | number;
       },
-      extras: PathExtraParamsType
-    ) => string
+      extras: PathExtraParamsType,
+    ) => string,
   ): EntityQueryBuilder<
     T &
       Record<
@@ -883,7 +892,7 @@ export class EntityQueryBuilder<
             ConfigType['includeTeam'],
             ConfigType['includeEdfiTenant'],
             ConfigType['includeSbEnvironment']
-          >
+          >,
         ) => UseMutationResult<
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           AxiosResponse<unknown, any>,
@@ -905,7 +914,7 @@ export class EntityQueryBuilder<
         ConfigType['includeTeam'],
         ConfigType['includeEdfiTenant'],
         ConfigType['includeSbEnvironment']
-      >
+      >,
     ) => {
       const queryClient = useQueryClient();
       const teamId = 'teamId' in queryParams ? queryParams.teamId : undefined;
@@ -925,7 +934,7 @@ export class EntityQueryBuilder<
               adminApi,
               pathOverride,
               id,
-            })
+            }),
           );
         },
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -942,11 +951,11 @@ export class EntityQueryBuilder<
           const standard = queryKeyNew(standardQueryKeyParams);
           if (keysToInvalidate) {
             keysToInvalidate({ ...queryParams, id, standard, standardQueryKeyParams }).forEach(
-              (key: QueryKey) => {
+              (key: InvalidationTarget) => {
                 queryClient.invalidateQueries({
-                  queryKey: key,
+                  ...toInvalidateFilter(key),
                 });
-              }
+              },
             );
           } else {
             queryClient.invalidateQueries({

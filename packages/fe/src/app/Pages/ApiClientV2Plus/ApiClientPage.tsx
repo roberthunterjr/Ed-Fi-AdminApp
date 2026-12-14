@@ -45,11 +45,14 @@ export const ApiClientPageTitle = () => {
   // TypeScript cannot resolve union-typed overloaded functions; cast to the
   // actual return type. Same workaround as ClaimsetPage.tsx/NameCell.tsx.
   const apiClient = useQuery(
-    queries.getOne({
-      teamId,
-      id: params.apiClientId,
-      edfiTenant,
-    }, {}) as UseQueryOptions<ApiClientEntity>
+    queries.getOne(
+      {
+        teamId,
+        id: params.apiClientId,
+        edfiTenant,
+      },
+      {},
+    ) as UseQueryOptions<ApiClientEntity>,
   ).data;
   return <>{apiClient?.name || 'Credentials'}</>;
 };
@@ -70,8 +73,8 @@ export const ApiClientPageContent = () => {
         id: params.apiClientId,
         edfiTenant,
       },
-      {}
-    ) as UseQueryOptions<ApiClientEntity>
+      {},
+    ) as UseQueryOptions<ApiClientEntity>,
   ).data;
   const { edit } = useSearchParamsObject((value) => ({
     edit: 'edit' in value && value.edit === 'true',
@@ -86,26 +89,28 @@ export const ApiClientPageContent = () => {
 };
 
 export const ApiClientPageActions = () => {
-
-    const params = useParams() as {
-      applicationId: string;
-      apiClientId: string;
-    };
-    const { teamId, edfiTenant } = useTeamEdfiTenantNavContextLoaded();
-    const { queries } = useApiClientConfig();
-    // TypeScript cannot resolve union-typed overloaded functions; cast to the
-    // actual return type. Same workaround as ClaimsetPage.tsx/NameCell.tsx.
-    const apiClient = useQuery(
-      queries.getOne({
+  const params = useParams() as {
+    applicationId: string;
+    apiClientId: string;
+  };
+  const { teamId, edfiTenant } = useTeamEdfiTenantNavContextLoaded();
+  const { queries } = useApiClientConfig();
+  // TypeScript cannot resolve union-typed overloaded functions; cast to the
+  // actual return type. Same workaround as ClaimsetPage.tsx/NameCell.tsx.
+  const apiClient = useQuery(
+    queries.getOne(
+      {
         teamId,
         id: params.apiClientId,
         edfiTenant,
-      }, {}) as UseQueryOptions<ApiClientEntity>
-    ).data;
+      },
+      {},
+    ) as UseQueryOptions<ApiClientEntity>,
+  ).data;
 
-    const actions = useSingleApiClientActions({
-      apiClient,
-      applicationId: Number(params.applicationId),
-    });
-    return <PageActions actions={omit(actions, 'View', 'Create')} />;
+  const actions = useSingleApiClientActions({
+    apiClient,
+    applicationId: Number(params.applicationId),
+  });
+  return <PageActions actions={omit(actions, 'View', 'Create')} />;
 };

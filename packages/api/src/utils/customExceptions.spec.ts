@@ -57,7 +57,7 @@ describe('CustomHttpException', () => {
   it('uses the provided status for general errors', () => {
     const ex = new CustomHttpException(
       { type: 'Error', title: 'Forbidden', message: 'No access' },
-      403
+      403,
     );
     expect(ex.getStatus()).toBe(403);
   });
@@ -67,7 +67,7 @@ describe('ValidationHttpException', () => {
   it('creates a 400 with field errors from field+message objects', () => {
     const ex = new ValidationHttpException(
       { field: 'username', message: 'Already taken' },
-      { field: 'email', message: 'Invalid format' }
+      { field: 'email', message: 'Invalid format' },
     );
     expect(ex.getStatus()).toBe(400);
     const body = ex.getResponse() as StatusResponse;

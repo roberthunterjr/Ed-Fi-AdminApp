@@ -9,7 +9,7 @@ on:
     branches:
       - main
     tags:
-      - "v*.*.*"
+      - 'v*.*.*'
 
 env:
   API_URL: https://api.github.com/repos/${{ github.repository }}

@@ -20,7 +20,7 @@ export class Ods extends EntityBase implements IOds {
 
   @OneToMany(
     'IntegrationApp',
-    (integrationApp: IIntegrationApp) => integrationApp.integrationProvider
+    (integrationApp: IIntegrationApp) => integrationApp.integrationProvider,
   )
   integrationApps: IIntegrationApp[];
 

@@ -26,8 +26,10 @@ import {
   toApplicationYopassResponseDto,
   toPostApiClientResponseDtoV3,
   toPostApplicationResponseDtoV3,
+  OdsManageJobData,
+  toSbSyncQueueDto,
 } from '@edanalytics/models';
-import { EdfiTenant, Edorg, Ods, SbEnvironment } from '@edanalytics/models-server';
+import { EdfiTenant, Edorg, Ods, SbEnvironment, SbSyncQueue } from '@edanalytics/models-server';
 import {
   BadRequestException,
   Body,
@@ -65,6 +67,9 @@ import {
   ReqSbEnvironment,
   SbEnvironmentEdfiTenantInterceptor,
 } from '../../../../app/sb-environment-edfi-tenant.interceptor';
+import { adminApiDeleteSnapshots } from '../../../../audit/admin-api-delete.snapshots';
+import { AuditAdminApiDelete } from '../../../../audit/audit-admin-api-delete.decorator';
+import { AuditAdminApiDeleteInterceptor } from '../../../../audit/audit-admin-api-delete.interceptor';
 import { Authorize } from '../../../../auth/authorization';
 import { InjectFilter } from '../../../../auth/helpers/inject-filter';
 import { checkId } from '../../../../auth/helpers/where-ids';
@@ -80,6 +85,7 @@ import { AdminApiServiceV3 } from './admin-api.v3.service';
 import { IntegrationAppsTeamService } from '../../../../integration-apps-team/integration-apps-team.service';
 import { ENV_SYNC_CHNL } from '../../../../sb-sync/sb-sync.module';
 import { IJobQueueService } from '../../../../sb-sync/job-queue/job-queue.interface';
+import { queueOdsManageJob } from '../../../../sb-sync/queue-ods-manage-job';
 import config from 'config';
 
 @Injectable()
@@ -97,7 +103,11 @@ class AdminApiV3Interceptor implements NestInterceptor {
 }
 
 @UseFilters(new AdminApiV3ExceptionFilter())
-@UseInterceptors(SbEnvironmentEdfiTenantInterceptor, AdminApiV3Interceptor)
+@UseInterceptors(
+  SbEnvironmentEdfiTenantInterceptor,
+  AdminApiV3Interceptor,
+  AuditAdminApiDeleteInterceptor,
+)
 @ApiTags('Admin API Resources - v3.x')
 @Controller()
 export class AdminApiControllerV3 {
@@ -108,7 +118,24 @@ export class AdminApiControllerV3 {
     @InjectRepository(Edorg) private readonly edorgRepository: Repository<Edorg>,
     @InjectRepository(Ods) private readonly odsRepository: Repository<Ods>,
     @Inject('IJobQueueService') private readonly jobQueue: IJobQueueService,
+    @InjectRepository(SbSyncQueue) private readonly queueRepository: Repository<SbSyncQueue>,
   ) {}
+
+  /**
+   * Queues the `ods-manage` tracking job. The Admin API operation has already succeeded by the
+   * time this runs, so a queueing failure must not fail the request; it only costs the outcome banner.
+   */
+  private async tryQueueOdsManageJob(data: OdsManageJobData) {
+    try {
+      const queueItem = await queueOdsManageJob(this.jobQueue, this.queueRepository, data);
+      return queueItem ? toSbSyncQueueDto(queueItem) : undefined;
+    } catch (err) {
+      Logger.warn(
+        `Could not queue ods-manage job for Admin API job ${data.adminApiJobId}: ${String(err)}`,
+      );
+      return undefined;
+    }
+  }
 
   /** Check application edorg IDs against auth cache for _safe_ operations (GET). Requires `some` ID to be authorized. */
   private checkApplicationEdorgsForSafeOperations(
@@ -230,6 +257,7 @@ export class AdminApiControllerV3 {
   }
 
   @Delete('vendors/:vendorId')
+  @AuditAdminApiDelete('vendorId', adminApiDeleteSnapshots.v3.vendor)
   @Authorize({
     privilege: 'team.sb-environment.edfi-tenant.vendor:delete',
     subject: {
@@ -357,27 +385,56 @@ export class AdminApiControllerV3 {
         message: 'Cannot use system-reserved claimset',
       });
     }
-    const availableEdorgs = await this.edorgRepository.findBy({
-      edfiTenantId: edfiTenant.id,
-      educationOrganizationId: In(application.educationOrganizationIds),
-      odsInstanceId: application.dataStoreId,
-    });
-    const odsInstanceId = availableEdorgs[0].odsInstanceId;
-
     // This checks the existing unchanged version of the application against the valid IDs
     const existingApplication = await this.sbService.getApplication(edfiTenant, applicationId);
     if (!this.checkApplicationEdorgsForUnsafeOperations(existingApplication, validIds)) {
       throw new HttpException('You do not have control of all implicated Ed-Orgs', 403);
     }
 
-    const dto = plainToInstance(PutApplicationDtoV3, {
-      ...instanceToPlain(application),
-      claimSetName: claimset.name,
-      dataStoreIds: [odsInstanceId],
-      educationOrganizationIds: availableEdorgs.map((edorg) => edorg.educationOrganizationId),
+    // AC-630: data-store assignment is an apiClient concern as of ADMINAPI-1484
+    // (Admin API rejects dataStoreIds on Application PUT), so the client no
+    // longer submits it here. An Application's dataStoreIds is the union
+    // across every one of its credentials (GetDataStoreIdsByApplicationIdQuery
+    // on Admin API), so it isn't always one value — and can be empty for a
+    // zero-credential Application. Edorg lookup/validation and authorization
+    // below must cover the whole set, not collapse to dataStoreIds[0].
+    if (existingApplication.dataStoreIds.length === 0) {
+      throw new ValidationHttpException({
+        field: 'educationOrganizationIds',
+        message:
+          'Application has no associated data store; cannot validate education organizations',
+      });
+    }
+
+    const availableEdorgs = await this.edorgRepository.findBy({
+      edfiTenantId: edfiTenant.id,
+      educationOrganizationId: In(application.educationOrganizationIds),
+      odsInstanceId: In(existingApplication.dataStoreIds),
     });
 
-    if (dto.educationOrganizationIds.length !== availableEdorgs.length) {
+    // excludeExtraneousValues (matching postApplication below) strips fields
+    // that aren't part of Admin API's write schema — e.g. claimsetId, which
+    // this handler needs internally to look up the claimset by ID but which
+    // Admin API's EditApplicationRequest doesn't declare. Its
+    // JsonUnmappedMemberHandling.Disallow (ADMINAPI-1484) turns any such
+    // leaked field into a 400, not a silently-ignored extra property.
+    const dto = plainToInstance(
+      PutApplicationDtoV3,
+      {
+        ...instanceToPlain(application),
+        claimSetName: claimset.name,
+        educationOrganizationIds: availableEdorgs.map((edorg) => edorg.educationOrganizationId),
+      },
+      { excludeExtraneousValues: true },
+    );
+
+    // Pre-existing bug, unrelated to AC-630: this compared
+    // dto.educationOrganizationIds (built from availableEdorgs.map(...) just
+    // above) against availableEdorgs itself — always equal length, so this
+    // could never catch a submitted edorg id that doesn't exist under any of
+    // the application's data stores. Compare against the raw submitted list
+    // instead.
+    if (application.educationOrganizationIds.length !== availableEdorgs.length) {
       throw new ValidationHttpException({
         field: 'edorgIds',
         message: 'One or more invalid education organization IDs',
@@ -391,9 +448,25 @@ export class AdminApiControllerV3 {
         message: 'Education organizations not all from the same ODS',
       });
     }
+    // The ODS the submitted (validated, single-ODS) edorgs actually belong
+    // to — used below for the Integration App's single-ODS-specific checks.
+    // Not necessarily the only store the application has (see above); the
+    // ODS itself can't change via this endpoint, only the edorgs might have.
+    const odsInstanceId = availableEdorgs[0].odsInstanceId;
 
-    // This checks the new version of the application against the valid IDs
-    if (this.checkApplicationEdorgsForUnsafeOperations(dto, validIds)) {
+    // This checks the new version of the application against the valid IDs.
+    // Uses every one of the application's existing data stores (not just the
+    // one the submitted edorgs belong to) — an edit changes attributes shared
+    // across every credential, regardless of which store each one points at.
+    if (
+      this.checkApplicationEdorgsForUnsafeOperations(
+        {
+          educationOrganizationIds: dto.educationOrganizationIds,
+          dataStoreIds: existingApplication.dataStoreIds,
+        },
+        validIds,
+      )
+    ) {
       const realOds = await this.odsRepository.findOneBy({
         edfiTenantId: edfiTenant.id,
         odsInstanceId,
@@ -581,6 +654,7 @@ export class AdminApiControllerV3 {
   }
 
   @Delete('applications/:applicationId')
+  @AuditAdminApiDelete('applicationId', adminApiDeleteSnapshots.v3.application)
   @Authorize({
     privilege: 'team.sb-environment.edfi-tenant.ods.edorg.application:delete',
     subject: {
@@ -804,6 +878,7 @@ export class AdminApiControllerV3 {
   }
 
   @Delete('apiClients/:apiclientId')
+  @AuditAdminApiDelete('apiclientId', adminApiDeleteSnapshots.v3.apiClient)
   @Authorize({
     privilege: 'team.sb-environment.edfi-tenant.ods.edorg.application:delete',
     subject: {
@@ -836,7 +911,7 @@ export class AdminApiControllerV3 {
     // stale-tab race where the client's count is out of date.
     const applicationApiClients = await this.sbService.getApiClients(
       edfiTenant,
-      apiClient.applicationId
+      apiClient.applicationId,
     );
     if (applicationApiClients.length <= 1) {
       // Logged so a stale-tab retry can be told apart from the documented
@@ -844,7 +919,7 @@ export class AdminApiControllerV3 {
       // of 2). The race leaves no 409 behind; a stale tab does.
       Logger.warn(
         `Refused to delete the last credential of Application ${apiClient.applicationId} ` +
-          `(apiClientId ${apiClientId}, credential count ${applicationApiClients.length})`
+          `(apiClientId ${apiClientId}, credential count ${applicationApiClients.length})`,
       );
       throw new CustomHttpException(
         {
@@ -853,7 +928,7 @@ export class AdminApiControllerV3 {
           message:
             'An Application needs at least one credential to work. Create another credential before deleting this one.',
         },
-        409
+        409,
       );
     }
 
@@ -1036,14 +1111,11 @@ export class AdminApiControllerV3 {
       return await this.sbService.copyClaimset(edfiTenant, claimset);
     } catch (PostError: unknown) {
       Logger.error(
-         'Admin API copyClaimset failed: ' +
-           (axios.isAxiosError(PostError)
-             ? PostError.message +
-               ' (status ' +
-               (PostError.response?.status ?? 'unknown') +
-               ')'
-             : String(PostError))
-       );
+        'Admin API copyClaimset failed: ' +
+          (axios.isAxiosError(PostError)
+            ? PostError.message + ' (status ' + (PostError.response?.status ?? 'unknown') + ')'
+            : String(PostError)),
+      );
       if (axios.isAxiosError(PostError)) {
         if (isIAdminApiValidationError(PostError.response?.data)) {
           if (PostError.response.data.errors?.Name?.[0]?.includes('this name already exists')) {
@@ -1085,6 +1157,7 @@ export class AdminApiControllerV3 {
   }
 
   @Delete('claimsets/:claimsetId')
+  @AuditAdminApiDelete('claimsetId', adminApiDeleteSnapshots.v3.claimset)
   @Authorize({
     privilege: 'team.sb-environment.edfi-tenant.claimset:delete',
     subject: {
@@ -1157,7 +1230,18 @@ export class AdminApiControllerV3 {
         { expireInHours: 2 },
       );
 
-      return { id: createdOds.id };
+      const syncQueue = createdInstance.jobId
+        ? await this.tryQueueOdsManageJob({
+            sbEnvironmentId: edfiTenant.sbEnvironmentId,
+            edfiTenantId: edfiTenant.id,
+            adminApiJobId: createdInstance.jobId,
+            operation: 'create',
+            odsName: instance.name,
+            odsId: createdOds.id,
+          })
+        : undefined;
+
+      return syncQueue ? { id: createdOds.id, syncQueue } : { id: createdOds.id };
     } catch (PostError: unknown) {
       Logger.error(
         'Admin API postInstance failed: ' +
@@ -1188,6 +1272,7 @@ export class AdminApiControllerV3 {
   }
 
   @Delete('instances/:instanceManageId')
+  @AuditAdminApiDelete('instanceManageId', adminApiDeleteSnapshots.v3.instance)
   @Authorize({
     privilege: 'team.sb-environment.edfi-tenant:delete-ods',
     subject: { id: 'instanceManageId', edfiTenantId: 'edfiTenantId', teamId: 'teamId' },
@@ -1212,10 +1297,12 @@ export class AdminApiControllerV3 {
     }
 
     if (localOds.status !== 'Created') {
-      throw new BadRequestException("ODS must be in 'Created' status to delete by instanceManageId");
+      throw new BadRequestException(
+        "ODS must be in 'Created' status to delete by instanceManageId",
+      );
     }
 
-    await this.sbService.deleteInstance(edfiTenant, instanceManageId);
+    const deleted = await this.sbService.deleteInstance(edfiTenant, instanceManageId);
 
     await this.odsRepository.save({ ...localOds, status: 'PendingDelete' });
 
@@ -1225,7 +1312,18 @@ export class AdminApiControllerV3 {
       { expireInHours: 2 },
     );
 
-    return undefined;
+    const syncQueue = deleted?.jobId
+      ? await this.tryQueueOdsManageJob({
+          sbEnvironmentId: edfiTenant.sbEnvironmentId,
+          edfiTenantId: edfiTenant.id,
+          adminApiJobId: deleted.jobId,
+          operation: 'delete',
+          odsName: localOds.odsInstanceName ?? localOds.dbName,
+          odsId: localOds.id,
+        })
+      : undefined;
+
+    return syncQueue ? { syncQueue } : {};
   }
 
   //
@@ -1288,7 +1386,10 @@ export class AdminApiControllerV3 {
   ) {
     {
       try {
-        return await this.sbService.putProfile(edfiTenant, profileId, profile);
+        return await this.sbService.putProfile(edfiTenant, profileId, {
+          ...profile,
+          id: profileId,
+        });
       } catch (error) {
         if (error.response.data.title === 'Validation failed') {
           const errorDefiniton = error.response.data.errors['Definition'][0];
@@ -1319,14 +1420,11 @@ export class AdminApiControllerV3 {
       return await this.sbService.postProfile(edfiTenant, profile);
     } catch (PostError: unknown) {
       Logger.error(
-         'Admin API postProfile failed: ' +
-           (axios.isAxiosError(PostError)
-             ? PostError.message +
-               ' (status ' +
-               (PostError.response?.status ?? 'unknown') +
-               ')'
-             : String(PostError))
-       );
+        'Admin API postProfile failed: ' +
+          (axios.isAxiosError(PostError)
+            ? PostError.message + ' (status ' + (PostError.response?.status ?? 'unknown') + ')'
+            : String(PostError)),
+      );
       if (axios.isAxiosError(PostError)) {
         if (isIAdminApiValidationError(PostError.response?.data)) {
           if (PostError.response.data.errors?.Name?.[0]?.includes('this name already exists')) {
@@ -1334,14 +1432,16 @@ export class AdminApiControllerV3 {
               field: 'name',
               message: 'A profile with this name already exists. Please choose a different name.',
             });
-          } else if (PostError.response.data.errors?.Definition?.[0]?.includes('List of possible elements expected:')) {
+          } else if (
+            PostError.response.data.errors?.Definition?.[0]?.includes(
+              'List of possible elements expected:',
+            )
+          ) {
             const errorDefinition = PostError.response.data.errors['Definition'][0];
-            throw new ValidationHttpException(
-              {
-                field: 'definition',
-                message: `Invalid XML format for definition: ${errorDefinition}`,
-              }
-            );
+            throw new ValidationHttpException({
+              field: 'definition',
+              message: `Invalid XML format for definition: ${errorDefinition}`,
+            });
           } else {
             throw new CustomHttpException(
               {
@@ -1349,7 +1449,7 @@ export class AdminApiControllerV3 {
                 type: 'Error',
                 data: PostError.response.data,
               },
-              400
+              400,
             );
           }
         }
@@ -1359,6 +1459,7 @@ export class AdminApiControllerV3 {
   }
 
   @Delete('profiles/:profileId')
+  @AuditAdminApiDelete('profileId', adminApiDeleteSnapshots.v3.profile)
   @Authorize({
     privilege: 'team.sb-environment.edfi-tenant.profile:delete',
     subject: {

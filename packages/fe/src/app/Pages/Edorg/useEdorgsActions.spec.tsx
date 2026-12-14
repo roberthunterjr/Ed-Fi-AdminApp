@@ -24,7 +24,7 @@ const mockUseAuthorize = useAuthorize as jest.Mock;
 const setupMocks = (
   version: 'v1' | 'v2' | 'v3' | undefined,
   startingBlocks: boolean,
-  canPost = true
+  canPost = true,
 ) => {
   mockUseNavigate.mockReturnValue(jest.fn());
   mockUseNavContext.mockReturnValue({

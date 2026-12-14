@@ -21,10 +21,10 @@ export const useNavToParent = () => {
           ? aPath.startsWith(bPath)
             ? 1
             : bPath.startsWith(aPath)
-            ? -1
-            : 0
+              ? -1
+              : 0
           : 0;
-      })
+      }),
   );
   if (breadcrumbs.length > 1) {
     return generatePath(breadcrumbs.slice(-2)[0] ?? '/', params);

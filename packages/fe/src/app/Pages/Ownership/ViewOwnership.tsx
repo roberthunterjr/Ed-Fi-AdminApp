@@ -13,7 +13,7 @@ export const ViewOwnership = () => {
     ownershipQueries.getOne({
       id: params.ownershipId,
       teamId: params.asId,
-    })
+    }),
   ).data;
 
   return ownership ? (

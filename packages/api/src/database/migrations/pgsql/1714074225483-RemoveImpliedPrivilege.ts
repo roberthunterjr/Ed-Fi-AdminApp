@@ -7,13 +7,13 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 export class RemoveImpliedPrivilege1714074225483 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     queryRunner.query(
-      `UPDATE role set "privilegeIds" = array_remove("privilegeIds", 'privilege:read')`
+      `UPDATE role set "privilegeIds" = array_remove("privilegeIds", 'privilege:read')`,
     );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     queryRunner.query(
-      `UPDATE role set "privilegeIds" = array_append("privilegeIds", 'privilege:read')`
+      `UPDATE role set "privilegeIds" = array_append("privilegeIds", 'privilege:read')`,
     );
   }
 }

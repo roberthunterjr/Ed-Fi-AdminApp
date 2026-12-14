@@ -7,13 +7,13 @@ export default {
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'html'],
   coverageDirectory: '../../coverage/packages/common-ui',
   reporters: [
-     'default',
-     [
-       'jest-junit',
-       {
-         outputDirectory: './test-results',
-         outputName: 'junit-common-ui.xml',
-       },
-     ],
-   ],
+    'default',
+    [
+      'jest-junit',
+      {
+        outputDirectory: '<rootDir>/../../test-results',
+        outputName: 'junit-common-ui.xml',
+      },
+    ],
+  ],
 };

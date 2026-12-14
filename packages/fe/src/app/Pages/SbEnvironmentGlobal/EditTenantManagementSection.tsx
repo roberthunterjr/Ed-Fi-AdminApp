@@ -26,20 +26,27 @@ import {
 } from '@chakra-ui/react';
 import { Icons } from '@edanalytics/common-ui';
 import { PutSbEnvironmentDto, PostSbEnvironmentTenantDTO } from '@edanalytics/models';
-import { FieldErrors, UseFormGetValues, UseFormRegister, UseFormSetValue, UseFormClearErrors, UseFormSetError } from 'react-hook-form';
+import {
+  FieldErrors,
+  UseFormGetValues,
+  UseFormRegister,
+  UseFormSetValue,
+  UseFormClearErrors,
+  UseFormSetError,
+} from 'react-hook-form';
 
 // Type for tenant data used in form
 type Tenant = PostSbEnvironmentTenantDTO & { id?: number };
 
 interface EditTenantManagementSectionProps {
-  isMultitenant: boolean
-  tenants: Tenant[]
-  register: UseFormRegister<PutSbEnvironmentDto>
-  setValue: UseFormSetValue<PutSbEnvironmentDto>
-  getValues: UseFormGetValues<PutSbEnvironmentDto>
-  errors: FieldErrors<PutSbEnvironmentDto>
-  clearErrors: UseFormClearErrors<PutSbEnvironmentDto>
-  setError: UseFormSetError<PutSbEnvironmentDto>
+  isMultitenant: boolean;
+  tenants: Tenant[];
+  register: UseFormRegister<PutSbEnvironmentDto>;
+  setValue: UseFormSetValue<PutSbEnvironmentDto>;
+  getValues: UseFormGetValues<PutSbEnvironmentDto>;
+  errors: FieldErrors<PutSbEnvironmentDto>;
+  clearErrors: UseFormClearErrors<PutSbEnvironmentDto>;
+  setError: UseFormSetError<PutSbEnvironmentDto>;
 }
 
 const ED_ORG_PATTERN = /^\s*\d+(\s*,\s*\d+)*\s*$/;
@@ -54,7 +61,6 @@ export const EditTenantManagementSection = ({
   clearErrors,
   setError,
 }: EditTenantManagementSectionProps) => {
-
   if (isMultitenant) {
     // Multi-tenant mode
     return (
@@ -73,8 +79,8 @@ export const EditTenantManagementSection = ({
             <Alert status="info" mb={4}>
               <AlertIcon />
               <Text fontSize="sm">
-                Editing existing tenant configuration. You can modify tenant names, add/remove ODS instances,
-                or add new tenants. Changes will be applied when you save.
+                Editing existing tenant configuration. You can modify tenant names, add/remove ODS
+                instances, or add new tenants. Changes will be applied when you save.
               </Text>
             </Alert>
           )}
@@ -161,13 +167,15 @@ export const EditTenantManagementSection = ({
                                 if (updatedTenants[index]) {
                                   updatedTenants[index] = {
                                     ...updatedTenants[index],
-                                    name: e.target.value
+                                    name: e.target.value,
                                   };
                                   setValue('tenants', updatedTenants);
                                 }
                               }}
                             />
-                            <FormErrorMessage>{errors.tenants?.[index]?.name?.message}</FormErrorMessage>
+                            <FormErrorMessage>
+                              {errors.tenants?.[index]?.name?.message}
+                            </FormErrorMessage>
                           </FormControl>
 
                           {/* ODS Instances */}
@@ -190,7 +198,9 @@ export const EditTenantManagementSection = ({
                                     updatedTenants[index].odss = [];
                                   }
                                   const currentOdss = updatedTenants[index].odss;
-                                  const idArray = currentOdss.map(o => typeof o.id === 'number' ? o.id : 0);
+                                  const idArray = currentOdss.map((o) =>
+                                    typeof o.id === 'number' ? o.id : 0,
+                                  );
                                   const maxId = idArray.length > 0 ? Math.max(...idArray) : 0;
                                   updatedTenants[index].odss.push({
                                     id: maxId + 1,
@@ -206,7 +216,9 @@ export const EditTenantManagementSection = ({
                               </Button>
                             </ButtonGroup>
 
-                            <FormErrorMessage>{errors.tenants?.[index]?.odss?.message}</FormErrorMessage>
+                            <FormErrorMessage>
+                              {errors.tenants?.[index]?.odss?.message}
+                            </FormErrorMessage>
 
                             <Box>
                               <Table variant="simple" size="sm">
@@ -230,7 +242,10 @@ export const EditTenantManagementSection = ({
                                     </Th>
                                     <Th>
                                       Education Organization Identifier(s){' '}
-                                      <Tooltip label="Comma separated list of Education Organization IDs managed in this instance" hasArrow>
+                                      <Tooltip
+                                        label="Comma separated list of Education Organization IDs managed in this instance"
+                                        hasArrow
+                                      >
                                         <chakra.span>
                                           <Icons.InfoCircle />
                                         </chakra.span>
@@ -244,7 +259,11 @@ export const EditTenantManagementSection = ({
                                     {tenant.odss.map((ods, odsIndex) => (
                                       <Tr key={odsIndex}>
                                         <Td>
-                                          <FormControl isInvalid={!!errors.tenants?.[index]?.odss?.[odsIndex]?.name}>
+                                          <FormControl
+                                            isInvalid={
+                                              !!errors.tenants?.[index]?.odss?.[odsIndex]?.name
+                                            }
+                                          >
                                             <Input
                                               value={ods.name || ''}
                                               placeholder="ODS name"
@@ -255,17 +274,26 @@ export const EditTenantManagementSection = ({
                                                 if (updatedTenants[index]?.odss?.[odsIndex]) {
                                                   updatedTenants[index].odss[odsIndex] = {
                                                     ...updatedTenants[index].odss[odsIndex],
-                                                    name: e.target.value
+                                                    name: e.target.value,
                                                   };
                                                   setValue('tenants', updatedTenants);
                                                 }
                                               }}
                                             />
-                                            <FormErrorMessage>{errors.tenants?.[index]?.odss?.[odsIndex]?.name?.message}</FormErrorMessage>
+                                            <FormErrorMessage>
+                                              {
+                                                errors.tenants?.[index]?.odss?.[odsIndex]?.name
+                                                  ?.message
+                                              }
+                                            </FormErrorMessage>
                                           </FormControl>
                                         </Td>
                                         <Td>
-                                          <FormControl isInvalid={!!errors.tenants?.[index]?.odss?.[odsIndex]?.dbName}>
+                                          <FormControl
+                                            isInvalid={
+                                              !!errors.tenants?.[index]?.odss?.[odsIndex]?.dbName
+                                            }
+                                          >
                                             <Input
                                               value={ods.dbName || ''}
                                               placeholder="DB name"
@@ -276,17 +304,27 @@ export const EditTenantManagementSection = ({
                                                 if (updatedTenants[index]?.odss?.[odsIndex]) {
                                                   updatedTenants[index].odss[odsIndex] = {
                                                     ...updatedTenants[index].odss[odsIndex],
-                                                    dbName: e.target.value
+                                                    dbName: e.target.value,
                                                   };
                                                   setValue('tenants', updatedTenants);
                                                 }
                                               }}
                                             />
-                                            <FormErrorMessage>{errors.tenants?.[index]?.odss?.[odsIndex]?.dbName?.message}</FormErrorMessage>
+                                            <FormErrorMessage>
+                                              {
+                                                errors.tenants?.[index]?.odss?.[odsIndex]?.dbName
+                                                  ?.message
+                                              }
+                                            </FormErrorMessage>
                                           </FormControl>
                                         </Td>
                                         <Td>
-                                          <FormControl isInvalid={!!errors.tenants?.[index]?.odss?.[odsIndex]?.allowedEdOrgs}>
+                                          <FormControl
+                                            isInvalid={
+                                              !!errors.tenants?.[index]?.odss?.[odsIndex]
+                                                ?.allowedEdOrgs
+                                            }
+                                          >
                                             <Input
                                               value={ods.allowedEdOrgs || ''}
                                               placeholder="1, 255901, 25590100"
@@ -297,13 +335,18 @@ export const EditTenantManagementSection = ({
                                                 if (updatedTenants[index]?.odss?.[odsIndex]) {
                                                   updatedTenants[index].odss[odsIndex] = {
                                                     ...updatedTenants[index].odss[odsIndex],
-                                                    allowedEdOrgs: e.target.value
+                                                    allowedEdOrgs: e.target.value,
                                                   };
                                                   setValue('tenants', updatedTenants);
                                                 }
                                               }}
                                             />
-                                            <FormErrorMessage>{errors.tenants?.[index]?.odss?.[odsIndex]?.allowedEdOrgs?.message}</FormErrorMessage>
+                                            <FormErrorMessage>
+                                              {
+                                                errors.tenants?.[index]?.odss?.[odsIndex]
+                                                  ?.allowedEdOrgs?.message
+                                              }
+                                            </FormErrorMessage>
                                           </FormControl>
                                         </Td>
                                         <Td>
@@ -371,7 +414,7 @@ export const EditTenantManagementSection = ({
                 const currentTenants = getValues('tenants') || [];
                 const existingTenant = currentTenants[0] || { name: 'default', odss: [] };
                 const currentOdss = existingTenant.odss ?? [];
-                const idArray = currentOdss.map(o => typeof o.id === 'number' ? o.id : 0);
+                const idArray = currentOdss.map((o) => (typeof o.id === 'number' ? o.id : 0));
                 const maxId = idArray.length > 0 ? Math.max(...idArray) : 0;
                 // Find the max id currently in use and increment by 1 for the new ODS instance
                 const updatedTenants = [
@@ -421,7 +464,10 @@ export const EditTenantManagementSection = ({
                   </Th>
                   <Th>
                     Education Organization Identifier(s){' '}
-                    <Tooltip label="Comma separated list of Education Organization IDs managed in this instance" hasArrow>
+                    <Tooltip
+                      label="Comma separated list of Education Organization IDs managed in this instance"
+                      hasArrow
+                    >
                       <chakra.span>
                         <Icons.InfoCircle />
                       </chakra.span>
@@ -442,18 +488,28 @@ export const EditTenantManagementSection = ({
                             size="sm"
                             onChange={(e) => {
                               const currentTenants = getValues('tenants') || [];
-                              setValue('tenants', currentTenants.map((tenant, i) =>
-                                i === 0
-                                  ? { ...tenant, odss: (tenant.odss ?? []).map((o, j) => j === odsIndex ? { ...o, name: e.target.value } : o) }
-                                  : tenant
-                              ));
+                              setValue(
+                                'tenants',
+                                currentTenants.map((tenant, i) =>
+                                  i === 0
+                                    ? {
+                                        ...tenant,
+                                        odss: (tenant.odss ?? []).map((o, j) =>
+                                          j === odsIndex ? { ...o, name: e.target.value } : o,
+                                        ),
+                                      }
+                                    : tenant,
+                                ),
+                              );
                               if (e.target.value.trim()) {
                                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                                 clearErrors(`tenants.0.odss.${odsIndex}.name` as any);
                               }
                             }}
                           />
-                          <FormErrorMessage>{errors.tenants?.[0]?.odss?.[odsIndex]?.name?.message}</FormErrorMessage>
+                          <FormErrorMessage>
+                            {errors.tenants?.[0]?.odss?.[odsIndex]?.name?.message}
+                          </FormErrorMessage>
                         </FormControl>
                       </Td>
                       <Td>
@@ -464,46 +520,77 @@ export const EditTenantManagementSection = ({
                             size="sm"
                             onChange={(e) => {
                               const currentTenants = getValues('tenants') || [];
-                              setValue('tenants', currentTenants.map((tenant, i) =>
-                                i === 0
-                                  ? { ...tenant, odss: (tenant.odss ?? []).map((o, j) => j === odsIndex ? { ...o, dbName: e.target.value } : o) }
-                                  : tenant
-                              ));
+                              setValue(
+                                'tenants',
+                                currentTenants.map((tenant, i) =>
+                                  i === 0
+                                    ? {
+                                        ...tenant,
+                                        odss: (tenant.odss ?? []).map((o, j) =>
+                                          j === odsIndex ? { ...o, dbName: e.target.value } : o,
+                                        ),
+                                      }
+                                    : tenant,
+                                ),
+                              );
                               if (e.target.value.trim()) {
                                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                                 clearErrors(`tenants.0.odss.${odsIndex}.dbName` as any);
                               }
                             }}
                           />
-                          <FormErrorMessage>{errors.tenants?.[0]?.odss?.[odsIndex]?.dbName?.message}</FormErrorMessage>
+                          <FormErrorMessage>
+                            {errors.tenants?.[0]?.odss?.[odsIndex]?.dbName?.message}
+                          </FormErrorMessage>
                         </FormControl>
                       </Td>
                       <Td>
-                        <FormControl isInvalid={!!errors.tenants?.[0]?.odss?.[odsIndex]?.allowedEdOrgs}>
+                        <FormControl
+                          isInvalid={!!errors.tenants?.[0]?.odss?.[odsIndex]?.allowedEdOrgs}
+                        >
                           <Input
                             value={ods.allowedEdOrgs || ''}
                             placeholder="1, 255901, 25590100"
                             size="sm"
                             onChange={(e) => {
                               const currentTenants = getValues('tenants') || [];
-                              setValue('tenants', currentTenants.map((tenant, i) =>
-                                i === 0
-                                  ? { ...tenant, odss: (tenant.odss ?? []).map((o, j) => j === odsIndex ? { ...o, allowedEdOrgs: e.target.value } : o) }
-                                  : tenant
-                              ));
+                              setValue(
+                                'tenants',
+                                currentTenants.map((tenant, i) =>
+                                  i === 0
+                                    ? {
+                                        ...tenant,
+                                        odss: (tenant.odss ?? []).map((o, j) =>
+                                          j === odsIndex
+                                            ? { ...o, allowedEdOrgs: e.target.value }
+                                            : o,
+                                        ),
+                                      }
+                                    : tenant,
+                                ),
+                              );
                               const val = e.target.value;
                               // eslint-disable-next-line @typescript-eslint/no-explicit-any
                               const fieldPath = `tenants.0.odss.${odsIndex}.allowedEdOrgs` as any;
                               if (!val || val.trim() === '') {
-                                setError(fieldPath, { type: 'required', message: 'Education Organization Identifier(s) is required' });
+                                setError(fieldPath, {
+                                  type: 'required',
+                                  message: 'Education Organization Identifier(s) is required',
+                                });
                               } else if (!ED_ORG_PATTERN.test(val)) {
-                                setError(fieldPath, { type: 'pattern', message: 'Education Organization Identifier(s) must be numbers separated by commas (e.g., "1, 255901, 25590100")' });
+                                setError(fieldPath, {
+                                  type: 'pattern',
+                                  message:
+                                    'Education Organization Identifier(s) must be numbers separated by commas (e.g., "1, 255901, 25590100")',
+                                });
                               } else {
                                 clearErrors(fieldPath);
                               }
                             }}
                           />
-                          <FormErrorMessage>{errors.tenants?.[0]?.odss?.[odsIndex]?.allowedEdOrgs?.message}</FormErrorMessage>
+                          <FormErrorMessage>
+                            {errors.tenants?.[0]?.odss?.[odsIndex]?.allowedEdOrgs?.message}
+                          </FormErrorMessage>
                         </FormControl>
                       </Td>
                       <Td>
@@ -513,11 +600,17 @@ export const EditTenantManagementSection = ({
                           variant="ghost"
                           onClick={() => {
                             const currentTenants = getValues('tenants') || [];
-                            setValue('tenants', currentTenants.map((tenant, i) =>
-                              i === 0
-                                ? { ...tenant, odss: (tenant.odss ?? []).filter((_, j) => j !== odsIndex) }
-                                : tenant
-                            ));
+                            setValue(
+                              'tenants',
+                              currentTenants.map((tenant, i) =>
+                                i === 0
+                                  ? {
+                                      ...tenant,
+                                      odss: (tenant.odss ?? []).filter((_, j) => j !== odsIndex),
+                                    }
+                                  : tenant,
+                              ),
+                            );
                             clearErrors('tenants.0.odss');
                           }}
                         >

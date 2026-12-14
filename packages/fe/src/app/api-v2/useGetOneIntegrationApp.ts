@@ -25,7 +25,7 @@ export function useGetOneIntegrationApp({ queryArgs, queryKey, ...rest }: Props)
     ],
     queryFn: async () => {
       const response = await apiClient.get(
-        `teams/${teamId}/integration-providers/${integrationProviderId}/integration-apps/${integrationAppId}`
+        `teams/${teamId}/integration-providers/${integrationProviderId}/integration-apps/${integrationAppId}`,
       );
       return response;
     },

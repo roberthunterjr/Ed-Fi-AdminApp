@@ -19,11 +19,11 @@ export const useRoleActions = (role: GetRoleDto | undefined): ActionsType => {
   const canView = useAuthorize(teamRoleAuthConfig(role?.id, Number(params.asId), 'team.role:read'));
 
   const canEdit = useAuthorize(
-    teamRoleAuthConfig(role?.id, Number(params.asId), 'team.role:update')
+    teamRoleAuthConfig(role?.id, Number(params.asId), 'team.role:update'),
   );
 
   const canDelete = useAuthorize(
-    teamRoleAuthConfig(role?.id, Number(params.asId), 'team.role:delete')
+    teamRoleAuthConfig(role?.id, Number(params.asId), 'team.role:delete'),
   );
 
   return role === undefined
@@ -65,7 +65,7 @@ export const useRoleActions = (role: GetRoleDto | undefined): ActionsType => {
                     {
                       ...mutationErrCallback({ popGlobalBanner: popBanner }),
                       onSuccess: () => navigate(`/roles`),
-                    }
+                    },
                   ),
                 confirm: true,
               },

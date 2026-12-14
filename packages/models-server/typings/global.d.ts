@@ -8,10 +8,12 @@ declare global {
     }
   }
 
-  var DB_SECRETS_ENCRYPTION: {
-    KEY: string;
-    IV: string;
-  } | undefined;
+  var DB_SECRETS_ENCRYPTION:
+    | {
+        KEY: string;
+        IV: string;
+      }
+    | undefined;
 }
 
 export {};

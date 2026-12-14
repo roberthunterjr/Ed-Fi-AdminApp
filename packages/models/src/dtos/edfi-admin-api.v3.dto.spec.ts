@@ -116,7 +116,10 @@ describe('edfi-admin-api.v3.dto', () => {
           parentClaimName: null,
           actions: [{ name: 'Create', enabled: true }],
           _defaultAuthorizationStrategies: [
-            { actionName: 'Create', authorizationStrategies: [{ authStrategyName: 'NamespaceBased' }] },
+            {
+              actionName: 'Create',
+              authorizationStrategies: [{ authStrategyName: 'NamespaceBased' }],
+            },
           ],
           authorizationStrategyOverrides: [],
         },
@@ -127,7 +130,10 @@ describe('edfi-admin-api.v3.dto', () => {
           actions: [{ name: 'Read', enabled: true }],
           _defaultAuthorizationStrategies: [],
           authorizationStrategyOverrides: [
-            { actionName: 'Read', authorizationStrategies: [{ authStrategyName: 'NoFurtherAuthorizationRequired' }] },
+            {
+              actionName: 'Read',
+              authorizationStrategies: [{ authStrategyName: 'NoFurtherAuthorizationRequired' }],
+            },
           ],
         },
       ],
@@ -137,17 +143,20 @@ describe('edfi-admin-api.v3.dto', () => {
     expect(result).toBeInstanceOf(GetClaimsetSingleDtoV3);
     expect(result.resourceClaims).toHaveLength(2);
     expect(result.resourceClaims[0].claimName).toBe(
-      'http://ed-fi.org/ods/identity/claims/domains/managedDescriptors'
+      'http://ed-fi.org/ods/identity/claims/domains/managedDescriptors',
     );
     expect(result.resourceClaims[1].parentClaimName).toBe(
-      'http://ed-fi.org/ods/identity/claims/domains/managedDescriptors'
+      'http://ed-fi.org/ods/identity/claims/domains/managedDescriptors',
     );
-    expect(result.resourceClaims[1].authorizationStrategyOverrides[0].authorizationStrategies[0].authStrategyName).toBe(
-      'NoFurtherAuthorizationRequired'
-    );
+    expect(
+      result.resourceClaims[1].authorizationStrategyOverrides[0].authorizationStrategies[0]
+        .authStrategyName,
+    ).toBe('NoFurtherAuthorizationRequired');
     // Fields removed in V3 must not survive serialization onto the instance.
     expect((result.resourceClaims[0] as unknown as { id?: unknown }).id).toBeUndefined();
-    expect((result.resourceClaims[0] as unknown as { children?: unknown }).children).toBeUndefined();
+    expect(
+      (result.resourceClaims[0] as unknown as { children?: unknown }).children,
+    ).toBeUndefined();
   });
 });
 
@@ -213,8 +222,7 @@ describe('V3 claim set name validation', () => {
   const namesOf = async (dto: object) => (await validate(dto)).map((e) => e.property);
 
   describe('CopyClaimsetDtoV3', () => {
-    const make = (name: string) =>
-      Object.assign(new CopyClaimsetDtoV3(), { originalId: 1, name });
+    const make = (name: string) => Object.assign(new CopyClaimsetDtoV3(), { originalId: 1, name });
 
     it('rejects a name containing an inner space', async () => {
       expect(await namesOf(make('AB Connect'))).toContain('name');
@@ -292,21 +300,31 @@ describe('V3 claim set name validation', () => {
 describe('ApiClient form DTOs V3 (shape preserved after extracting the base)', () => {
   it('PostApiClientFormDtoV3 validates all four fields', async () => {
     const errs = await validate(new PostApiClientFormDtoV3());
-    expect(errs.map((e) => e.property).sort()).toEqual(
-      ['applicationId', 'dataStoreId', 'isApproved', 'name']
-    );
+    expect(errs.map((e) => e.property).sort()).toEqual([
+      'applicationId',
+      'dataStoreId',
+      'isApproved',
+      'name',
+    ]);
   });
 
   it('PutApiClientFormDtoV3 validates all five fields, including id', async () => {
     const errs = await validate(new PutApiClientFormDtoV3());
-    expect(errs.map((e) => e.property).sort()).toEqual(
-      ['applicationId', 'dataStoreId', 'id', 'isApproved', 'name']
-    );
+    expect(errs.map((e) => e.property).sort()).toEqual([
+      'applicationId',
+      'dataStoreId',
+      'id',
+      'isApproved',
+      'name',
+    ]);
   });
 
   it('keeps the name length rule from the base', async () => {
     const dto = Object.assign(new PostApiClientFormDtoV3(), {
-      name: 'ab', isApproved: true, applicationId: 1, dataStoreId: 1,
+      name: 'ab',
+      isApproved: true,
+      applicationId: 1,
+      dataStoreId: 1,
     });
     expect((await validate(dto)).map((e) => e.property)).toContain('name');
   });

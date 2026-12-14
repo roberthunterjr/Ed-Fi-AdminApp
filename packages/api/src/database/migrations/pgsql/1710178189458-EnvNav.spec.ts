@@ -35,10 +35,10 @@ describe('EnvNav1710178189458 legacy branch', () => {
       await new EnvNav1710178189458().up(queryRunner);
 
       const calls: string[] = (queryRunner.query as jest.Mock).mock.calls.map(
-        (c: unknown[]) => c[0] as string
+        (c: unknown[]) => c[0] as string,
       );
       const matViewCall = calls.find(
-        (sql) => sql.includes('CREATE MATERIALIZED VIEW') && sql.includes('sb_sync_queue')
+        (sql) => sql.includes('CREATE MATERIALIZED VIEW') && sql.includes('sb_sync_queue'),
       );
       expect(matViewCall).toBeDefined();
       expect(matViewCall).toContain('from pgboss.archive');
@@ -55,10 +55,10 @@ describe('EnvNav1710178189458 legacy branch', () => {
       await new EnvNav1710178189458().up(queryRunner);
 
       const calls: string[] = (queryRunner.query as jest.Mock).mock.calls.map(
-        (c: unknown[]) => c[0] as string
+        (c: unknown[]) => c[0] as string,
       );
       const matViewCall = calls.find(
-        (sql) => sql.includes('CREATE MATERIALIZED VIEW') && sql.includes('sb_sync_queue')
+        (sql) => sql.includes('CREATE MATERIALIZED VIEW') && sql.includes('sb_sync_queue'),
       );
       expect(matViewCall).toBeDefined();
       expect(matViewCall).not.toContain('from pgboss.archive');
@@ -74,10 +74,10 @@ describe('EnvNav1710178189458 legacy branch', () => {
         await new EnvNav1710178189458().up(queryRunner);
 
         const calls: string[] = (queryRunner.query as jest.Mock).mock.calls.map(
-          (c: unknown[]) => c[0] as string
+          (c: unknown[]) => c[0] as string,
         );
         const envNavCall = calls.find(
-          (sql) => sql.includes('CREATE VIEW') && sql.includes('env_nav')
+          (sql) => sql.includes('CREATE VIEW') && sql.includes('env_nav'),
         );
         expect(envNavCall).toBeDefined();
         expect(envNavCall).toContain('sbEnvironmentName');
@@ -92,10 +92,10 @@ describe('EnvNav1710178189458 legacy branch', () => {
       await new EnvNav1710178189458().down(queryRunner);
 
       const calls: string[] = (queryRunner.query as jest.Mock).mock.calls.map(
-        (c: unknown[]) => c[0] as string
+        (c: unknown[]) => c[0] as string,
       );
       const matViewCall = calls.find(
-        (sql) => sql.includes('CREATE MATERIALIZED VIEW') && sql.includes('sb_sync_queue')
+        (sql) => sql.includes('CREATE MATERIALIZED VIEW') && sql.includes('sb_sync_queue'),
       );
       expect(matViewCall).toBeDefined();
       expect(matViewCall).toContain('from pgboss.archive');
@@ -112,10 +112,10 @@ describe('EnvNav1710178189458 legacy branch', () => {
       await new EnvNav1710178189458().down(queryRunner);
 
       const calls: string[] = (queryRunner.query as jest.Mock).mock.calls.map(
-        (c: unknown[]) => c[0] as string
+        (c: unknown[]) => c[0] as string,
       );
       const matViewCall = calls.find(
-        (sql) => sql.includes('CREATE MATERIALIZED VIEW') && sql.includes('sb_sync_queue')
+        (sql) => sql.includes('CREATE MATERIALIZED VIEW') && sql.includes('sb_sync_queue'),
       );
       expect(matViewCall).toBeDefined();
       expect(matViewCall).not.toContain('from pgboss.archive');

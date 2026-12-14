@@ -4,6 +4,5 @@
 // See the LICENSE and NOTICES files in the project root for more information.
 
 export const routes = {
-  home: '/adminapp'
-
-}
+  home: '/adminapp',
+};

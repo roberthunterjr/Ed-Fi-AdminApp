@@ -17,9 +17,7 @@
         "{{BASE_URL}}/adminapp-api/api/auth/callback/1",
         "{{BASE_URL}}/adminapp-api/api/auth/post-logout"
       ],
-      "webOrigins": [
-        "{{BASE_URL}}"
-      ],
+      "webOrigins": ["{{BASE_URL}}"],
       "protocol": "openid-connect"
     },
     {
@@ -38,9 +36,7 @@
         "{{BASE_URL_DEV}}/api/auth/callback/2",
         "{{BASE_URL_DEV}}/api/auth/post-logout"
       ],
-      "webOrigins": [
-        "{{BASE_URL_DEV}}"
-      ],
+      "webOrigins": ["{{BASE_URL_DEV}}"],
       "protocol": "openid-connect"
     }
   ]

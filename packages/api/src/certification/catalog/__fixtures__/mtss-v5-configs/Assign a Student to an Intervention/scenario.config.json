@@ -1,0 +1,19 @@
+{
+  "$schema": "../../../../schemas/scenario-config.schema.json",
+  "version": 1,
+  "needs": [
+    {
+      "scenario": "Publish and Maintain Intervention Definitions",
+      "vars": ["firstInterventionEducationOrganizationId", "firstInterventionIdentificationCode"]
+    }
+  ],
+  "provides": [
+    "firstStudentInterventionAssociationUniqueId",
+    "firstStudentInterventionAssociationStudentUniqueId",
+    "firstStudentInterventionAssociationDosage",
+    "firstStudentInterventionAssociationCohortKey",
+    "firstStudentInterventionAssociationDiagnosticStatement",
+    "secondStudentInterventionAssociationUniqueId",
+    "secondStudentInterventionAssociationStudentUniqueId"
+  ]
+}

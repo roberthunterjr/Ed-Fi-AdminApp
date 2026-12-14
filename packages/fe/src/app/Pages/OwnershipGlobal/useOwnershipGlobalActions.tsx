@@ -7,7 +7,7 @@ import { useAuthorize } from '../../helpers';
 import { mutationErrCallback } from '../../helpers/mutationErrCallback';
 
 export const useOwnershipGlobalActions = (
-  ownership: GetOwnershipDto | GetOwnershipViewDto | undefined
+  ownership: GetOwnershipDto | GetOwnershipViewDto | undefined,
 ): ActionsType => {
   const popBanner = usePopBanner();
   const navigate = useNavigate();
@@ -20,7 +20,7 @@ export const useOwnershipGlobalActions = (
       subject: {
         id: ownership.id,
       },
-    }
+    },
   );
 
   const canEdit = useAuthorize(
@@ -29,7 +29,7 @@ export const useOwnershipGlobalActions = (
       subject: {
         id: ownership.id,
       },
-    }
+    },
   );
 
   const canDelete = useAuthorize(
@@ -38,7 +38,7 @@ export const useOwnershipGlobalActions = (
       subject: {
         id: ownership.id,
       },
-    }
+    },
   );
 
   return ownership === undefined
@@ -80,7 +80,7 @@ export const useOwnershipGlobalActions = (
                     {
                       ...mutationErrCallback({ popGlobalBanner: popBanner }),
                       onSuccess: () => navigate(`/ownerships`),
-                    }
+                    },
                   ),
                 confirm: true,
               },

@@ -21,7 +21,7 @@
 export function applyDtoUpdates<TEntity, TDto extends object>(
   entity: TEntity,
   dto: TDto,
-  allowedFields: (keyof TDto)[]
+  allowedFields: (keyof TDto)[],
 ): TEntity {
   for (const field of allowedFields) {
     if (Object.prototype.hasOwnProperty.call(dto, field)) {

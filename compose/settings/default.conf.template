@@ -28,7 +28,7 @@ server {
     # AdminApp Frontend - use variable to resolve at request time
     location /adminapp/ {
         resolver 127.0.0.11 valid=30s;
-        set $adminapp_fe host.docker.internal:32430;
+        set $adminapp_fe ${ADMINAPP_FE_UPSTREAM};
 
         # Strip /adminapp prefix and proxy to the container
         rewrite ^/adminapp/(.*)$ /$1 break;
@@ -61,9 +61,31 @@ server {
           return 301 https://$host/api/auth/login/1?$query_string;
     }
 
-    # AdminApp API - trailing slash on proxy_pass strips /adminapp-api/ prefix automatically
+    # Preserve readiness JSON, including 503, for both Admin App API URL prefixes.
+    location ~ ^/(adminapp-api/)?api/healthcheck/?$ {
+        resolver 127.0.0.11 valid=30s;
+        set $adminapp_api ${ADMINAPP_API_UPSTREAM};
+        proxy_pass http://$adminapp_api/api/healthcheck$is_args$args;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port ${EXTERNAL_PORT};
+        proxy_redirect off;
+        proxy_intercept_errors off;
+        error_page 502 504 = @adminapp_api_unavailable;
+    }
+
+    # AdminApp API - use variable to resolve at request time
     location /adminapp-api/ {
-        proxy_pass http://host.docker.internal:3333/;
+        resolver 127.0.0.11 valid=30s;
+        set $adminapp_api ${ADMINAPP_API_UPSTREAM};
+
+        # Remove /adminapp-api prefix, everything else passes through
+        rewrite ^/adminapp-api/(.*)$ /$1 break;
+        proxy_pass http://$adminapp_api;
 
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -81,7 +103,9 @@ server {
 
     # Handle /adminapp-api without trailing slash - redirect to API root
     location = /adminapp-api {
-        proxy_pass http://host.docker.internal:3333/api;
+        resolver 127.0.0.11 valid=30s;
+        set $adminapp_api ${ADMINAPP_API_UPSTREAM};
+        proxy_pass http://$adminapp_api/api;
 
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -96,7 +120,7 @@ server {
     # Handle hardcoded /api/ calls from React app
     location /api/ {
         resolver 127.0.0.11 valid=30s;
-        set $adminapp_api host.docker.internal:3333;
+        set $adminapp_api ${ADMINAPP_API_UPSTREAM};
 
         # Proxy directly to the API container
         proxy_pass http://$adminapp_api;
@@ -229,7 +253,7 @@ server {
 
     # Supporting Services
     location /auth {
-        proxy_pass http://host.docker.internal:32251;
+        proxy_pass http://${KEYCLOAK_UPSTREAM};
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;

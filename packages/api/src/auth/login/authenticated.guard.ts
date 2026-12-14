@@ -16,21 +16,21 @@ import { User } from '@edanalytics/models-server';
 
 type AccessTokenPayload = JWTPayload & {
   aud: string | string[];
-  azp?: string;            // Keycloak/Auth0/Entra v2: authorized party (client id)
-  appid?: string;          // Entra v1.0 access tokens: client app id
+  azp?: string; // Keycloak/Auth0/Entra v2: authorized party (client id)
+  appid?: string; // Entra v1.0 access tokens: client app id
   gty?: string;
-  scope?: string;          // Keycloak / Auth0 (space-delimited)
-  roles?: string[];        // Entra app-only (client_credentials)
+  scope?: string; // Keycloak / Auth0 (space-delimited)
+  roles?: string[]; // Entra app-only (client_credentials)
   preferred_username?: string;
-  client_id?: string;      // Keycloak (via mapper) / Auth0
+  client_id?: string; // Keycloak (via mapper) / Auth0
 };
 
 @Injectable()
 export class AuthenticatedGuard implements CanActivate {
   constructor(
     private reflector: Reflector,
-    @Inject(AuthService) private readonly authService: AuthService
-  ) { }
+    @Inject(AuthService) private readonly authService: AuthService,
+  ) {}
   async canActivate(context: ExecutionContext) {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
@@ -62,9 +62,9 @@ export class AuthenticatedGuard implements CanActivate {
             {
               statusCode: HttpStatus.UNAUTHORIZED,
               message: 'Session invalid - user no longer active',
-              error: 'Unauthorized'
+              error: 'Unauthorized',
             },
-            HttpStatus.UNAUTHORIZED
+            HttpStatus.UNAUTHORIZED,
           );
         }
 
@@ -94,9 +94,9 @@ export class AuthenticatedGuard implements CanActivate {
           {
             statusCode: HttpStatus.UNAUTHORIZED,
             message: 'Authentication failed',
-            error: 'Unauthorized'
+            error: 'Unauthorized',
           },
-          HttpStatus.UNAUTHORIZED
+          HttpStatus.UNAUTHORIZED,
         );
       }
     } else {
@@ -114,9 +114,9 @@ export class AuthenticatedGuard implements CanActivate {
           {
             statusCode: HttpStatus.UNAUTHORIZED,
             message: verifyResult.message || 'Unauthorized',
-            error: 'Unauthorized'
+            error: 'Unauthorized',
           },
-          HttpStatus.UNAUTHORIZED
+          HttpStatus.UNAUTHORIZED,
         );
       }
 

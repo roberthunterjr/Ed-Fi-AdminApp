@@ -90,7 +90,7 @@ export const useTeamActions = (team: GetTeamDto | undefined): ActionsType => {
                     {
                       ...mutationErrCallback({ popGlobalBanner: popBanner }),
                       onSuccess: () => navigate(`/teams`),
-                    }
+                    },
                   ),
                 confirm: true,
               },

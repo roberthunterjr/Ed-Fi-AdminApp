@@ -20,7 +20,7 @@ export class V3AdminApiVersionStrategy extends V2AdminApiVersionStrategy {
     queueRepository: Repository<SbSyncQueue>,
     @InjectRepository(SbEnvironment)
     sbEnvironmentsRepository: Repository<SbEnvironment>,
-    private readonly adminApiServiceV3: AdminApiServiceV3
+    private readonly adminApiServiceV3: AdminApiServiceV3,
   ) {
     // Keep the same constructor parameter order/positions as V2AdminApiVersionStrategy
     // (decorated params first, admin-api-service param last) so Nest's inherited
@@ -34,7 +34,11 @@ export class V3AdminApiVersionStrategy extends V2AdminApiVersionStrategy {
     return this.adminApiServiceV3;
   }
 
-  buildConfigPublic({ createSbEnvironmentDto, odsApiMetaResponse, tenantMode }: BuildConfigPublicInput) {
+  buildConfigPublic({
+    createSbEnvironmentDto,
+    odsApiMetaResponse,
+    tenantMode,
+  }: BuildConfigPublicInput) {
     return {
       startingBlocks: createSbEnvironmentDto.startingBlocks,
       odsApiMeta: odsApiMetaResponse,

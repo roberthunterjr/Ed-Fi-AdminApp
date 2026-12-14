@@ -10,7 +10,7 @@ export class OdsMgmtServiceV2 extends BaseMgmtServiceV2 {
     sbEnvironment: SbEnvironment,
     edfiTenant: Pick<EdfiTenant, 'name'>,
     name: string,
-    templateName: string
+    templateName: string,
   ) {
     const result = await this.executeMgmtFunction<string>(sbEnvironment, {
       Action: 'Add',

@@ -33,7 +33,7 @@ export const ClaimsetsPageContent = ({
     queries.getAll({
       teamId,
       edfiTenant,
-    }) as UseQueryOptions<Record<string | number, ClaimsetEntity>>
+    }) as UseQueryOptions<Record<string | number, ClaimsetEntity>>,
   );
 
   return (

@@ -14,7 +14,7 @@ import { mutationErrCallback } from '../../helpers/mutationErrCallback';
 import { useSearchParamsObject } from '../../helpers/useSearch';
 
 export const useEdfiTenantGlobalActions = (
-  edfiTenant: GetEdfiTenantDto | undefined
+  edfiTenant: GetEdfiTenantDto | undefined,
 ): ActionsType => {
   const { sbEnvironment } = useSbEnvironmentNavContext();
   const deleteEdfiTenant = edfiTenantQueriesGlobal.delete({
@@ -36,19 +36,19 @@ export const useEdfiTenantGlobalActions = (
 
   const canGrantOwnership = useAuthorize(globalOwnershipAuthConfig('ownership:create'));
   const canView = useAuthorize(
-    globalEdfiTenantAuthConfig(edfiTenant?.id, 'sb-environment.edfi-tenant:read')
+    globalEdfiTenantAuthConfig(edfiTenant?.id, 'sb-environment.edfi-tenant:read'),
   );
   const canDelete = useAuthorize(
-    globalEdfiTenantAuthConfig(edfiTenant?.id, 'sb-environment.edfi-tenant:delete')
+    globalEdfiTenantAuthConfig(edfiTenant?.id, 'sb-environment.edfi-tenant:delete'),
   );
   const canCheckConnection = useAuthorize(
-    globalEdfiTenantAuthConfig(edfiTenant?.id, 'sb-environment.edfi-tenant:read')
+    globalEdfiTenantAuthConfig(edfiTenant?.id, 'sb-environment.edfi-tenant:read'),
   );
   const canRefreshResources = useAuthorize(
-    globalEdfiTenantAuthConfig(edfiTenant?.id, 'sb-environment.edfi-tenant:refresh-resources')
+    globalEdfiTenantAuthConfig(edfiTenant?.id, 'sb-environment.edfi-tenant:refresh-resources'),
   );
   const canUpdate = useAuthorize(
-    globalEdfiTenantAuthConfig(edfiTenant?.id, 'sb-environment.edfi-tenant:update')
+    globalEdfiTenantAuthConfig(edfiTenant?.id, 'sb-environment.edfi-tenant:update'),
   );
 
   const edit = 'edit' in searchParams ? searchParams.edit : undefined;
@@ -72,7 +72,7 @@ export const useEdfiTenantGlobalActions = (
             to: `/ownerships/create?sbEnvironmentId=${edfiTenant.sbEnvironmentId}&edfiTenantId=${edfiTenant.id}&type=${OWNERSHIP_RESOURCE_TYPE.edfiTenant}`,
             onClick: () =>
               navigate(
-                `/ownerships/create?sbEnvironmentId=${edfiTenant.sbEnvironmentId}&edfiTenantId=${edfiTenant.id}&type=${OWNERSHIP_RESOURCE_TYPE.edfiTenant}`
+                `/ownerships/create?sbEnvironmentId=${edfiTenant.sbEnvironmentId}&edfiTenantId=${edfiTenant.id}&type=${OWNERSHIP_RESOURCE_TYPE.edfiTenant}`,
               ),
           },
         }
@@ -86,7 +86,7 @@ export const useEdfiTenantGlobalActions = (
             to: `/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}`,
             onClick: () =>
               navigate(
-                `/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}`
+                `/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}`,
               ),
           },
         }
@@ -106,7 +106,7 @@ export const useEdfiTenantGlobalActions = (
                   ...mutationErrCallback({ popGlobalBanner: popBanner }),
                   onSuccess: () =>
                     navigate(`/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants`),
-                }
+                },
               ),
             confirm: true,
           },
@@ -123,7 +123,7 @@ export const useEdfiTenantGlobalActions = (
             to: `/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}?edit=admin-api`,
             onClick: () =>
               navigate(
-                `/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}?edit=admin-api`
+                `/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}?edit=admin-api`,
               ),
           },
         }
@@ -142,7 +142,7 @@ export const useEdfiTenantGlobalActions = (
                 {
                   ...mutationErrCallback({ popGlobalBanner: popBanner }),
                   onSuccess: (res) => popBanner(res),
-                }
+                },
               );
             },
           },
@@ -161,7 +161,7 @@ export const useEdfiTenantGlobalActions = (
                 {
                   ...mutationErrCallback({ popGlobalBanner: popBanner }),
                   onSuccess: (res) => popBanner(res),
-                }
+                },
               );
             },
           },
@@ -185,7 +185,7 @@ export const useEdfiTenantGlobalActions = (
                       syncQueue: result,
                     });
                   },
-                }
+                },
               );
             },
           },

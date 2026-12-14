@@ -77,7 +77,7 @@ export class PgBossInstance extends PgBoss implements OnApplicationShutdown {
               logOnce(
                 key,
                 'Database connection refused. Stopping PgBoss to prevent repeated error spam.',
-                { code, queue }
+                { code, queue },
               );
               try {
                 await boss.stop({ graceful: false });
@@ -115,7 +115,7 @@ export class PgBossInstance extends PgBoss implements OnApplicationShutdown {
                 logOnce(
                   'start:ECONNREFUSED',
                   'PgBoss start refused connection. Retrying briefly…',
-                  { attempt, maxAttempts }
+                  { attempt, maxAttempts },
                 );
               }
               if (attempt === maxAttempts) {

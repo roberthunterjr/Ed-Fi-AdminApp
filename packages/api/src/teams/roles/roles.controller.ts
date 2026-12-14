@@ -13,8 +13,10 @@ import {
 import { ReqUser } from '../../auth/helpers/user.decorator';
 import { RolesService } from './roles.service';
 import { ApiTags } from '@nestjs/swagger';
+import { AuditDelete } from '../../audit/audit-delete.decorator';
 import { Role, addUserCreating, addUserModifying } from '@edanalytics/models-server';
 import { Authorize } from '../../auth/authorization';
+import { insufficientPrivilegesException } from '../../auth/authorization/privilege-grant-guard.service';
 import { CustomHttpException } from '../../utils';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -25,7 +27,7 @@ export class RolesController {
   constructor(
     private readonly roleService: RolesService,
     @InjectRepository(Role)
-    private rolesRepository: Repository<Role>
+    private rolesRepository: Repository<Role>,
   ) {}
 
   @Post()
@@ -39,10 +41,13 @@ export class RolesController {
   async create(
     @Body() createRoleDto: PostRoleDto,
     @ReqUser() session: GetSessionDataDto,
-    @Param('teamId', new ParseIntPipe()) teamId: number
+    @Param('teamId', new ParseIntPipe()) teamId: number,
   ) {
     return toGetRoleDto(
-      await this.roleService.create(addUserCreating({ ...createRoleDto, teamId }, session))
+      await this.roleService.create(
+        addUserCreating({ ...createRoleDto, teamId }, session),
+        session.id,
+      ),
     );
   }
 
@@ -68,7 +73,7 @@ export class RolesController {
   })
   async findOne(
     @Param('roleId', new ParseIntPipe()) roleId: number,
-    @Param('teamId', new ParseIntPipe()) teamId: number
+    @Param('teamId', new ParseIntPipe()) teamId: number,
   ) {
     return toGetRoleDto(await this.roleService.findOne(teamId, +roleId));
   }
@@ -85,12 +90,13 @@ export class RolesController {
     @Param('roleId', new ParseIntPipe()) roleId: number,
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @Body() updateRoleDto: PutRoleDto,
-    @ReqUser() session: GetSessionDataDto
+    @ReqUser() session: GetSessionDataDto,
   ) {
     const result = await this.roleService.update(
       teamId,
       roleId,
-      addUserModifying({ ...updateRoleDto, teamId }, session)
+      addUserModifying({ ...updateRoleDto, teamId }, session),
+      session.id,
     );
     if (result.status === 'SUCCESS') {
       return toGetRoleDto(result.result);
@@ -101,15 +107,17 @@ export class RolesController {
             title: 'Invalid privileges',
             type: 'Error',
           },
-          400
+          400,
         );
+      } else if (result.status === 'INSUFFICIENT_PRIVILEGES') {
+        throw insufficientPrivilegesException(result.missing);
       } else if (result.status === 'NOT_FOUND') {
         throw new CustomHttpException(
           {
             title: 'Not found',
             type: 'Error',
           },
-          404
+          404,
         );
       } else if (result.status === 'PUBLIC_ROLE') {
         throw new CustomHttpException(
@@ -117,7 +125,7 @@ export class RolesController {
             title: 'Public role',
             type: 'Error',
           },
-          400
+          400,
         );
       } else if (result.status === 'NOT_TEAM_USER_ROLE') {
         throw new CustomHttpException(
@@ -125,13 +133,14 @@ export class RolesController {
             title: 'Not team user role',
             type: 'Error',
           },
-          400
+          400,
         );
       }
     }
   }
 
   @Delete(':roleId')
+  @AuditDelete(Role, 'roleId')
   @Authorize({
     privilege: 'team.role:delete',
     subject: {
@@ -141,7 +150,7 @@ export class RolesController {
   })
   async remove(
     @Param('roleId', new ParseIntPipe()) roleId: number,
-    @Param('teamId', new ParseIntPipe()) teamId: number
+    @Param('teamId', new ParseIntPipe()) teamId: number,
   ) {
     const old = await this.rolesRepository.findOneBy({ teamId: teamId, id: roleId });
     if (old === null) {

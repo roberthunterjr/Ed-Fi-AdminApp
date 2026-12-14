@@ -14,7 +14,9 @@ jest.mock('react-error-boundary', () => ({
 jest.mock('react-router', () => ({ useParams: jest.fn() }));
 jest.mock('@tanstack/react-query', () => ({ useQuery: jest.fn() }));
 jest.mock('../../helpers', () => ({ useTeamEdfiTenantNavContextLoaded: jest.fn() }));
-jest.mock('../../helpers/useSearch', () => ({ useSearchParamsObject: jest.fn(() => ({ edit: false })) }));
+jest.mock('../../helpers/useSearch', () => ({
+  useSearchParamsObject: jest.fn(() => ({ edit: false })),
+}));
 jest.mock('./EditApplication', () => ({ EditApplication: () => null }));
 jest.mock('./ViewApplication', () => ({ ViewApplication: () => null }));
 jest.mock('./useApplicationActions', () => ({ useSingleApplicationActions: jest.fn(() => ({})) }));
@@ -24,7 +26,9 @@ jest.mock('./applicationConfig', () => ({
   getDataStoreIds: jest.requireActual('./applicationEntity').getDataStoreIds,
 }));
 jest.mock('../ClaimsetV2Plus/claimsetConfig', () => ({
-  useClaimsetConfig: jest.fn(() => ({ queries: { getAll: jest.fn(() => ({ queryKey: ['claimsets'] })) } })),
+  useClaimsetConfig: jest.fn(() => ({
+    queries: { getAll: jest.fn(() => ({ queryKey: ['claimsets'] })) },
+  })),
 }));
 
 import { render } from '@testing-library/react';
@@ -61,14 +65,18 @@ describe('ApplicationPageTitle (useApplicationDetail gating)', () => {
   it('enables the V2 hook and disables the V3 builder query for a v2 tenant', () => {
     setup('v2');
     render(<ApplicationPageTitle />);
-    expect(mockUseGetOneApplication).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }));
+    expect(mockUseGetOneApplication).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: true }),
+    );
     expect(mockUseQuery).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }));
   });
 
   it('disables the V2 hook and enables the V3 builder query for a v3 tenant', () => {
     setup('v3');
     render(<ApplicationPageTitle />);
-    expect(mockUseGetOneApplication).toHaveBeenCalledWith(expect.objectContaining({ enabled: false }));
+    expect(mockUseGetOneApplication).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: false }),
+    );
     expect(mockUseQuery).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }));
   });
 });

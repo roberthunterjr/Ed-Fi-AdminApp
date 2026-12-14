@@ -13,6 +13,7 @@ import {
 } from '../helpers';
 import { getEntityFromQuery } from '../helpers/getEntityFromQuery';
 import { CreateOds } from '../Pages/Ods/CreateOdsPage';
+import { OdsManageJobPage } from '../Pages/Ods/OdsManageJobPage';
 
 const OdsBreadcrumb = withLoader(() => {
   const params = useParams() as { odsId: string };
@@ -22,7 +23,7 @@ const OdsBreadcrumb = withLoader(() => {
       id: params.odsId,
       teamId,
       edfiTenant,
-    })
+    }),
   );
   return <>{ods.data?.displayName ?? params.odsId}</>;
 });
@@ -38,6 +39,15 @@ export const odsCreateRoute: RouteObject = {
   path: '/as/:asId/sb-environments/:sbEnvironmentId/edfi-tenants/:edfiTenantId/odss/create',
   element: <CreateOds />,
   handle: { crumb: CreateOdsCrumb },
+};
+const OdsManageJobCrumb = withLoader(() => {
+  const terminology = useOdsTerminology();
+  return <>{`${terminology.singular} job`}</>;
+});
+export const odsManageJobRoute: RouteObject = {
+  path: '/as/:asId/sb-environments/:sbEnvironmentId/edfi-tenants/:edfiTenantId/odss/jobs/:operation/:jobId',
+  element: <OdsManageJobPage />,
+  handle: { crumb: OdsManageJobCrumb },
 };
 export const odsIndexRoute: RouteObject = {
   path: '/as/:asId/sb-environments/:sbEnvironmentId/edfi-tenants/:edfiTenantId/odss/:odsId/',
@@ -75,7 +85,11 @@ export const OdsLink = (props: {
       </RouterLink>
     </Link>
   ) : typeof props.id === 'number' ? (
-    <Text title={`${terminology.singular} may have been deleted, or you lack access.`} as="i" color="gray.500">
+    <Text
+      title={`${terminology.singular} may have been deleted, or you lack access.`}
+      as="i"
+      color="gray.500"
+    >
       can't find &#8220;{props.id}&#8221;
     </Text>
   ) : null;

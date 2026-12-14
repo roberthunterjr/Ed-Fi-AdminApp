@@ -21,7 +21,7 @@ const _isDeepTrue = (
   p: string,
   children: PrivilegeNest,
   value: Set<PrivilegeCode>,
-  acc: boolean | null | undefined
+  acc: boolean | null | undefined,
 ) => {
   if (privilegeCodesSet.has(p as PrivilegeCode)) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

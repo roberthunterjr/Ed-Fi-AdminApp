@@ -21,7 +21,7 @@ import { IS_PUBLIC_KEY } from './public.decorator';
 export class AuthorizedGuard implements CanActivate {
   constructor(
     private reflector: Reflector,
-    @Inject(AuthService) private readonly authService: AuthService
+    @Inject(AuthService) private readonly authService: AuthService,
   ) {}
   async canActivate(context: ExecutionContext) {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
@@ -72,7 +72,7 @@ export class AuthorizedGuard implements CanActivate {
               const value = request.params[subjectTemplate.sbEnvironmentId];
               if (value === undefined) {
                 throw new Error(
-                  'Attempting to authorize by sbEnvironment but no sbEnvironmentId found in request.'
+                  'Attempting to authorize by sbEnvironment but no sbEnvironmentId found in request.',
                 );
               }
               subjectSbEnvironment = {
@@ -85,7 +85,7 @@ export class AuthorizedGuard implements CanActivate {
               const value = request.params[subjectTemplate.edfiTenantId];
               if (value === undefined) {
                 throw new Error(
-                  'Attempting to authorize by edfiTenant but no edfiTenantId found in request.'
+                  'Attempting to authorize by edfiTenant but no edfiTenantId found in request.',
                 );
               }
               subjectEdfiTenant = {

@@ -11,10 +11,8 @@ import { FeAuthCache, authCachArraysToSets, usePrivilegeCache } from '../api';
 
 export type AuthorizeConfig<
   PrivilegeType extends
-    | BasePrivilege
-    | TeamBasePrivilege
-    | TeamEdfiTenantPrivilege
-    | TeamSbEnvironmentPrivilege = PrivilegeCode
+    BasePrivilege | TeamBasePrivilege | TeamEdfiTenantPrivilege | TeamSbEnvironmentPrivilege =
+    PrivilegeCode,
 > = {
   privilege: PrivilegeType;
   subject: (PrivilegeType extends BasePrivilege ? object : { teamId: number }) &
@@ -27,23 +25,19 @@ export type AuthorizeConfig<
 export type AuthorizeParameters<PrivilegeType extends PrivilegeCode, ValueType> = {
   value: ValueType;
   config:
-    | undefined
-    | AuthorizeConfig<PrivilegeType>
-    | (AuthorizeConfig<PrivilegeType> | undefined)[];
+    undefined | AuthorizeConfig<PrivilegeType> | (AuthorizeConfig<PrivilegeType> | undefined)[];
 };
 
 export const authorize = <PrivilegeType extends PrivilegeCode>(props: {
   queryClient: QueryClient;
   config:
-    | undefined
-    | AuthorizeConfig<PrivilegeType>
-    | (AuthorizeConfig<PrivilegeType> | undefined)[];
+    undefined | AuthorizeConfig<PrivilegeType> | (AuthorizeConfig<PrivilegeType> | undefined)[];
 }) => {
   const configArray = Array.isArray(props.config)
     ? (props.config.filter((c) => c !== undefined) as AuthorizeConfig<PrivilegeType>[])
     : props.config === undefined
-    ? []
-    : [props.config];
+      ? []
+      : [props.config];
   let isAuthorized =
     props.config !== undefined && (!Array.isArray(props.config) || props.config.length > 0);
   configArray.forEach((config, _i) => {
@@ -53,7 +47,7 @@ export const authorize = <PrivilegeType extends PrivilegeCode>(props: {
         sbEnvironmentId:
           'sbEnvironmentId' in config.subject ? config.subject.sbEnvironmentId : undefined,
         edfiTenantId: 'edfiTenantId' in config.subject ? config.subject.edfiTenantId : undefined,
-      })
+      }),
     );
     /**
     This query data gets stored in its native format which allows react-query's diffing to work
@@ -88,15 +82,13 @@ export type AuthorizeComponentProps<PrivilegeType extends PrivilegeCode> = {
 
 export const usePrivilegeCacheForConfig = <PrivilegeType extends PrivilegeCode>(
   config:
-    | undefined
-    | AuthorizeConfig<PrivilegeType>
-    | (AuthorizeConfig<PrivilegeType> | undefined)[]
+    undefined | AuthorizeConfig<PrivilegeType> | (AuthorizeConfig<PrivilegeType> | undefined)[],
 ) => {
   const configArray = Array.isArray(config)
     ? (config.filter((c) => c !== undefined) as AuthorizeConfig<PrivilegeType>[])
     : config === undefined
-    ? []
-    : [config];
+      ? []
+      : [config];
   return usePrivilegeCache(
     configArray.map((config) => ({
       privilege: config.privilege,
@@ -104,15 +96,13 @@ export const usePrivilegeCacheForConfig = <PrivilegeType extends PrivilegeCode>(
       edfiTenantId: 'edfiTenantId' in config.subject ? config.subject.edfiTenantId : undefined,
       sbEnvironmentId:
         'sbEnvironmentId' in config.subject ? config.subject.sbEnvironmentId : undefined,
-    }))
+    })),
   );
 };
 
 export const useAuthorize = <PrivilegeType extends PrivilegeCode>(
   config:
-    | undefined
-    | AuthorizeConfig<PrivilegeType>
-    | (AuthorizeConfig<PrivilegeType> | undefined)[]
+    undefined | AuthorizeConfig<PrivilegeType> | (AuthorizeConfig<PrivilegeType> | undefined)[],
 ) => {
   const queryClient = useQueryClient();
   usePrivilegeCacheForConfig(config);
@@ -120,7 +110,7 @@ export const useAuthorize = <PrivilegeType extends PrivilegeCode>(
 };
 
 export const AuthorizeComponent = <PrivilegeType extends PrivilegeCode>(
-  props: AuthorizeComponentProps<PrivilegeType>
+  props: AuthorizeComponentProps<PrivilegeType>,
 ) => {
   usePrivilegeCacheForConfig(props.config);
   const queryClient = useQueryClient();
@@ -135,7 +125,11 @@ export const AuthorizeComponent = <PrivilegeType extends PrivilegeCode>(
 export function authCacheKey(
   config:
     | { teamId?: number | string }
-    | { teamId: number | string; edfiTenantId?: number | string; sbEnvironmentId?: number | string }
+    | {
+        teamId: number | string;
+        edfiTenantId?: number | string;
+        sbEnvironmentId?: number | string;
+      },
 ) {
   return [
     'auth-cache',

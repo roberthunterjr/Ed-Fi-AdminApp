@@ -155,7 +155,7 @@ export class AdminApiServiceV1 {
 
   async selfRegisterAdminApi(
     /** Base URL, no `/connect/register` */
-    url: string
+    url: string,
   ) {
     const ClientId = crypto.randomBytes(12).toString('hex');
     const ClientSecret = crypto.randomBytes(36).toString('hex');
@@ -166,60 +166,58 @@ export class AdminApiServiceV1 {
       DisplayName,
     };
 
-    return (
-      axios
-        .post(`${url.replace(/\/$/, '')}/connect/register`, credentials, {
-          headers: { 'content-type': 'application/x-www-form-urlencoded' },
-        })
-        .then((res) => {
-          if (_.isEqual(res.data, failureBut200Response)) {
-            // This may be the failure mode when the environment does not allow self-registration. Unclear.
-            Logger.warn('Attempted to register Admin API but got 200 with failure response.');
-            return {
-              status: 'ERROR' as const,
-              message:
-                'Unspecified error registering Admin API (status code 200 but request body indicates failure).' as const,
-            };
-          }
-          return { credentials, status: 'SUCCESS' as const };
-        })
-        .catch((err: AxiosError<AdminApiErrorResponseBody>) => {
-          if (err.response?.data?.errors) {
-            Logger.warn(JSON.stringify(err.response.data.errors));
-            return {
-              status: 'ERROR' as const,
-              data: err.response.data as object,
-            };
-          } else if (err?.code === 'ENOTFOUND') {
-            Logger.warn('Attempted to register Admin API but ENOTFOUND: ' + url);
-            return {
-              status: 'ENOTFOUND' as const,
-            };
-          } else if (isAxiosError(err) && err.response?.status === 404) {
-            Logger.warn(err);
-            return {
-              status: 'NOT_FOUND' as const,
-            };
-          } else if (isAxiosError(err) && err.response?.status === 403) {
-            Logger.warn(err);
-            return {
-              status: 'SELF_REGISTRATION_NOT_ALLOWED' as const,
-            };
-          } else {
-            Logger.warn(err);
-            return {
-              status: 'ERROR' as const,
-              message: err.message,
-            };
-          }
-        })
-    );
+    return axios
+      .post(`${url.replace(/\/$/, '')}/connect/register`, credentials, {
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      })
+      .then((res) => {
+        if (_.isEqual(res.data, failureBut200Response)) {
+          // This may be the failure mode when the environment does not allow self-registration. Unclear.
+          Logger.warn('Attempted to register Admin API but got 200 with failure response.');
+          return {
+            status: 'ERROR' as const,
+            message:
+              'Unspecified error registering Admin API (status code 200 but request body indicates failure).' as const,
+          };
+        }
+        return { credentials, status: 'SUCCESS' as const };
+      })
+      .catch((err: AxiosError<AdminApiErrorResponseBody>) => {
+        if (err.response?.data?.errors) {
+          Logger.warn(JSON.stringify(err.response.data.errors));
+          return {
+            status: 'ERROR' as const,
+            data: err.response.data as object,
+          };
+        } else if (err?.code === 'ENOTFOUND') {
+          Logger.warn('Attempted to register Admin API but ENOTFOUND: ' + url);
+          return {
+            status: 'ENOTFOUND' as const,
+          };
+        } else if (isAxiosError(err) && err.response?.status === 404) {
+          Logger.warn(err);
+          return {
+            status: 'NOT_FOUND' as const,
+          };
+        } else if (isAxiosError(err) && err.response?.status === 403) {
+          Logger.warn(err);
+          return {
+            status: 'SELF_REGISTRATION_NOT_ALLOWED' as const,
+          };
+        } else {
+          Logger.warn(err);
+          return {
+            status: 'ERROR' as const,
+            message: err.message,
+          };
+        }
+      });
   }
 
   private createAdminApiClient(
     adminApiUrl: string,
     cacheId: number,
-    loginFn: () => Promise<{ status: string }>
+    loginFn: () => Promise<{ status: string }>,
   ) {
     const client = axios.create({
       baseURL: adminApiUrl,
@@ -233,7 +231,7 @@ export class AdminApiServiceV1 {
               title: 'Admin API failure',
               type: 'Error',
             },
-            500
+            500,
           );
         }
         return value.data.result;
@@ -244,7 +242,7 @@ export class AdminApiServiceV1 {
         }
         Logger.error(`Unable to create client on ${adminApiUrl}: ${err}`);
         throw err;
-      }
+      },
     );
     client.interceptors.request.use(async (config) => {
       let token: undefined | string = this.adminApiTokens.get(cacheId);
@@ -257,7 +255,7 @@ export class AdminApiServiceV1 {
               title: adminApiLoginStatusMsgs[adminLogin.status],
               type: 'Error',
             },
-            500
+            500,
           );
         }
         token = this.adminApiTokens.get(cacheId);
@@ -269,18 +267,14 @@ export class AdminApiServiceV1 {
   }
 
   private getAdminApiClient(edfiTenant: EdfiTenant) {
-    return this.createAdminApiClient(
-      edfiTenant.sbEnvironment.adminApiUrl,
-      edfiTenant.id,
-      () => this.logIntoAdminApi(edfiTenant.sbEnvironment, edfiTenant.id)
+    return this.createAdminApiClient(edfiTenant.sbEnvironment.adminApiUrl, edfiTenant.id, () =>
+      this.logIntoAdminApi(edfiTenant.sbEnvironment, edfiTenant.id),
     );
   }
 
   private getAdminApiClientUsingEnv(sbEnvironment: SbEnvironment) {
-    return this.createAdminApiClient(
-      sbEnvironment.adminApiUrl,
-      sbEnvironment.id,
-      () => this.logIntoAdminApi(sbEnvironment, sbEnvironment.id)
+    return this.createAdminApiClient(sbEnvironment.adminApiUrl, sbEnvironment.id, () =>
+      this.logIntoAdminApi(sbEnvironment, sbEnvironment.id),
     );
   }
 
@@ -291,7 +285,7 @@ export class AdminApiServiceV1 {
         .catch((err) => {
           Logger.error(`Error getting vendors for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
   async getVendor(edfiTenant: EdfiTenant, vendorId: number) {
@@ -301,7 +295,7 @@ export class AdminApiServiceV1 {
         .catch((err) => {
           Logger.error(`Error getting vendor ${vendorId} for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
   async putVendor(edfiTenant: EdfiTenant, vendorId: number, vendor: PutVendorDto) {
@@ -312,7 +306,7 @@ export class AdminApiServiceV1 {
         .catch((err) => {
           Logger.error(`Error updating vendor ${vendorId} for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
   async postVendor(edfiTenant: EdfiTenant, vendor: PostVendorDto) {
@@ -322,7 +316,7 @@ export class AdminApiServiceV1 {
         .catch((err) => {
           Logger.error(`Error creating vendor for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
   async deleteVendor(edfiTenant: EdfiTenant, vendorId: number) {
@@ -341,7 +335,7 @@ export class AdminApiServiceV1 {
         .catch((err) => {
           Logger.error(`Error getting vendor applications for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
 
@@ -352,7 +346,7 @@ export class AdminApiServiceV1 {
         .catch((err) => {
           Logger.error(`Error getting applications for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
   async getApplication(edfiTenant: EdfiTenant, applicationId: number) {
@@ -361,63 +355,55 @@ export class AdminApiServiceV1 {
         .get<GetApplicationDto, GetApplicationDto>(`v1/applications/${applicationId}`)
         .catch((err) => {
           Logger.error(
-            `Error getting application ${applicationId} for tenant ${edfiTenant.id}: ${err}`
+            `Error getting application ${applicationId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
   async putApplication(
     edfiTenant: EdfiTenant,
     applicationId: number,
-    application: PutApplicationDto
+    application: PutApplicationDto,
   ) {
     return toGetApplicationDto(
       await this.getAdminApiClient(edfiTenant)
-        .put<GetApplicationDto, GetApplicationDto>(
-          `v1/applications/${applicationId}`,
-          application
-        )
+        .put<GetApplicationDto, GetApplicationDto>(`v1/applications/${applicationId}`, application)
         .catch((err) => {
           Logger.error(
-            `Error updating application ${applicationId} for tenant ${edfiTenant.id}: ${err}`
+            `Error updating application ${applicationId} for tenant ${edfiTenant.id}: ${err}`,
           );
           throw err;
-        })
+        }),
     );
   }
   async postApplication(edfiTenant: EdfiTenant, application: PostApplicationDto) {
     return this.getAdminApiClient(edfiTenant)
-      .post<PostApplicationResponseDto, PostApplicationResponseDto>(
-        `v1/applications`,
-        application
-      )
+      .post<PostApplicationResponseDto, PostApplicationResponseDto>(`v1/applications`, application)
       .catch((err) => {
         Logger.error(`Error creating application for tenant ${edfiTenant.id}: ${err}`);
         throw err;
       });
   }
   async deleteApplication(edfiTenant: EdfiTenant, applicationId: number) {
-    return (
-      this.getAdminApiClient(edfiTenant)
-        .delete<void, void>(`v1/applications/${applicationId}`)
-        .catch((err) => {
-          Logger.error(
-            `Error deleting application ${applicationId} for tenant ${edfiTenant.id}: ${err}`
-          );
-          throw err;
-        })
-        .then(() => undefined)
-    );
+    return this.getAdminApiClient(edfiTenant)
+      .delete<void, void>(`v1/applications/${applicationId}`)
+      .catch((err) => {
+        Logger.error(
+          `Error deleting application ${applicationId} for tenant ${edfiTenant.id}: ${err}`,
+        );
+        throw err;
+      })
+      .then(() => undefined);
   }
   async resetApplicationCredentials(edfiTenant: EdfiTenant, applicationId: number) {
     return this.getAdminApiClient(edfiTenant)
       .put<ApplicationResetCredentialResponseDto, ApplicationResetCredentialResponseDto>(
-        `v1/applications/${applicationId}/reset-credential`
+        `v1/applications/${applicationId}/reset-credential`,
       )
       .catch((err) => {
         Logger.error(
-          `Error resetting application credentials for application ${applicationId} for tenant ${edfiTenant.id}: ${err}`
+          `Error resetting application credentials for application ${applicationId} for tenant ${edfiTenant.id}: ${err}`,
         );
         throw err;
       });
@@ -430,7 +416,7 @@ export class AdminApiServiceV1 {
         .catch((err) => {
           Logger.error(`Error getting claimsets for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
   async getClaimset(edfiTenant: EdfiTenant, claimsetId: number) {
@@ -443,7 +429,7 @@ export class AdminApiServiceV1 {
       .get<GetClaimsetDto, GetClaimsetDto>(`v1/claimsets/${safeClaimsetId}`)
       .catch((err) => {
         Logger.error(
-          `Error getting claimset ${safeClaimsetId} for tenant ${edfiTenant.id}: ${err}`
+          `Error getting claimset ${safeClaimsetId} for tenant ${edfiTenant.id}: ${err}`,
         );
         throw err;
       });
@@ -479,7 +465,7 @@ export class AdminApiServiceV1 {
         .catch((err) => {
           Logger.error(`Error updating claimset ${claimsetId} for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
   async postClaimset(edfiTenant: EdfiTenant, claimset: PostClaimsetDto) {
@@ -489,34 +475,36 @@ export class AdminApiServiceV1 {
         .catch((err) => {
           Logger.error(`Error creating claimset for tenant ${edfiTenant.id}: ${err}`);
           throw err;
-        })
+        }),
     );
   }
   async deleteClaimset(edfiTenant: EdfiTenant, claimsetId: number) {
-    return (
-      this.getAdminApiClient(edfiTenant)
-        .delete<void, void>(`v1/claimsets/${claimsetId}`)
-        .catch((err) => {
-          Logger.error(`Error deleting claimset ${claimsetId} for tenant ${edfiTenant.id}: ${err}`);
-          throw err;
-        })
-        .then(() => undefined)
-    );
+    return this.getAdminApiClient(edfiTenant)
+      .delete<void, void>(`v1/claimsets/${claimsetId}`)
+      .catch((err) => {
+        Logger.error(`Error deleting claimset ${claimsetId} for tenant ${edfiTenant.id}: ${err}`);
+        throw err;
+      })
+      .then(() => undefined);
   }
 
   async triggerEdOrgRefresh(sbEnvironment: SbEnvironment): Promise<string | null> {
-    Logger.log(`Triggering EdOrg refresh for environment: ${sbEnvironment.name} v1 does not support this operation.`);
+    Logger.log(
+      `Triggering EdOrg refresh for environment: ${sbEnvironment.name} v1 does not support this operation.`,
+    );
     return null;
   }
 
   async pollJobStatus(
     sbEnvironment: SbEnvironment,
-    _jobId: string
+    _jobId: string,
   ): Promise<'completed' | 'failed' | 'timeout'> {
-    Logger.log(`PollJobStatus for environment: ${sbEnvironment.name} v1 does not support this operation.`);
+    Logger.log(
+      `PollJobStatus for environment: ${sbEnvironment.name} v1 does not support this operation.`,
+    );
     return 'timeout';
   }
-  
+
   /**
    * Retrieve tenants with their ODS instances.
    * V1 API is single-tenant, so returns a default tenant with ODS instances.
@@ -538,19 +526,19 @@ export class AdminApiServiceV1 {
       // Validate response is an array
       if (!Array.isArray(odsInstances)) {
         Logger.error(
-          `Expected array response from odsInstances endpoint, got ${typeof odsInstances}`
+          `Expected array response from odsInstances endpoint, got ${typeof odsInstances}`,
         );
         throw new CustomHttpException(
           {
             title: 'Invalid response from ODS instances endpoint',
             type: 'Error',
           },
-          500
+          500,
         );
       }
 
       Logger.log(
-        `Retrieved ${odsInstances.length} ODS instances for environment ${environment.name}`
+        `Retrieved ${odsInstances.length} ODS instances for environment ${environment.name}`,
       );
 
       // Map ODS instances to the expected format
@@ -574,7 +562,7 @@ export class AdminApiServiceV1 {
       const errorStack = error instanceof Error ? error.stack : undefined;
       Logger.error(
         `Failed to get tenants for environment ${environment.name}: ${errorMessage}`,
-        errorStack
+        errorStack,
       );
       throw error;
     }

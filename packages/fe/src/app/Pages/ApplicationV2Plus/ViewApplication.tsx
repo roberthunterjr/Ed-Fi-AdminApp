@@ -29,7 +29,7 @@ export const ViewApplication = ({
     vendorQueriesV2.getAll({
       edfiTenant,
       teamId,
-    })
+    }),
   );
   const { queries: claimsetQueries } = useClaimsetConfig();
   // TypeScript cannot resolve union-typed overloaded functions; cast to the
@@ -38,20 +38,20 @@ export const ViewApplication = ({
     claimsetQueries.getAll({
       edfiTenant,
       teamId,
-    }) as UseQueryOptions<Record<string | number, ClaimsetEntity>>
+    }) as UseQueryOptions<Record<string | number, ClaimsetEntity>>,
   );
 
   const edorgs = useQuery(
     edorgQueries.getAll({
       teamId,
       edfiTenant,
-    })
+    }),
   );
   const profiles = useQuery(
     profileQueriesV2.getAll({
       teamId,
       edfiTenant,
-    })
+    }),
   );
 
   const edorgsByEdorgId = {
@@ -73,7 +73,7 @@ export const ViewApplication = ({
         map[claimset.name] = claimset;
         return map;
       },
-      {}
+      {},
     ),
   };
 
@@ -81,7 +81,7 @@ export const ViewApplication = ({
     odsQueries.getAll({
       edfiTenant: edfiTenant,
       teamId,
-    })
+    }),
   );
   const odssByInstanceId = {
     ...odss,
@@ -139,7 +139,7 @@ export const ViewApplication = ({
                       query={edorgsByEdorgId}
                     />
                   </ListItem>
-                ))
+                )),
               )}
             </UnorderedList>
           ) : (

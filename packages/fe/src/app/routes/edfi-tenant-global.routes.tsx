@@ -15,7 +15,7 @@ const EdfiTenantGlobalBreadcrumb = () => {
     edfiTenantQueriesGlobal.getOne({
       id: params.edfiTenantId,
       sbEnvironmentId: params.sbEnvironmentId,
-    })
+    }),
   );
   return edfiTenant.data?.displayName ?? params.edfiTenantId;
 };

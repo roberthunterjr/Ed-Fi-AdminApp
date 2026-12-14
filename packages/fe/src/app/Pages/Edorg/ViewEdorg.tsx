@@ -22,25 +22,25 @@ export const ViewEdorg = () => {
       id: params.edorgId,
       edfiTenant,
       teamId,
-    })
+    }),
   ).data;
   const edorgs = useQuery(
     edorgQueries.getAll({
       edfiTenant,
       teamId,
-    })
+    }),
   );
   const odss = useQuery(
     odsQueries.getAll({
       edfiTenant,
       teamId,
-    })
+    }),
   );
   const edfiTenants = useQuery(
     edfiTenantQueries.getAll({
       teamId,
       sbEnvironmentId,
-    })
+    }),
   );
 
   return edorg ? (

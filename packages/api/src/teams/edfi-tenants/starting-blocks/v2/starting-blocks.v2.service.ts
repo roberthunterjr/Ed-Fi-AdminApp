@@ -45,7 +45,7 @@ export class StartingBlocksServiceV2 {
     private sbEnvironmentsRepository: Repository<SbEnvironment>,
     @InjectEntityManager()
     private readonly entityManager: EntityManager,
-    @Inject(CacheService) private readonly cacheService: CacheService
+    @Inject(CacheService) private readonly cacheService: CacheService,
   ) {}
 
   /**
@@ -70,7 +70,7 @@ export class StartingBlocksServiceV2 {
 
     if (!validate(metaValue.tenantResourceTreeFunctionArn ?? '')) {
       this.logger.warn(
-        `ARN tenantResourceTreeFunctionArn in ${sbEnvironment.envLabel} is not valid`
+        `ARN tenantResourceTreeFunctionArn in ${sbEnvironment.envLabel} is not valid`,
       );
       return {
         status: 'NO_CONFIG' as const,
@@ -88,7 +88,7 @@ export class StartingBlocksServiceV2 {
           FunctionName: metaValue.tenantResourceTreeFunctionArn,
           InvocationType: 'RequestResponse',
           Payload: JSON.stringify({ tenant: edfiTenant.name }),
-        })
+        }),
       );
       const value = JSON.parse(Buffer.from(result.Payload).toString('utf8'));
       if (typeof result.FunctionError === 'string') {
@@ -143,7 +143,7 @@ export class StartingBlocksServiceV2 {
     /** No support for SingleTenant mode currently. If tenants.data is not an array, line 142 will error.*/
     if (mode === 'SingleTenant') {
       throw new Error(
-        'The SBE you are attempting to sync is in Single Tenant Mode. This Mode is currently not supported by SBAA. Please delete the current environment, switch the SBE mode to Multi-Tenant and resync the SBE in SBAA'
+        'The SBE you are attempting to sync is in Single Tenant Mode. This Mode is currently not supported by SBAA. Please delete the current environment, switch the SBE mode to Multi-Tenant and resync the SBE in SBAA',
       );
     }
     const tenants = await this.tenantMgmtService.list(sbEnvironment);
@@ -166,7 +166,7 @@ export class StartingBlocksServiceV2 {
           tenant.name = t;
           tenant.sbEnvironment = sbEnvironment;
           return tenant;
-        })
+        }),
       ),
       this.edfiTenantsRepository.delete({ id: In(removedTenants.map((t) => t.id)) }),
     ]);
@@ -190,13 +190,13 @@ export class StartingBlocksServiceV2 {
     }
 
     const allSavedTenants = new Map(
-      [...existingTenants, ...newSavedTenants].map((t) => [t.name, t])
+      [...existingTenants, ...newSavedTenants].map((t) => [t.name, t]),
     );
     for (const tenant of tenants.data) {
       const isAdminApiConnected = !!newConfigPublic.tenants?.[tenant.Name]?.adminApiKey;
       if (!isAdminApiConnected) {
         const keygenResult = await this.regenerateAdminApiCredentials(
-          allSavedTenants.get(tenant.Name)!
+          allSavedTenants.get(tenant.Name)!,
         );
         if (keygenResult.status !== 'SUCCESS') {
           return {
@@ -223,14 +223,12 @@ export class StartingBlocksServiceV2 {
     const metaTenant = resourceTreeResponse.data;
 
     try {
-      const odss = (metaTenant.odss ?? []).map(
-        (o): SyncableOds => ({
-          ...o,
-          dbName: o.dbname,
-        })
-      );
+      const odss = (metaTenant.odss ?? []).map((o): SyncableOds => ({
+        ...o,
+        dbName: o.dbname,
+      }));
       const result = await this.entityManager.transaction((em) =>
-        persistSyncTenant({ em, odss, edfiTenant })
+        persistSyncTenant({ em, odss, edfiTenant }),
       );
       // Flush here (rather than only at call sites) so this covers every
       // caller uniformly, including the direct per-tenant sync job
@@ -259,7 +257,7 @@ export class StartingBlocksServiceV2 {
 
     try {
       const result = await this.entityManager.transaction((em) =>
-        persistSyncOds({ em, ods: { ...metaOds, dbName: metaOds.dbname }, edfiTenant })
+        persistSyncOds({ em, ods: { ...metaOds, dbName: metaOds.dbname }, edfiTenant }),
       );
       // See syncTenantResourceTree above for why this flushes here rather
       // than at each call site.
@@ -332,8 +330,8 @@ export class StartingBlocksServiceV2 {
           resultsByTenant[tenant.name].edorg = result.data.edorg;
           resultsByTenant[tenant.name].hasChanges =
             resultsByTenant[tenant.name].hasChanges || result.data.hasChanges;
-        })
-      )
+        }),
+      ),
     );
     let hasChanges = false;
     for (const tenantName in resultsByTenant) {
@@ -363,7 +361,7 @@ export class StartingBlocksServiceV2 {
       ClientSecret: string;
       /** If omitted doesn't get updated */
       url?: string;
-    }
+    },
   ) {
     if (!sbEnvironment.configPrivate) {
       sbEnvironment.configPrivate = {};
@@ -473,13 +471,13 @@ export class StartingBlocksServiceV2 {
     sbEnvironment: SbEnvironment,
     edfiTenant: EdfiTenant,
     name: string,
-    templateName: string
+    templateName: string,
   ) {
     const odsMgmtResponse = await this.odsMgmtService.add(
       sbEnvironment,
       edfiTenant,
       name,
-      templateName
+      templateName,
     );
     if (odsMgmtResponse.status !== 'SUCCESS') {
       return odsMgmtResponse;
@@ -503,13 +501,13 @@ export class StartingBlocksServiceV2 {
     const removeResult = await this.odsMgmtService.remove(
       sbEnvironment,
       edfiTenant,
-      ods.odsInstanceName
+      ods.odsInstanceName,
     );
     if (removeResult.status !== 'SUCCESS') {
       return removeResult;
     }
     const result = await this.entityManager.transaction((em) =>
-      persistSyncDeleteOds({ ods, edfiTenant, em })
+      persistSyncDeleteOds({ ods, edfiTenant, em }),
     );
     if (result.status === 'SUCCESS' && result.data.hasChanges) {
       this.flushOwnershipCache();
@@ -535,13 +533,13 @@ export class StartingBlocksServiceV2 {
     sbEnvironment: SbEnvironment,
     edfiTenant: EdfiTenant,
     odsName: string,
-    educationOrganizationId: string
+    educationOrganizationId: string,
   ) {
     const result = await this.edorgMgmtService.remove(
       sbEnvironment,
       edfiTenant,
       odsName,
-      educationOrganizationId
+      educationOrganizationId,
     );
     if (result.status !== 'SUCCESS') {
       return result;

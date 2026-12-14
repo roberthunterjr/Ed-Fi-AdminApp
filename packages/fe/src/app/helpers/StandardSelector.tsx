@@ -45,7 +45,7 @@ function _InnerSelect(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } & Omit<ControllerRenderProps<any, any>, 'ref' | 'name'>,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ref?: any
+  ref?: any,
 ): ReactElement;
 function _InnerSelect(
   props: BaseSelectProps & {
@@ -55,7 +55,7 @@ function _InnerSelect(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } & Omit<ControllerRenderProps<any, any>, 'ref'>,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ref?: any
+  ref?: any,
 ): ReactElement;
 function _InnerSelect(
   props: BaseSelectProps & {
@@ -67,7 +67,7 @@ function _InnerSelect(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     Partial<Pick<ControllerRenderProps<any, any>, 'name'>>,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  ref?: any
+  ref?: any,
 ) {
   const {
     options,
@@ -82,7 +82,7 @@ function _InnerSelect(
   const value = rawValue === undefined ? null : rawValue;
   const optionsArray = useMemo(
     () => sortBy(Object.values(props.options), 'label'),
-    [props.options]
+    [props.options],
   );
   const [hasAutoSelected, setHasAutoSelected] = useState(false);
 
@@ -136,7 +136,7 @@ function _InnerSelect(
               { label: 'Select an option', value: '' as any }
             : {
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                label: isLoading ? '...loading' : options?.[value as any]?.label ?? '',
+                label: isLoading ? '...loading' : (options?.[value as any]?.label ?? ''),
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 subLabel: isLoading ? undefined : options?.[value as any]?.subLabel,
                 value: value,
@@ -170,7 +170,7 @@ export function SelectWrapper<Dto extends Record<Name, number>, Name extends key
           value: any;
         }
     ) &
-    BaseSelectProps
+    BaseSelectProps,
 ) {
   return (
     <HStack>
@@ -221,19 +221,19 @@ export function SelectWrapper<Dto extends Record<Name, number>, Name extends key
 export type StandardSelector<ExtraProps extends object = object, Discriminator = false> = {
   <
     TFieldValues extends FieldValues = FieldValues,
-    TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>
+    TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
   >(
     props: {
       options?: OptionsType<Discriminator> | undefined;
       control: Control<TFieldValues>;
       name: TName;
     } & ExtraProps &
-      PassthroughSelectProps
+      PassthroughSelectProps,
   ): ReactElement;
   <
     // these are unused; they're still here only bc of a strange TS quirk. https://www.typescriptlang.org/play?#code/C4TwDgpgBAYgrgOwMYBVzQLxQN4CgoFQA8A4hAhAE4CWq6UEAHsOQCYDOUA9gEYBWEJMAB8ACgBuAQwA2cCOwBcUMhRp1IAbQC6ASiUqqtNJADc+QuYIB6K1ADKAd2rAkACyjBX0HhGlcHUNLUFJzBUJIIrNxwwB5cUOwQ0J7QAI5w1JQA1gB0llD5NsQGasbQTCyRnLwCQmJSshBKCHAAtj6UegnANAgA5iZQRX3khkge9BQQrNNQAGZclAlcrdCUEJLsXAj5EjJyzW0dXew9wQO4AL64uEjbp1CtIPDISi-qmFCikpR9OhjCPCEKDrYBwSgIKCIGZzYKzTbhBAgK5AA
     TFieldValues extends FieldValues = FieldValues,
-    _TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>
+    _TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
   >(
     props: {
       options?: OptionsType<Discriminator> | undefined;
@@ -242,6 +242,6 @@ export type StandardSelector<ExtraProps extends object = object, Discriminator =
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } & Omit<ControllerRenderProps<any, any>, 'ref' | 'name' | 'value' | 'onBlur'> &
       ExtraProps &
-      PassthroughSelectProps
+      PassthroughSelectProps,
   ): ReactElement;
 };

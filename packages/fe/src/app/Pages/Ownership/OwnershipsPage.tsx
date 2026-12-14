@@ -10,7 +10,7 @@ export const OwnershipsPage = () => {
   const ownerships = useQuery(
     ownershipQueries.getAll({
       teamId: params.asId,
-    })
+    }),
   );
   useQuery(userQueries.getAll({ teamId: params.asId }));
   const roles = useQuery(roleQueries.getAll({ teamId: params.asId }));

@@ -11,7 +11,12 @@
  */
 export const sanitizeForUrl = (str: string): string => {
   const isWhitespace = (char: string) =>
-    char === ' ' || char === '\t' || char === '\n' || char === '\r' || char === '\f' || char === '\v';
+    char === ' ' ||
+    char === '\t' ||
+    char === '\n' ||
+    char === '\r' ||
+    char === '\f' ||
+    char === '\v';
 
   const isAlphanumericOrDash = (char: string) => {
     const code = char.charCodeAt(0);
@@ -21,7 +26,7 @@ export const sanitizeForUrl = (str: string): string => {
   return str
     .toLowerCase()
     .split('')
-    .map(char => (isWhitespace(char) ? '-' : isAlphanumericOrDash(char) ? char : ''))
+    .map((char) => (isWhitespace(char) ? '-' : isAlphanumericOrDash(char) ? char : ''))
     .join('');
 };
 

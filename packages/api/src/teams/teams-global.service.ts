@@ -1,9 +1,9 @@
 import { GetUserDto, PostTeamDto, PutTeamDto } from '@edanalytics/models';
-import { Team } from '@edanalytics/models-server';
+import { CertificationRun, Team } from '@edanalytics/models-server';
 import { Injectable } from '@nestjs/common';
 import { InjectEntityManager, InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
-import { applyDtoUpdates, throwNotFound } from '../utils';
+import { applyDtoUpdates, throwNotFound, withoutId } from '../utils';
 
 @Injectable()
 export class TeamsGlobalService {
@@ -11,10 +11,10 @@ export class TeamsGlobalService {
     @InjectRepository(Team)
     private teamsRepository: Repository<Team>,
     @InjectEntityManager()
-    private readonly entityManager: EntityManager
+    private readonly entityManager: EntityManager,
   ) {}
   create(createTeamDto: PostTeamDto) {
-    return this.teamsRepository.save(this.teamsRepository.create(createTeamDto));
+    return this.teamsRepository.save(this.teamsRepository.create(withoutId(createTeamDto)));
   }
 
   async findOne(id: number) {
@@ -29,7 +29,11 @@ export class TeamsGlobalService {
 
   async remove(id: number, _user: GetUserDto) {
     const old = await this.findOne(id).catch(throwNotFound);
-    await this.teamsRepository.remove(old);
+    await this.entityManager.transaction(async (em) => {
+      // SQL Server uses NO ACTION for this FK; retain the runs without their deleted team.
+      await em.getRepository(CertificationRun).update({ teamId: id }, { teamId: null });
+      await em.getRepository(Team).remove(old);
+    });
     return undefined;
   }
 }

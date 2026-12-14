@@ -15,7 +15,7 @@ import { usePaths } from '../../routes/paths';
 import { useDeleteIntegrationProvider, QUERY_KEYS } from '../../api-v2';
 
 export const useOneIntegrationProviderGlobalActions = (
-  integrationProvider: GetIntegrationProviderDto | undefined
+  integrationProvider: GetIntegrationProviderDto | undefined,
 ): ActionsType => {
   const location = useLocation();
   const search = useSearchParamsObject();
@@ -73,7 +73,7 @@ export const useOneIntegrationProviderGlobalActions = (
           to: `/ownerships/create?integrationProviderId=${integrationProvider.id}&type=${OWNERSHIP_RESOURCE_TYPE.integrationProvider}`,
           onClick: () =>
             navigate(
-              `/ownerships/create?integrationProviderId=${integrationProvider.id}&type=${OWNERSHIP_RESOURCE_TYPE.integrationProvider}`
+              `/ownerships/create?integrationProviderId=${integrationProvider.id}&type=${OWNERSHIP_RESOURCE_TYPE.integrationProvider}`,
             ),
         },
       }

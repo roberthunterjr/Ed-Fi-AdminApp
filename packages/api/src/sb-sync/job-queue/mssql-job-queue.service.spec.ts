@@ -65,10 +65,7 @@ describe('MssqlJobQueueService', () => {
 
     mockDataSource = { createQueryRunner: jest.fn().mockReturnValue(buildMockQueryRunner()) };
 
-    service = new MssqlJobQueueService(
-      mockJobRepository,
-      mockDataSource as unknown as DataSource
-    );
+    service = new MssqlJobQueueService(mockJobRepository, mockDataSource as unknown as DataSource);
   });
 
   afterEach(async () => {
@@ -111,8 +108,8 @@ describe('MssqlJobQueueService', () => {
 
       await (service as any).processJobs();
 
-      const claimCall = mockJobRepository.query.mock.calls.find(
-        ([sql]: [string]) => sql.includes('UPDLOCK')
+      const claimCall = mockJobRepository.query.mock.calls.find(([sql]: [string]) =>
+        sql.includes('UPDLOCK'),
       );
       expect(claimCall).toBeDefined();
       expect(claimCall![0]).toContain('ROWLOCK');
@@ -125,8 +122,8 @@ describe('MssqlJobQueueService', () => {
 
       await (service as any).processJobs();
 
-      const claimCall = mockJobRepository.query.mock.calls.find(
-        ([sql]: [string]) => sql.includes('UPDLOCK')
+      const claimCall = mockJobRepository.query.mock.calls.find(([sql]: [string]) =>
+        sql.includes('UPDLOCK'),
       );
       expect(claimCall![0]).toContain("state IN ('created', 'retry')");
       expect(claimCall![0]).toContain('availableAt');
@@ -158,20 +155,133 @@ describe('MssqlJobQueueService', () => {
     });
   });
 
+  describe('processJobs (localConcurrency)', () => {
+    // Answers each capped-queue claim with as many jobs as its TOP asks for; everything else empty.
+    const claimFromCappedQueue = () => {
+      let next = 0;
+      mockJobRepository.query.mockImplementation(async (sql: string, params?: unknown[]) => {
+        if (sql.includes('UPDLOCK') && sql.includes('name = @0')) {
+          const top = Number(/TOP \((\d+)\)/.exec(sql)![1]);
+          return Array.from({ length: top }, () =>
+            buildMockJob({ id: `job-${next++}`, name: params![0] as string }),
+          );
+        }
+        return [];
+      });
+    };
+
+    it('never runs more handlers than the cap across ticks while handlers are pending', async () => {
+      claimFromCappedQueue();
+      (service as any).isRunning = true;
+      const handler = jest.fn(() => new Promise<void>(() => undefined)); // never settles
+      await service.work('capped-queue', handler, { localConcurrency: 5 });
+
+      await (service as any).processJobs();
+      await (service as any).processJobs();
+      await (service as any).processJobs();
+
+      expect(handler).toHaveBeenCalledTimes(5);
+      const cappedClaims = mockJobRepository.query.mock.calls.filter(
+        ([sql]: [string]) => sql.includes('UPDLOCK') && sql.includes('name = @0'),
+      );
+      expect(cappedClaims).toHaveLength(1);
+      expect(cappedClaims[0][0]).toContain('TOP (5)');
+    });
+
+    it('frees capacity when a handler settles', async () => {
+      claimFromCappedQueue();
+      (service as any).isRunning = true;
+      const resolvers: Array<() => void> = [];
+      const handler = jest.fn(() => new Promise<void>((resolve) => resolvers.push(resolve)));
+      await service.work('capped-queue', handler, { localConcurrency: 2 });
+
+      await (service as any).processJobs();
+      expect(handler).toHaveBeenCalledTimes(2);
+
+      resolvers[0]();
+      await new Promise((resolve) => setImmediate(resolve));
+      await (service as any).processJobs();
+
+      expect(handler).toHaveBeenCalledTimes(3);
+    });
+
+    it('renews the lease while a handler runs, and stops once it settles', async () => {
+      jest.useFakeTimers();
+      try {
+        let finish!: () => void;
+        await service.work('test-queue', () => new Promise<void>((resolve) => (finish = resolve)));
+        const run = (service as any).runClaimedJob(buildMockJob());
+        const renewals = () =>
+          mockJobRepository.query.mock.calls.filter(([sql]: [string]) =>
+            sql.includes('SET leaseUntil'),
+          );
+
+        await jest.advanceTimersByTimeAsync(60_000 * 3);
+        expect(renewals()).toHaveLength(3);
+        expect(renewals()[0][1]).toEqual(['job-001']);
+
+        finish();
+        await run;
+        await jest.advanceTimersByTimeAsync(60_000 * 3);
+        expect(renewals()).toHaveLength(3);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('excludes capped queues from the general claim', async () => {
+      (service as any).isRunning = true;
+      await service.work('capped-queue', jest.fn(), { localConcurrency: 5 });
+
+      await (service as any).processJobs();
+
+      const generalClaim = mockJobRepository.query.mock.calls.find(
+        ([sql]: [string]) => sql.includes('UPDLOCK') && sql.includes('TOP (10)'),
+      );
+      expect(generalClaim![0]).toContain('name NOT IN (@0)');
+      expect(generalClaim![1]).toEqual(['capped-queue']);
+    });
+  });
+
+  describe('send() — expiry', () => {
+    it('applies expireInSeconds with DATEADD(SECOND, ...)', async () => {
+      await service.send('q', { a: 1 }, { expireInSeconds: 7200, retryLimit: 0 });
+
+      const [sql, params] = mockJobRepository.query.mock.calls[0] as [string, unknown[]];
+      expect(sql).toContain('DATEADD(SECOND, @7, GETUTCDATE())');
+      expect(params[7]).toBe(7200);
+    });
+
+    it('keeps mapping expireInHours with DATEADD(HOUR, ...)', async () => {
+      await service.send('q', { a: 1 }, { expireInHours: 2 });
+
+      const [sql, params] = mockJobRepository.query.mock.calls[0] as [string, unknown[]];
+      expect(sql).toContain('DATEADD(HOUR, @7, GETUTCDATE())');
+      expect(params[7]).toBe(2);
+    });
+  });
+
   // --------------------------------------------------------------------------
   // Retry delay enforcement (availableAt)
   // --------------------------------------------------------------------------
 
   describe('executeJob (retry delay)', () => {
     it('should set state=retry with the configured retrydelay as availableAt offset', async () => {
-      const job = buildMockJob({ retrycount: 0, retrylimit: 3, retrydelay: 5000, retrybackoff: false });
+      const job = buildMockJob({
+        retrycount: 0,
+        retrylimit: 3,
+        retrydelay: 5000,
+        retrybackoff: false,
+      });
       mockJobRepository.query.mockResolvedValue([]);
-      await service.work('test-queue', async () => { throw new Error('fail'); });
+      await service.work('test-queue', async () => {
+        throw new Error('fail');
+      });
 
       await (service as any).executeJob(job);
 
-      const retryCall = mockJobRepository.query.mock.calls.find(
-        ([sql]: [string]) => sql.includes("state='retry'")
+      const retryCall = mockJobRepository.query.mock.calls.find(([sql]: [string]) =>
+        sql.includes("state='retry'"),
       );
       expect(retryCall).toBeDefined();
       // param index 3 is nextRetryMs — should equal retrydelay (no backoff)
@@ -181,14 +291,21 @@ describe('MssqlJobQueueService', () => {
 
     it('should use exponential backoff when retrybackoff is enabled', async () => {
       // retrycount=2, retrydelay=1000, backoff → 2^2 * 1000 = 4000 ms
-      const job = buildMockJob({ retrycount: 2, retrylimit: 5, retrydelay: 1000, retrybackoff: true });
+      const job = buildMockJob({
+        retrycount: 2,
+        retrylimit: 5,
+        retrydelay: 1000,
+        retrybackoff: true,
+      });
       mockJobRepository.query.mockResolvedValue([]);
-      await service.work('test-queue', async () => { throw new Error('fail'); });
+      await service.work('test-queue', async () => {
+        throw new Error('fail');
+      });
 
       await (service as any).executeJob(job);
 
-      const retryCall = mockJobRepository.query.mock.calls.find(
-        ([sql]: [string]) => sql.includes("state='retry'")
+      const retryCall = mockJobRepository.query.mock.calls.find(([sql]: [string]) =>
+        sql.includes("state='retry'"),
       );
       expect(retryCall![1][3]).toBe(4000);
     });
@@ -196,12 +313,14 @@ describe('MssqlJobQueueService', () => {
     it('should increment retrycount by 1 on each retry', async () => {
       const job = buildMockJob({ retrycount: 1, retrylimit: 3 });
       mockJobRepository.query.mockResolvedValue([]);
-      await service.work('test-queue', async () => { throw new Error('fail'); });
+      await service.work('test-queue', async () => {
+        throw new Error('fail');
+      });
 
       await (service as any).executeJob(job);
 
-      const retryCall = mockJobRepository.query.mock.calls.find(
-        ([sql]: [string]) => sql.includes("state='retry'")
+      const retryCall = mockJobRepository.query.mock.calls.find(([sql]: [string]) =>
+        sql.includes("state='retry'"),
       );
       // param index 1 is the new retrycount
       expect(retryCall![1][1]).toBe(2);
@@ -210,17 +329,19 @@ describe('MssqlJobQueueService', () => {
     it('should mark job as failed when retrycount reaches retrylimit', async () => {
       const job = buildMockJob({ retrycount: 3, retrylimit: 3 });
       mockJobRepository.query.mockResolvedValue([]);
-      await service.work('test-queue', async () => { throw new Error('final fail'); });
+      await service.work('test-queue', async () => {
+        throw new Error('final fail');
+      });
 
       await (service as any).executeJob(job);
 
-      const failCall = mockJobRepository.query.mock.calls.find(
-        ([sql]: [string]) => sql.includes("state='failed'")
+      const failCall = mockJobRepository.query.mock.calls.find(([sql]: [string]) =>
+        sql.includes("state='failed'"),
       );
       expect(failCall).toBeDefined();
       // no retry call
-      const retryCall = mockJobRepository.query.mock.calls.find(
-        ([sql]: [string]) => sql.includes("state='retry'")
+      const retryCall = mockJobRepository.query.mock.calls.find(([sql]: [string]) =>
+        sql.includes("state='retry'"),
       );
       expect(retryCall).toBeUndefined();
     });
@@ -231,12 +352,14 @@ describe('MssqlJobQueueService', () => {
       class FakeHttpException extends Error {
         response = { message: 'Bad config', data: { status: 'ADMIN_API_MISCONFIGURED' } };
       }
-      await service.work('test-queue', async () => { throw new FakeHttpException('sync failed'); });
+      await service.work('test-queue', async () => {
+        throw new FakeHttpException('sync failed');
+      });
 
       await (service as any).executeJob(job);
 
-      const failCall = mockJobRepository.query.mock.calls.find(
-        ([sql]: [string]) => sql.includes("state='failed'")
+      const failCall = mockJobRepository.query.mock.calls.find(([sql]: [string]) =>
+        sql.includes("state='failed'"),
       );
       const output = JSON.parse(failCall![1][1]);
       expect(output.message).toBe('sync failed');
@@ -253,8 +376,8 @@ describe('MssqlJobQueueService', () => {
 
       await (service as any).executeJob(job);
 
-      const completeCall = mockJobRepository.query.mock.calls.find(
-        ([sql]: [string]) => sql.includes("state='completed'")
+      const completeCall = mockJobRepository.query.mock.calls.find(([sql]: [string]) =>
+        sql.includes("state='completed'"),
       );
       expect(completeCall).toBeDefined();
     });
@@ -315,7 +438,9 @@ describe('MssqlJobQueueService', () => {
 
       const fn = jest.fn().mockRejectedValue(new Error('handler boom'));
 
-      await expect((service as any).withSchedulerLock('my-queue', fn)).rejects.toThrow('handler boom');
+      await expect((service as any).withSchedulerLock('my-queue', fn)).rejects.toThrow(
+        'handler boom',
+      );
 
       expect(qr.rollbackTransaction).toHaveBeenCalled();
       expect(qr.commitTransaction).not.toHaveBeenCalled();
@@ -331,6 +456,42 @@ describe('MssqlJobQueueService', () => {
       // The lock query must go through the dedicated QueryRunner, not jobRepository
       expect(qr.query).toHaveBeenCalled();
       expect(mockJobRepository.query).not.toHaveBeenCalled();
+    });
+  });
+
+  // --------------------------------------------------------------------------
+  // Next fire time (calculateNextRun) — guards cron-parser behavior across upgrades
+  // --------------------------------------------------------------------------
+
+  describe('calculateNextRun', () => {
+    const nextRun = (cron: string, from: string, timezone?: string): string =>
+      ((service as any).calculateNextRun(cron, timezone, new Date(from)) as Date).toISOString();
+
+    it('should return the next occurrence after fromDate, defaulting to UTC', () => {
+      expect(nextRun('0 * * * *', '2026-01-01T10:15:00Z')).toBe('2026-01-01T11:00:00.000Z');
+    });
+
+    it('should return a strictly later occurrence when fromDate matches the schedule exactly', () => {
+      expect(nextRun('0 * * * *', '2026-01-01T11:00:00Z')).toBe('2026-01-01T12:00:00.000Z');
+    });
+
+    it('should honor day-of-week restrictions', () => {
+      // 2026-01-02 is a Friday; the next weekday slot is Monday 2026-01-05
+      expect(nextRun('*/15 * * * 1-5', '2026-01-02T23:50:00Z')).toBe('2026-01-05T00:00:00.000Z');
+    });
+
+    it('should apply the configured timezone offset', () => {
+      // 09:00 CST (UTC-6)
+      expect(nextRun('0 9 * * *', '2026-03-07T12:00:00Z', 'America/Chicago')).toBe(
+        '2026-03-07T15:00:00.000Z',
+      );
+    });
+
+    it('should follow the timezone offset across a DST transition', () => {
+      // DST starts 2026-03-08 in America/Chicago; 09:00 CDT is UTC-5
+      expect(nextRun('0 9 * * *', '2026-03-08T12:00:00Z', 'America/Chicago')).toBe(
+        '2026-03-08T14:00:00.000Z',
+      );
     });
   });
 });

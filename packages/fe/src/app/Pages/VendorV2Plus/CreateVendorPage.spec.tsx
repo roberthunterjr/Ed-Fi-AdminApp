@@ -85,7 +85,8 @@ const setup = (version: 'v2' | 'v3', formData: Record<string, unknown>) => {
   mockUseForm.mockReturnValue({
     register: jest.fn(() => ({})),
     control: {},
-    handleSubmit: (submit: (data: Record<string, unknown>) => Promise<void>) => () => submit(formData),
+    handleSubmit: (submit: (data: Record<string, unknown>) => Promise<void>) => () =>
+      submit(formData),
     setError: jest.fn(),
     formState: { errors: {}, isSubmitting: false },
   });
@@ -96,7 +97,7 @@ const setup = (version: 'v2' | 'v3', formData: Record<string, unknown>) => {
     PostDto: class PostDtoStub {},
   };
   mockMatch.mockImplementation((handlers: Record<string, (cfg: typeof config) => unknown>) =>
-    handlers[version](config)
+    handlers[version](config),
   );
   return { postMutateAsync };
 };
@@ -112,7 +113,7 @@ describe('CreateVendorV2', () => {
 
     expect(postMutateAsync).toHaveBeenCalledWith(
       { entity: { company: 'Acme' } },
-      expect.objectContaining({ onSuccess: expect.any(Function) })
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
   });
 
@@ -124,7 +125,7 @@ describe('CreateVendorV2', () => {
 
     expect(postMutateAsync).toHaveBeenCalledWith(
       { entity: { company: 'Acme V3' } },
-      expect.objectContaining({ onSuccess: expect.any(Function) })
+      expect.objectContaining({ onSuccess: expect.any(Function) }),
     );
   });
 });

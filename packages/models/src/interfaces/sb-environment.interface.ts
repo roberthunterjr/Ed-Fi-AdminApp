@@ -16,7 +16,7 @@ export type OdsApiMeta = {
       name: 'Ed-Fi';
       version: string;
       informationalVersion: string;
-    }
+    },
   ];
   urls: {
     dependencies: string;
@@ -81,8 +81,7 @@ export interface ISbEnvironmentConfigPrivateV2 {
   tenants?: Record<string, { adminApiSecret: string }>;
 }
 export type SbEnvironmentConfigPrivate =
-  | ISbEnvironmentConfigPrivateV1
-  | ISbEnvironmentConfigPrivateV2;
+  ISbEnvironmentConfigPrivateV1 | ISbEnvironmentConfigPrivateV2;
 
 export interface ISbEnvironment extends IEntityBase {
   ownerships: IOwnership[];

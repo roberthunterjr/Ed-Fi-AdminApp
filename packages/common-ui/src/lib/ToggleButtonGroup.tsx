@@ -61,7 +61,7 @@ export const ToggleButtonGroup: React.FC<{
       {childNodes.map((childNode) => {
         if (!React.isValidElement<ToggleChildProps>(childNode)) {
           throw new TypeError(
-            'ToggleButtonGroup children must be valid React elements, for example <Button value="example">Label</Button>'
+            'ToggleButtonGroup children must be valid React elements, for example <Button value="example">Label</Button>',
           );
         }
 

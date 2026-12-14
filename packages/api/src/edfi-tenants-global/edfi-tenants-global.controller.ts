@@ -31,6 +31,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { AuditDelete } from '../audit/audit-delete.decorator';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -66,7 +67,7 @@ export class EdfiTenantsGlobalController {
     private edfiTenantsRepository: Repository<EdfiTenant>,
     @Inject('IJobQueueService')
     private readonly jobQueue: IJobQueueService,
-    @InjectRepository(SbSyncQueue) private readonly queueRepository: Repository<SbSyncQueue>
+    @InjectRepository(SbSyncQueue) private readonly queueRepository: Repository<SbSyncQueue>,
   ) {}
 
   @SbVersion('v2')
@@ -82,7 +83,7 @@ export class EdfiTenantsGlobalController {
     @Param('sbEnvironmentId', new ParseIntPipe()) sbEnvironmentId: number,
     @ReqSbEnvironment() sbEnvironment: SbEnvironment,
     @Body() tenant: PostEdfiTenantDto,
-    @ReqUser() user: GetSessionDataDto
+    @ReqUser() user: GetSessionDataDto,
   ) {
     return this.edfiTenantService.create(sbEnvironment, addUserCreating(tenant, user));
   }
@@ -107,13 +108,14 @@ export class EdfiTenantsGlobalController {
   })
   async findOne(@Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number) {
     return toGetEdfiTenantDto(
-      await this.edfiTenantsRepository.findOneByOrFail({ id: edfiTenantId }).catch(throwNotFound)
+      await this.edfiTenantsRepository.findOneByOrFail({ id: edfiTenantId }).catch(throwNotFound),
     );
   }
 
   @SbVersion('v2')
   @Operation('Deleting tenants')
   @Delete(':edfiTenantId')
+  @AuditDelete(EdfiTenant, 'edfiTenantId')
   @Authorize({
     privilege: 'sb-environment.edfi-tenant:delete',
     subject: {
@@ -124,7 +126,7 @@ export class EdfiTenantsGlobalController {
     @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number,
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
     @ReqSbEnvironment() sbEnvironment: SbEnvironment,
-    @ReqUser() _user: GetSessionDataDto
+    @ReqUser() _user: GetSessionDataDto,
   ) {
     return this.edfiTenantService.delete(sbEnvironment, edfiTenant);
   }
@@ -140,7 +142,7 @@ export class EdfiTenantsGlobalController {
     const id = await this.jobQueue.send(
       TENANT_SYNC_CHNL,
       { edfiTenantId: edfiTenantId },
-      { expireInHours: 2 }
+      { expireInHours: 2 },
     );
     const repo = this.queueRepository;
     return new Promise((r) => {
@@ -168,7 +170,7 @@ export class EdfiTenantsGlobalController {
   })
   async checkAdminAPI(
     @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number,
-    @ReqEdfiTenant() edfiTenant: EdfiTenant
+    @ReqEdfiTenant() edfiTenant: EdfiTenant,
   ) {
     return await this.edfiTenantService.pingAdminApi(edfiTenant);
   }
@@ -185,12 +187,12 @@ export class EdfiTenantsGlobalController {
     @ReqSbEnvironment() sbEnvironment: SbEnvironment,
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
     @Body() updateDto: PutEdfiTenantAdminApi,
-    @ReqUser() user: GetSessionDataDto
+    @ReqUser() user: GetSessionDataDto,
   ) {
     return this.sbEnvironmentService.updateAdminApi(
       sbEnvironment,
       edfiTenant,
-      addUserModifying(updateDto, user)
+      addUserModifying(updateDto, user),
     );
   }
 
@@ -206,7 +208,7 @@ export class EdfiTenantsGlobalController {
     @ReqSbEnvironment() sbEnvironment: SbEnvironment,
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
     @Body() _updateDto: Id,
-    @ReqUser() _user: GetSessionDataDto
+    @ReqUser() _user: GetSessionDataDto,
   ) {
     const result = await this.startingBlocksServiceV2.regenerateAdminApiCredentials(edfiTenant);
     switch (result.status) {
@@ -216,7 +218,7 @@ export class EdfiTenantsGlobalController {
             title: 'Failed to generate Admin API key for new tenant.',
             type: 'Error',
           },
-          500
+          500,
         );
       case 'NO_CONFIG':
         throw new CustomHttpException(
@@ -224,7 +226,7 @@ export class EdfiTenantsGlobalController {
             title: 'No ARN configured for tenant management.',
             type: 'Error',
           },
-          500
+          500,
         );
       case 'SUCCESS':
         return toOperationResultDto({
@@ -246,14 +248,14 @@ export class EdfiTenantsGlobalController {
     @ReqSbEnvironment() sbEnvironment: SbEnvironment,
     @ReqEdfiTenant() edfiTenant: EdfiTenant,
     @Body() updateDto: PutEdfiTenantAdminApiRegister,
-    @ReqUser() user: GetSessionDataDto
+    @ReqUser() user: GetSessionDataDto,
   ) {
     if (sbEnvironment.version !== 'v1') {
       throw new BadRequestException('Only v1 environments support this operation.');
     }
     const result = await this.sbEnvironmentService.selfRegisterAdminApiV1(
       sbEnvironment,
-      addUserModifying(updateDto, user)
+      addUserModifying(updateDto, user),
     );
     if (
       result.status === 'ENOTFOUND' ||
@@ -273,7 +275,7 @@ export class EdfiTenantsGlobalController {
           message: 'message' in result ? result.message : undefined,
           data: 'data' in result ? result.data : undefined,
         },
-        400
+        400,
       );
     } else if (result.status === 'SUCCESS') {
       return toOperationResultDto({

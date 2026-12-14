@@ -9,4 +9,4 @@ export const EDORG_PRIVILEGES = {
 } as const;
 
 // Type for privilege values
-export type EdorgPrivilege = typeof EDORG_PRIVILEGES[keyof typeof EDORG_PRIVILEGES];
+export type EdorgPrivilege = (typeof EDORG_PRIVILEGES)[keyof typeof EDORG_PRIVILEGES];

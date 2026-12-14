@@ -60,7 +60,7 @@ describe('apiClientQueriesV3 wiring', () => {
   it('getAll builds the v3 admin-api path and appends the applicationId filter', () => {
     const query = apiClientQueriesV3.getAll(
       { edfiTenant, teamId: 1 },
-      { applicationId: 7 }
+      { applicationId: 7 },
     ) as unknown as { queryKey: unknown[]; queryFn: () => unknown };
 
     // getAll's URL is derived via standardPath the same way as its queryKey;

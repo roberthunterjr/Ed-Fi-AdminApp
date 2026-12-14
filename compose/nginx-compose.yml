@@ -18,6 +18,10 @@ services:
       # Note: this port must match the port in the `X-Forwarded-Port`
       # header in the `default.conf.template` file.
       EXTERNAL_PORT: 443
+      # Upstreams for the Admin App and Keycloak routes; override to proxy services running outside this Compose project.
+      ADMINAPP_FE_UPSTREAM: ${ADMINAPP_FE_UPSTREAM:-edfiadminapp-fe:4200}
+      ADMINAPP_API_UPSTREAM: ${ADMINAPP_API_UPSTREAM:-edfiadminapp-api:3333}
+      KEYCLOAK_UPSTREAM: ${KEYCLOAK_UPSTREAM:-edfiadminapp-keycloak:8080}
     ports:
       - '443:443'
     restart: always
@@ -33,5 +37,3 @@ networks:
   edfiadminapp-network:
     external: true
     name: edfiadminapp-network
-
-

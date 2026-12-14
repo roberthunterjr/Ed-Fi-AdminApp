@@ -17,7 +17,7 @@ import { usePopBanner } from '../../../Layout/FeedbackBanner';
 
 import { userQueries } from '../../../api';
 import { mutationErrCallback } from '../../../helpers/mutationErrCallback';
-import { noop } from '@tanstack/react-table';
+import noop from 'lodash/noop';
 
 const resolver = classValidatorResolver(PutUserDto);
 
@@ -38,7 +38,7 @@ export const EditUser = () => {
     userQueries.getOne({
       id: params.userId,
       teamId: params.asId,
-    })
+    }),
   ).data;
   const {
     register,
@@ -57,9 +57,9 @@ export const EditUser = () => {
             {
               ...mutationErrCallback({ popGlobalBanner: popBanner, setFormError: setError }),
               onSuccess: goToView,
-            }
+            },
           )
-          .catch(noop)
+          .catch(noop),
       )}
     >
       <FormControl isInvalid={!!errors.givenName}>

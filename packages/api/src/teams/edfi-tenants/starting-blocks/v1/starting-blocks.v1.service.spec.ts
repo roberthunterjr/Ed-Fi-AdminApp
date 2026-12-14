@@ -28,10 +28,9 @@ describe('StartingBlocksServiceV1.syncTenantResourceTree', () => {
     });
     // Guard clause below the relations load, reached only if the query resolved correctly
     expect(result).toEqual({ status: 'INVALID_ENVIRONMENT_TENANTS' });
-
   });
 });
-  
+
 describe('StartingBlocksServiceV1 — syncEnvironmentEverything ownership cache flush', () => {
   let service: StartingBlocksServiceV1;
   let edfiTenantsRepository: { find: jest.Mock; save: jest.Mock };

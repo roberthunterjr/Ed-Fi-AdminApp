@@ -1,25 +1,49 @@
 import 'reflect-metadata';
 import { EditApplication } from './EditApplication';
 
-jest.mock('react', () => ({ ...jest.requireActual('react'), useMemo: (factory: () => unknown) => factory() }));
+jest.mock('react', () => ({
+  ...jest.requireActual('react'),
+  useMemo: (factory: () => unknown) => factory(),
+  // EditApplicationForm is invoked as a plain function (not via a real React
+  // render), so useState has no dispatcher to attach to. Stub it the same way
+  // useMemo is stubbed above: return the initial value, discard updates
+  // (nothing in this suite exercises the ODS selector's onChange interaction).
+  useState: (initial: unknown) => [
+    typeof initial === 'function' ? (initial as () => unknown)() : initial,
+    jest.fn(),
+  ],
+}));
 
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTeamEdfiTenantNavContextLoaded } from '../../helpers';
+import { SelectOds } from '../../helpers/EntitySelectors';
 import { useApplicationConfig } from './applicationConfig';
 
 jest.mock('react-router', () => ({ useNavigate: jest.fn() }));
 jest.mock('react-hook-form', () => ({ useForm: jest.fn() }));
-jest.mock('@tanstack/react-query', () => ({ useQuery: jest.fn(() => ({ data: {} })), useQueryClient: jest.fn() }));
-jest.mock('@hookform/resolvers/class-validator', () => ({ classValidatorResolver: jest.fn((Dto) => Dto) }));
+jest.mock('@tanstack/react-query', () => ({
+  useQuery: jest.fn(() => ({ data: {} })),
+  useQueryClient: jest.fn(),
+}));
+jest.mock('@hookform/resolvers/class-validator', () => ({
+  classValidatorResolver: jest.fn((Dto) => Dto),
+}));
 jest.mock('../../Layout/FeedbackBanner', () => ({ usePopBanner: jest.fn(() => jest.fn()) }));
 jest.mock('../../helpers', () => ({
   useTeamEdfiTenantNavContextLoaded: jest.fn(),
   getRelationDisplayName: jest.fn(() => '-'),
-  useOdsTerminology: jest.fn(() => ({ singular: 'ODS', plural: 'Ods', listTitle: 'ODS', createTitle: 'Create ODS' })),
+  useOdsTerminology: jest.fn(() => ({
+    singular: 'ODS',
+    plural: 'Ods',
+    listTitle: 'ODS',
+    createTitle: 'Create ODS',
+  })),
 }));
-jest.mock('../../helpers/mutationErrCallback', () => ({ mutationErrCallback: jest.fn(() => ({})) }));
+jest.mock('../../helpers/mutationErrCallback', () => ({
+  mutationErrCallback: jest.fn(() => ({})),
+}));
 jest.mock('../../helpers/EntitySelectors', () => ({
   SelectClaimsetV2: () => null,
   SelectEdorg: () => null,
@@ -27,9 +51,23 @@ jest.mock('../../helpers/EntitySelectors', () => ({
   SelectProfile: () => null,
   SelectVendorV2: () => null,
 }));
-jest.mock('../../api', () => ({ applicationQueriesV2: { put: jest.fn() }, edorgQueries: { getAll: jest.fn() }, profileQueriesV2: { getAll: jest.fn() }, queryKey: jest.fn() }));
-jest.mock('../../api-v2', () => ({ QUERY_KEYS: { edfiTenants: 'edfiTenants', applications: 'applications', integrationProviders: 'integrationProviders', integrationApps: 'integrationApps' } }));
-jest.mock('@edanalytics/common-ui', () => ({ Icons: { Delete: () => null, InfoCircle: () => null } }));
+jest.mock('../../api', () => ({
+  applicationQueriesV2: { put: jest.fn() },
+  edorgQueries: { getAll: jest.fn() },
+  profileQueriesV2: { getAll: jest.fn() },
+  queryKey: jest.fn(),
+}));
+jest.mock('../../api-v2', () => ({
+  QUERY_KEYS: {
+    edfiTenants: 'edfiTenants',
+    applications: 'applications',
+    integrationProviders: 'integrationProviders',
+    integrationApps: 'integrationApps',
+  },
+}));
+jest.mock('@edanalytics/common-ui', () => ({
+  Icons: { Delete: () => null, InfoCircle: () => null },
+}));
 jest.mock('./applicationConfig', () => ({
   useApplicationConfig: Object.assign(jest.fn(), { match: jest.fn() }),
   getDataStoreIds: jest.requireActual('./applicationEntity').getDataStoreIds,
@@ -62,11 +100,33 @@ const getFormElement = (application: Record<string, unknown> = defaultApplicatio
   return (outer.type as (props: unknown) => React.ReactElement)(outer.props);
 };
 
+// SelectOds is never actually invoked in this suite (getFormElement only
+// renders EditApplicationForm itself, one level deep) — this walks the
+// returned element tree to find its props without needing a real render.
+const findElement = (node: unknown, type: unknown): React.ReactElement | undefined => {
+  if (!node || typeof node !== 'object') return undefined;
+  const el = node as React.ReactElement<{ children?: unknown }>;
+  if (el.type === type) return el;
+  const children = el.props?.children;
+  if (Array.isArray(children)) {
+    for (const child of children) {
+      const found = findElement(child, type);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  return findElement(children, type);
+};
+
 const setup = (version: 'v2' | 'v3', claimsetGetAll = jest.fn()) => {
   const putMutateAsync = jest.fn().mockResolvedValue(undefined);
   mockUseNavigate.mockReturnValue(jest.fn());
   mockUseQueryClient.mockReturnValue({ invalidateQueries: jest.fn() });
-  mockUseNavContext.mockReturnValue({ edfiTenantId: 3, teamId: 1, edfiTenant: { id: 3, sbEnvironmentId: 2 } });
+  mockUseNavContext.mockReturnValue({
+    edfiTenantId: 3,
+    teamId: 1,
+    edfiTenant: { id: 3, sbEnvironmentId: 2 },
+  });
   mockUseClaimsetConfig.mockReturnValue({ queries: { getAll: claimsetGetAll } });
   // handleSubmit's submit callback merges the real `defaultValues` passed to
   // useForm(...) with a couple overrides, mirroring how react-hook-form
@@ -79,10 +139,8 @@ const setup = (version: 'v2' | 'v3', claimsetGetAll = jest.fn()) => {
     control: {},
     watch: jest.fn(() => []),
     setValue: jest.fn(),
-    handleSubmit:
-      (submit: (data: Record<string, unknown>) => Promise<void>) =>
-      () =>
-        submit({ ...options.defaultValues, id: 1, applicationName: 'App' }),
+    handleSubmit: (submit: (data: Record<string, unknown>) => Promise<void>) => () =>
+      submit({ ...options.defaultValues, id: 1, applicationName: 'App' }),
     setError: jest.fn(),
     formState: { errors: {}, isSubmitting: false },
   }));
@@ -91,7 +149,9 @@ const setup = (version: 'v2' | 'v3', claimsetGetAll = jest.fn()) => {
     queries: { put: jest.fn(() => ({ mutateAsync: putMutateAsync })) },
     PutFormDto: class PutFormDtoStub {},
   };
-  mockMatch.mockImplementation((handlers: Record<string, (cfg: typeof config) => unknown>) => handlers[version](config));
+  mockMatch.mockImplementation((handlers: Record<string, (cfg: typeof config) => unknown>) =>
+    handlers[version](config),
+  );
   return { putMutateAsync };
 };
 
@@ -118,7 +178,7 @@ describe('EditApplication', () => {
     await form.props.onSubmit();
     expect(putMutateAsync).toHaveBeenCalledWith(
       expect.objectContaining({ entity: expect.objectContaining({ integrationProviderId: 42 }) }),
-      expect.anything()
+      expect.anything(),
     );
   });
 
@@ -143,13 +203,30 @@ describe('EditApplication', () => {
     expect(entity).not.toHaveProperty('dataStoreId');
   });
 
-  it('writes the resolved ODS id to dataStoreId (not odsInstanceId) for a v3 tenant', async () => {
+  it('does not submit dataStoreId (or odsInstanceId) for a v3 tenant — data-store assignment is an apiClient concern per AC-630', async () => {
     const { putMutateAsync } = setup('v3');
     // defaultApplication is already V3-shaped: `dataStoreIds`, no `odsInstanceIds`.
     const form = getFormElement(defaultApplication);
     await form.props.onSubmit();
     const [[{ entity }]] = putMutateAsync.mock.calls;
-    expect(entity.dataStoreId).toBe(3);
+    expect(entity).not.toHaveProperty('dataStoreId');
     expect(entity).not.toHaveProperty('odsInstanceId');
+  });
+
+  // AC-630 follow-up: selecting a different ODS on Edit no longer does
+  // anything for a v3 tenant (see the test above), so the control is
+  // disabled rather than left looking editable with no effect.
+  it('disables the ODS selector for a v3 tenant', () => {
+    setup('v3');
+    const form = getFormElement();
+    const odsSelect = findElement(form, SelectOds);
+    expect(odsSelect?.props.isDisabled).toBe(true);
+  });
+
+  it('keeps the ODS selector enabled for a v2 tenant — odsInstanceId is a genuine, submitted write field', () => {
+    setup('v2');
+    const form = getFormElement();
+    const odsSelect = findElement(form, SelectOds);
+    expect(odsSelect?.props.isDisabled).toBe(false);
   });
 });

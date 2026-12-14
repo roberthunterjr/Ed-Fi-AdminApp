@@ -16,7 +16,7 @@ export class IntegrationProvider extends EntityBase implements IIntegrationProvi
 
   @OneToMany(
     'IntegrationApp',
-    (integrationApp: IIntegrationApp) => integrationApp.integrationProvider
+    (integrationApp: IIntegrationApp) => integrationApp.integrationProvider,
   )
   integrationApps: IIntegrationApp[];
 

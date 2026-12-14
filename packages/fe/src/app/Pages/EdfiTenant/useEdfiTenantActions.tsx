@@ -14,7 +14,7 @@ export const useEdfiTenantActions = (edfiTenant: GetEdfiTenantDto | undefined): 
   const deleteTenant = edfiTenantQueries.delete({ sbEnvironmentId, teamId });
 
   const canDelete = useAuthorize(
-    teamBaseAuthConfig(sbEnvironmentId, teamId, 'team.sb-environment:delete-tenant')
+    teamBaseAuthConfig(sbEnvironmentId, teamId, 'team.sb-environment:delete-tenant'),
   );
   return edfiTenant
     ? {
@@ -25,7 +25,7 @@ export const useEdfiTenantActions = (edfiTenant: GetEdfiTenantDto | undefined): 
           to: `/as/${teamId}/sb-environments/${sbEnvironmentId}/edfi-tenants/${edfiTenant.id}`,
           onClick: () =>
             navigate(
-              `/as/${teamId}/sb-environments/${sbEnvironmentId}/edfi-tenants/${edfiTenant.id}`
+              `/as/${teamId}/sb-environments/${sbEnvironmentId}/edfi-tenants/${edfiTenant.id}`,
             ),
         },
         ...(canDelete
@@ -44,7 +44,7 @@ export const useEdfiTenantActions = (edfiTenant: GetEdfiTenantDto | undefined): 
                       onSuccess: () =>
                         edfiTenantId !== undefined &&
                         navigate(`/as/${teamId}/sb-environments/${sbEnvironmentId}/edfi-tenants`),
-                    }
+                    },
                   ),
                 confirm: true,
               },

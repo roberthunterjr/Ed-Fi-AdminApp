@@ -20,7 +20,7 @@ export const VendorPageContent = () => {
       teamId,
       id: params.vendorId,
       edfiTenant,
-    })
+    }),
   ).data;
   const { edit } = useSearchParamsObject() as { edit?: boolean };
 
@@ -37,7 +37,7 @@ const VendorPageTitle = () => {
       teamId,
       id: params.vendorId,
       edfiTenant,
-    })
+    }),
   ).data;
   return <>{vendor?.company || 'Vendor'}</>;
 };
@@ -67,7 +67,7 @@ export const VendorPageActions = () => {
       teamId,
       id: params.vendorId,
       edfiTenant,
-    })
+    }),
   ).data;
 
   const actions = useVendorActions(vendor);

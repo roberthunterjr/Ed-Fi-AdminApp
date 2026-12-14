@@ -94,7 +94,7 @@ export const CreateOwnershipGlobalPage = () => {
     number | undefined,
     number | undefined,
     number | undefined,
-    PostOwnershipDto['type']
+    PostOwnershipDto['type'],
   ] = watch(['edfiTenantId', 'integrationProviderId', 'odsId', 'sbEnvironmentId', 'type']);
   const isSbEnvironment = type === OWNERSHIP_RESOURCE_TYPE.sbEnvironment;
   const isEdfiTenant = type === OWNERSHIP_RESOURCE_TYPE.edfiTenant;
@@ -107,14 +107,14 @@ export const CreateOwnershipGlobalPage = () => {
       id: edfiTenantId ?? 0,
       sbEnvironmentId: sbEnvironmentId ?? 0,
       enabled: !!edfiTenantId,
-    })
+    }),
   );
 
   const edorgs = useQuery(
     edorgQueries.getAll({
       edfiTenant: edfiTenant || ({} as GetEdfiTenantDto),
       enabled: !!edfiTenant?.id,
-    })
+    }),
   );
 
   const filteredEdorgOptions = useMemo(() => {
@@ -130,7 +130,7 @@ export const CreateOwnershipGlobalPage = () => {
             subLabel: `${v.educationOrganizationId} ${v.discriminatorShort}`,
             discriminator: v.discriminator,
           },
-        ])
+        ]),
     );
   }, [edorgs, odsId]);
 
@@ -156,7 +156,7 @@ export const CreateOwnershipGlobalPage = () => {
       {
         ...mutationErrCallback({ setFormError, popGlobalBanner }),
         onSuccess: (result) => navigate(`/ownerships/${result.id}`),
-      }
+      },
       // error already handled by mutationErrCallback's onError above
     ).catch(() => undefined);
   };

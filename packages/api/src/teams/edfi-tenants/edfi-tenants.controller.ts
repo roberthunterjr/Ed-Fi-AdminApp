@@ -11,6 +11,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { AuditDelete } from '../../audit/audit-delete.decorator';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
@@ -36,7 +37,7 @@ export class EdfiTenantsController {
     private readonly startingBlocksServiceV2: StartingBlocksServiceV2,
     @InjectRepository(EdfiTenant)
     private edfiTenantsRepository: Repository<EdfiTenant>,
-    private readonly authService: AuthService
+    private readonly authService: AuthService,
   ) {}
 
   @Get()
@@ -51,13 +52,13 @@ export class EdfiTenantsController {
   async findAll(
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @Param('sbEnvironmentId', new ParseIntPipe()) sbEnvironmentId: number,
-    @InjectFilter('team.sb-environment.edfi-tenant:read') validIds: Ids
+    @InjectFilter('team.sb-environment.edfi-tenant:read') validIds: Ids,
   ) {
     return toGetEdfiTenantDto(
       await this.edfiTenantsRepository.findBy({
         ...whereIds(validIds),
         sbEnvironmentId,
-      })
+      }),
     );
   }
 
@@ -73,13 +74,13 @@ export class EdfiTenantsController {
   async findOne(
     @Param('edfiTenantId', new ParseIntPipe()) edfiTenantId: number,
     @Param('sbEnvironmentId', new ParseIntPipe()) sbEnvironmentId: number,
-    @Param('teamId', new ParseIntPipe()) _teamId: number
+    @Param('teamId', new ParseIntPipe()) _teamId: number,
   ) {
     return toGetEdfiTenantDto(
       await this.edfiTenantsRepository.findOneBy({
         id: edfiTenantId,
         sbEnvironmentId,
-      })
+      }),
     );
   }
 
@@ -99,9 +100,12 @@ export class EdfiTenantsController {
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @ReqSbEnvironment() sbEnvironment: SbEnvironment,
     @Body() tenant: PostEdfiTenantDto,
-    @ReqUser() user: GetSessionDataDto
+    @ReqUser() user: GetSessionDataDto,
   ) {
-    const result = await this.edfiTenantService.create(sbEnvironment, addUserCreating(tenant, user));
+    const result = await this.edfiTenantService.create(
+      sbEnvironment,
+      addUserCreating(tenant, user),
+    );
     await this.authService.reloadTeamOwnershipCache(teamId);
     return result;
   }
@@ -109,6 +113,7 @@ export class EdfiTenantsController {
   @SbVersion('v2')
   @Operation('Deleting tenants')
   @Delete(':edfiTenantId')
+  @AuditDelete(EdfiTenant, 'edfiTenantId')
   @Authorize({
     privilege: 'team.sb-environment:delete-tenant',
     subject: {
@@ -122,7 +127,7 @@ export class EdfiTenantsController {
     @Param('sbEnvironmentId', new ParseIntPipe()) sbEnvironmentId: number,
     @Param('teamId', new ParseIntPipe()) teamId: number,
     @ReqSbEnvironment() sbEnvironment: SbEnvironment,
-    @ReqEdfiTenant() edfiTenant: EdfiTenant
+    @ReqEdfiTenant() edfiTenant: EdfiTenant,
   ) {
     return this.edfiTenantService.delete(sbEnvironment, edfiTenant);
   }

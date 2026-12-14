@@ -32,6 +32,11 @@ module.exports = {
   // Admin API EdOrg refresh polling
   ADMINAPI_REFRESH_POLL_ATTEMPTS: 10,
   ADMINAPI_REFRESH_POLL_INTERVAL_MS: 5000,
+  // Admin API datastore create/delete job tracking (720 x 5s = 60 min)
+  ADMINAPI_DATASTORE_JOB_POLL_INTERVAL_MS: 5000,
+  ADMINAPI_DATASTORE_JOB_POLL_ATTEMPTS: 720,
+  // How many datastore jobs one API instance tracks at once
+  ADMINAPI_DATASTORE_JOB_CONCURRENCY: 5,
   TYPEORM_LOGGING: undefined,
   // TypeORM database resilience configuration
   TYPEORM_RETRY_ATTEMPTS: 3,
@@ -44,7 +49,7 @@ module.exports = {
       const secretValueRaw = await secretsClient.send(
         new GetSecretValueCommand({
           SecretId: this.AWS_AUTH0_CONFIG_SECRET,
-        })
+        }),
       );
       if (secretValueRaw.SecretString === undefined) {
         throw new Error('No client config values defined for auth0 when requesting secrets');
@@ -64,7 +69,7 @@ module.exports = {
   DB_CONNECTION_STRING: defer(function () {
     // Derive Postgres sslmode safely without JSON.parse
     const sslRaw = this.DB_SSL;
-    const ssl = (sslRaw === true || sslRaw === 'true') ? 'require' : 'disable';
+    const ssl = sslRaw === true || sslRaw === 'true' ? 'require' : 'disable';
     const engine = this.DB_ENGINE || 'pgsql';
     if (this.AWS_DB_SECRET) {
       // eslint-disable-next-line no-async-promise-executor
@@ -75,7 +80,7 @@ module.exports = {
         const secretValueRaw = await secretsClient.send(
           new GetSecretValueCommand({
             SecretId: this.AWS_DB_SECRET,
-          })
+          }),
         );
 
         if (secretValueRaw.SecretString === undefined) {
@@ -96,7 +101,17 @@ module.exports = {
           MSSQL_DB_PORT,
           MSSQL_DB_DATABASE,
         } = this.DB_SECRET_VALUE;
-        const connString = `mssql://${MSSQL_DB_USERNAME}:${MSSQL_DB_PASSWORD}@${MSSQL_DB_HOST}:${MSSQL_DB_PORT}/${MSSQL_DB_DATABASE}?encrypt=${this.DB_SSL}&trustServerCertificate=${this.DB_TRUST_CERTIFICATE}`;
+        // Percent-encode anything that carries user-chosen characters. SQL Server's password
+        // complexity rules push operators towards '@', '#', '!' and friends, and interpolating
+        // those raw produces a URL that parses wrongly: '@' splits the authority in the wrong
+        // place and '#' truncates at the fragment. Consumers decode -- TypeORM's
+        // DriverUtils already calls decodeURIComponent on the credentials, so without encoding
+        // here it decodes a value that was never encoded and throws outright on a '%'.
+        const connString = `mssql://${encodeURIComponent(MSSQL_DB_USERNAME)}:${encodeURIComponent(
+          MSSQL_DB_PASSWORD,
+        )}@${MSSQL_DB_HOST}:${MSSQL_DB_PORT}/${encodeURIComponent(
+          MSSQL_DB_DATABASE,
+        )}?encrypt=${this.DB_SSL}&trustServerCertificate=${this.DB_TRUST_CERTIFICATE}`;
 
         return connString;
       }
@@ -108,7 +123,7 @@ module.exports = {
         DB_USERNAME,
         DB_PASSWORD,
         DB_HOST,
-        ssl
+        ssl,
       );
     }
   }),
@@ -123,7 +138,7 @@ module.exports = {
         const secretValueRaw = await secretsClient.send(
           new GetSecretValueCommand({
             SecretId: this.AWS_DB_ENCRYPTION_SECRET,
-          })
+          }),
         );
 
         if (secretValueRaw.SecretString === undefined) {
@@ -143,6 +158,35 @@ module.exports = {
       // locally we expect plain (non-promise) values. Especially the TypeORM migration CLI.
       out = { ...this.DB_ENCRYPTION_SECRET_VALUE };
       global.DB_SECRETS_ENCRYPTION = out;
+    }
+    return out;
+  }),
+  SESSION_SECRET: defer(function () {
+    let out;
+    if (this.AWS_SESSION_SECRET) {
+      const secretsClient = new SecretsManagerClient({
+        region: this.AWS_REGION,
+      });
+      out = secretsClient
+        .send(
+          new GetSecretValueCommand({
+            SecretId: this.AWS_SESSION_SECRET,
+          }),
+        )
+        .then((secretValueRaw) => {
+          if (secretValueRaw.SecretString === undefined) {
+            throw new Error(
+              'No client config values defined for the session secret when requesting secrets',
+            );
+          }
+
+          const secret = JSON.parse(secretValueRaw.SecretString);
+          return Array.isArray(secret) ? secret : [secret];
+        });
+    } else {
+      // locally we expect plain (non-promise) values.
+      const value = this.SESSION_SECRET_VALUE;
+      out = Array.isArray(value) ? value : [value];
     }
     return out;
   }),
@@ -166,15 +210,20 @@ module.exports = {
   RATE_LIMIT_LIMIT: 100,
 
   USE_PKCE: true,
-  
+
   // Default to false for local development, can be overridden in production with environment variable. Set to true to enable SSL verification.
-  SSL_VERIFICATION: false, 
+  SSL_VERIFICATION: false,
 
   // Set the _minimum_ log level. This uses NestJs logging, so the allowed values are: verbose, debug, log, warn, error, fatal
   LOG_LEVEL: 'log',
 
+  // Audit logging
+  AUDIT_LOGGING_ENABLED: true, // Master switch for audit logging
+
   // Certification artifact configuration
-  CERT_BRUNO_SRC_REF: 'v2.1.0', // Tag name or commit ref
-  CERT_BRUNO_SRC_CHECKSUM: '71840f51f464c60d7b90c7bbf08d9be039df291d51dd69085ffc4703b98f11e6', // SHA-256 checksum of the artifact zip file for integrity verification
+  CERT_BRUNO_SRC_REF: 'commit-f41d657ff1dcb6522264b4bcfe1628f04eb09cc3', // Tag name or commit ref
+  CERT_BRUNO_SRC_CHECKSUM: '3a1daf650227086600f2e2dba94e421bb3b8fc1d91131ca571f416ee58c25f4f', // SHA-256 checksum of the artifact zip file for integrity verification
   CERT_BRUNO_ON_DOWNLOAD_ERROR: 'error', // 'error' | 'warning' // Whether to error out or just warn if there's a problem downloading or initializing the certification artifact. Note that if set to 'warning' and there's a problem with the certification artifact, any API routes depending on it will fail at runtime when they attempt to use the artifact.
+  CERT_BRUNO_RUN_TIMEOUT_MS: 45000, // Kill a certification step run after this many milliseconds. Must stay below the reverse proxy read timeout (nginx default 60s) since discovery and workspace setup run before Bruno
+  CERT_BRUNO_MAX_CONCURRENT_RUNS: 2, // Simultaneous certification step runs per API instance
 };

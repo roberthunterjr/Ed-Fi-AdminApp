@@ -15,7 +15,7 @@ export const SbEnvironmentSyncDateOverlay = (props: { left?: boolean }) => {
     sbEnvironmentQueries.getOne({
       id: params.sbEnvironmentId,
       teamId,
-    })
+    }),
   );
   return sbEnvironment.data?.configPublic?.lastSuccessfulPull ? (
     <chakra.div position="relative" w="100%">
@@ -37,7 +37,7 @@ export const SbEnvironmentSyncDateValue = forwardRef<StyleProps, 'span'>((props,
     sbEnvironmentQueries.getOne({
       id: params.sbEnvironmentId,
       teamId,
-    })
+    }),
   );
   return (
     <Tooltip hasArrow label="Ed-Orgs are not shown live. They're synced from Ed-Fi once per day.">

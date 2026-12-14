@@ -10,7 +10,7 @@ export class SbeConfigReorg1687190483472 implements MigrationInterface {
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     throw new Error(
-      'No "down" migration for sbe-config-reorg. This migration was created to prove out the migrations system, but there is no down method because we are still pre-production and there is no need for such frivolous things.'
+      'No "down" migration for sbe-config-reorg. This migration was created to prove out the migrations system, but there is no down method because we are still pre-production and there is no need for such frivolous things.',
     );
   }
 }

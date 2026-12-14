@@ -101,7 +101,7 @@ const sameOrigin = (a: string, b: string): boolean => {
  */
 export const fetchAdminApiTenancy = async (
   adminApiInfo: AdminApiInfoWithUrls,
-  adminApiUrl?: string
+  adminApiUrl?: string,
 ): Promise<TenancyResult> => {
   const tenancyUrl = adminApiInfo?.urls?.tenancy;
 
@@ -112,11 +112,11 @@ export const fetchAdminApiTenancy = async (
 
   if (adminApiUrl && !sameOrigin(tenancyUrl, adminApiUrl)) {
     logger.warn(
-      `Refusing to call tenancy endpoint ${tenancyUrl}: its origin does not match the configured Admin API URL ${adminApiUrl}`
+      `Refusing to call tenancy endpoint ${tenancyUrl}: its origin does not match the configured Admin API URL ${adminApiUrl}`,
     );
     throw new AdminApiTenancyError(
       'UNAVAILABLE',
-      'Could not determine tenancy for this Management API.'
+      'Could not determine tenancy for this Management API.',
     );
   }
 
@@ -144,20 +144,22 @@ export const fetchAdminApiTenancy = async (
     }
 
     logger.warn(
-      `Failed to read tenancy from ${tenancyUrl} (status ${status ?? 'none'}): ${JSON.stringify(body ?? (error as Error)?.message)}`
+      `Failed to read tenancy from ${tenancyUrl} (status ${status ?? 'none'}): ${JSON.stringify(body ?? (error as Error)?.message)}`,
     );
     throw new AdminApiTenancyError(
       'UNAVAILABLE',
-      'Could not determine tenancy for this Management API.'
+      'Could not determine tenancy for this Management API.',
     );
   }
 
   const rawTenants = data?.tenants;
   if (!Array.isArray(rawTenants) || !rawTenants.every((t) => typeof t === 'string')) {
-    logger.warn(`Tenancy endpoint ${tenancyUrl} returned a malformed tenants field: ${JSON.stringify(rawTenants)}`);
+    logger.warn(
+      `Tenancy endpoint ${tenancyUrl} returned a malformed tenants field: ${JSON.stringify(rawTenants)}`,
+    );
     throw new AdminApiTenancyError(
       'UNAVAILABLE',
-      'Could not determine tenancy for this Management API.'
+      'Could not determine tenancy for this Management API.',
     );
   }
 

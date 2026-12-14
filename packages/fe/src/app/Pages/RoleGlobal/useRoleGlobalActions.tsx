@@ -84,7 +84,7 @@ export const useRoleGlobalActions = (role: GetRoleDto | undefined): ActionsType 
                                         },
                                         ...mutationErrCallback({ popGlobalBanner: popBanner }),
                                         onSettled: props.onDelete,
-                                      }
+                                      },
                                     );
                                   }}
                                 >
@@ -99,7 +99,7 @@ export const useRoleGlobalActions = (role: GetRoleDto | undefined): ActionsType 
                         mutationErrCallback({ popGlobalBanner: popBanner }).onError(err);
                       },
                       onSuccess: () => navigate(`/roles`),
-                    }
+                    },
                   ),
                 confirm: true,
               },

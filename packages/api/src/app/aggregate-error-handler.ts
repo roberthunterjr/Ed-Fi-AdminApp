@@ -21,7 +21,9 @@ export class AggregateErrorHandler {
     if (this.isAggregateError(error)) {
       const aggregateError = error as AggregateErrorLike;
 
-      this.logger.debug(`AggregateError detected with ${aggregateError.errors.length} individual errors:`);
+      this.logger.debug(
+        `AggregateError detected with ${aggregateError.errors.length} individual errors:`,
+      );
 
       let databaseErrorCount = 0;
       let connectionErrorCount = 0;
@@ -29,7 +31,8 @@ export class AggregateErrorHandler {
 
       // Analyze individual errors within the AggregateError
       aggregateError.errors.forEach((individualError, index) => {
-        const errorMessage = individualError instanceof Error ? individualError.message : String(individualError);
+        const errorMessage =
+          individualError instanceof Error ? individualError.message : String(individualError);
         const errorCode = (individualError as DatabaseError)?.code;
 
         // Log each individual error for debugging
@@ -48,16 +51,18 @@ export class AggregateErrorHandler {
       const isDatabaseRelated = databaseErrorCount > 0 || connectionErrorCount > 0;
 
       if (isDatabaseRelated) {
-        this.logger.warn(`AggregateError: ${databaseErrorCount} database errors, ${connectionErrorCount} connection errors, ${otherErrorCount} other errors`);
+        this.logger.warn(
+          `AggregateError: ${databaseErrorCount} database errors, ${connectionErrorCount} connection errors, ${otherErrorCount} other errors`,
+        );
         return {
           isDatabaseRelated: true,
-          safeMessage: 'Database connection issues detected'
+          safeMessage: 'Database connection issues detected',
         };
       } else {
         this.logger.error(`AggregateError: ${otherErrorCount} non-database errors detected`);
         return {
           isDatabaseRelated: false,
-          safeMessage: 'Multiple system errors occurred'
+          safeMessage: 'Multiple system errors occurred',
         };
       }
     }
@@ -66,13 +71,13 @@ export class AggregateErrorHandler {
     if (this.isDatabaseConnectionError(error) || this.isConnectionError(error)) {
       return {
         isDatabaseRelated: true,
-        safeMessage: 'Database connection error'
+        safeMessage: 'Database connection error',
       };
     }
 
     return {
       isDatabaseRelated: false,
-      safeMessage: error instanceof Error ? error.message : 'Unknown error occurred'
+      safeMessage: error instanceof Error ? error.message : 'Unknown error occurred',
     };
   }
 
@@ -80,14 +85,18 @@ export class AggregateErrorHandler {
    * Check if an error is an AggregateError
    */
   static isAggregateError(error: unknown): error is AggregateErrorLike {
-    return error instanceof Error &&
-           error.name === 'AggregateError' &&
-           'errors' in error &&
-           Array.isArray((error as AggregateErrorLike).errors);
+    return (
+      error instanceof Error &&
+      error.name === 'AggregateError' &&
+      'errors' in error &&
+      Array.isArray((error as AggregateErrorLike).errors)
+    );
   }
 
   /**
    * Check if an individual error is database-related
+   * Unlike health-error.ts's log-disclosure allowlist, this also classifies message text.
+   * Review that allowlist when changing driver-code classification here.
    */
   private static isDatabaseConnectionError(error: unknown): boolean {
     if (!(error instanceof Error)) return false;
@@ -95,18 +104,20 @@ export class AggregateErrorHandler {
     const message = error.message.toLowerCase();
     const code = (error as DatabaseError)?.code;
 
-    return message.includes('database') ||
-           message.includes('connection') ||
-           message.includes('postgres') ||
-           message.includes('pgboss') ||
-           message.includes('typeorm') ||
-           code === 'ECONNREFUSED' ||
-           code === 'ECONNRESET' ||
-           code === '57P01' || // admin_shutdown
-           code === '57P03' || // cannot_connect_now
-           code === '08000' || // connection_exception
-           code === '08003' || // connection_does_not_exist
-           code === '08006';   // connection_failure
+    return (
+      message.includes('database') ||
+      message.includes('connection') ||
+      message.includes('postgres') ||
+      message.includes('pgboss') ||
+      message.includes('typeorm') ||
+      code === 'ECONNREFUSED' ||
+      code === 'ECONNRESET' ||
+      code === '57P01' || // admin_shutdown
+      code === '57P03' || // cannot_connect_now
+      code === '08000' || // connection_exception
+      code === '08003' || // connection_does_not_exist
+      code === '08006'
+    ); // connection_failure
   }
 
   /**
@@ -118,11 +129,13 @@ export class AggregateErrorHandler {
     const message = error.message.toLowerCase();
     const code = (error as DatabaseError)?.code;
 
-    return message.includes('connect') ||
-           message.includes('timeout') ||
-           message.includes('refused') ||
-           message.includes('reset') ||
-           code?.startsWith('ECONN');
+    return (
+      message.includes('connect') ||
+      message.includes('timeout') ||
+      message.includes('refused') ||
+      message.includes('reset') ||
+      code?.startsWith('ECONN')
+    );
   }
 
   /**
@@ -131,9 +144,7 @@ export class AggregateErrorHandler {
   static extractAllMessages(error: unknown): string[] {
     if (this.isAggregateError(error)) {
       const aggregateError = error as AggregateErrorLike;
-      return aggregateError.errors.map(err =>
-        err instanceof Error ? err.message : String(err)
-      );
+      return aggregateError.errors.map((err) => (err instanceof Error ? err.message : String(err)));
     }
 
     return [error instanceof Error ? error.message : String(error)];

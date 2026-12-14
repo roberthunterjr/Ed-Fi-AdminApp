@@ -12,7 +12,7 @@ export const ViewUser = () => {
     userQueries.getOne({
       id: params.userId,
       teamId: params.asId,
-    })
+    }),
   ).data;
 
   return user ? (

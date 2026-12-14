@@ -12,7 +12,7 @@ import { ChangeEvent } from 'react';
 import { PageTemplate } from '@edanalytics/common-ui';
 import { PostProfileDtoV2, PostProfileDtoV3 } from '@edanalytics/models';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
-import { noop } from '@tanstack/react-table';
+import noop from 'lodash/noop';
 import { useMemo, useState } from 'react';
 import { DefaultValues, Path, PathValue, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
@@ -44,7 +44,7 @@ function CreateProfileForm<D extends PostProfileDtoV2 | PostProfileDtoV3>(props:
   const navigate = useNavigate();
   const goToView = (id: string | number) =>
     navigate(
-      `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/profiles/${id}`
+      `/as/${teamId}/sb-environments/${edfiTenant.sbEnvironmentId}/edfi-tenants/${edfiTenant.id}/profiles/${id}`,
     );
   const parentPath = useNavToParent();
   const postProfile = queries.post({
@@ -71,10 +71,11 @@ function CreateProfileForm<D extends PostProfileDtoV2 | PostProfileDtoV3>(props:
   // is needed here (contrast with 527-design.md's v3Field example for a
   // field that only exists on one branch).
   const field = (name: keyof PostProfileDtoV2 & keyof PostProfileDtoV3) => name as Path<D>;
-  const errorMessage = (name: keyof PostProfileDtoV2 & keyof PostProfileDtoV3): string | undefined =>
+  const errorMessage = (
+    name: keyof PostProfileDtoV2 & keyof PostProfileDtoV3,
+  ): string | undefined =>
     (errors as Record<string, { message?: unknown } | undefined>)[name]?.message as
-      | string
-      | undefined;
+      string | undefined;
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -112,9 +113,9 @@ function CreateProfileForm<D extends PostProfileDtoV2 | PostProfileDtoV3>(props:
                 {
                   ...mutationErrCallback({ popGlobalBanner: popBanner, setFormError: setError }),
                   onSuccess: (result) => goToView(result.id),
-                }
+                },
               )
-              .catch(noop)
+              .catch(noop),
           )}
         >
           <FormControl isInvalid={!!errors.name}>

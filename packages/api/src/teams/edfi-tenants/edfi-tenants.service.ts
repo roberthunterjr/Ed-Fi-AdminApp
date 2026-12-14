@@ -19,7 +19,7 @@ export class EdfiTenantsService {
     private edfiTenantsRepository: Repository<EdfiTenant>,
     private readonly startingBlocksServiceV2: StartingBlocksServiceV2,
     private readonly adminApiServiceV1: AdminApiServiceV1,
-    private readonly adminApiServiceV2: AdminApiServiceV2
+    private readonly adminApiServiceV2: AdminApiServiceV2,
   ) {}
 
   async create(sbEnvironment: SbEnvironment, tenant: PostEdfiTenantDto) {
@@ -43,7 +43,7 @@ export class EdfiTenantsService {
             message: ('data' in result && result.data?.errorMessage) ?? result.status,
             type: 'Warning',
           },
-          500
+          500,
         );
       case 'SYNC_RESOURCE_TREE_FAILED':
         throw new CustomHttpException(
@@ -51,7 +51,7 @@ export class EdfiTenantsService {
             title: `${tenant.name} is created in Starting Blocks but the resource tree failed to sync to this app. Please try the sync again later.`,
             type: 'Warning',
           },
-          500
+          500,
         );
       case 'TENANT_RELOAD_FAILED':
         throw new CustomHttpException(
@@ -59,7 +59,7 @@ export class EdfiTenantsService {
             title: `${tenant.name} is created in Starting Blocks and SBAA but the EdFi servers failed to restart with the changes. Please try reloading tenants again later.`,
             type: 'Warning',
           },
-          500
+          500,
         );
       case 'SUCCESS':
         return toGetEdfiTenantDto(result.edfiTenant);
@@ -72,7 +72,7 @@ export class EdfiTenantsService {
             regarding: regarding(sbEnvironment),
             type: 'Error',
           },
-          500
+          500,
         );
 
       case 'FAILURE':
@@ -84,7 +84,7 @@ export class EdfiTenantsService {
             data: result?.data,
             type: 'Error',
           },
-          500
+          500,
         );
     }
   }
@@ -92,7 +92,7 @@ export class EdfiTenantsService {
   async delete(sbEnvironment: SbEnvironment, edfiTenant: EdfiTenant) {
     const removeResult = await this.startingBlocksServiceV2.deleteTenant(
       sbEnvironment,
-      edfiTenant.name
+      edfiTenant.name,
     );
     if (removeResult.status !== 'SUCCESS') {
       throw new CustomHttpException(
@@ -103,7 +103,7 @@ export class EdfiTenantsService {
           type: 'Error',
           regarding: regarding(edfiTenant),
         },
-        500
+        500,
       );
     }
 
@@ -115,8 +115,12 @@ export class EdfiTenantsService {
       edfiTenant.sbEnvironment.version === 'v1'
         ? await this.adminApiServiceV1.logIntoAdminApi(edfiTenant.sbEnvironment, edfiTenant.id)
         : edfiTenant.sbEnvironment.version === 'v2'
-        ? await this.adminApiServiceV2.login(edfiTenant.sbEnvironment, edfiTenant.id, edfiTenant.name)
-        : undefined;
+          ? await this.adminApiServiceV2.login(
+              edfiTenant.sbEnvironment,
+              edfiTenant.id,
+              edfiTenant.name,
+            )
+          : undefined;
     if (!result) {
       throw new Error('Environment lacks defined version and config.');
     }
@@ -135,7 +139,7 @@ export class EdfiTenantsService {
         message: adminApiLoginStatusMsgs[result.status],
         regarding: regarding(edfiTenant),
       },
-      500
+      500,
     );
   }
 }

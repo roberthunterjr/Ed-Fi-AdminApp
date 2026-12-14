@@ -60,7 +60,7 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
   describe('getTenants', () => {
     it('should successfully return default tenant with ODS instances', async () => {
       const environment = mockSbEnvironment as SbEnvironment;
-      
+
       // Mock successful API response with ODS instances
       const mockOdsInstancesResponse = [
         {
@@ -83,21 +83,26 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
 
       const mockGet = jest.fn().mockResolvedValue(mockOdsInstancesResponse);
 
-      jest.spyOn(service as unknown as AdminApiServiceV1WithPrivateClient, 'getAdminApiClientUsingEnv').mockReturnValue({
-        get: mockGet,
-      });
+      jest
+        .spyOn(
+          service as unknown as AdminApiServiceV1WithPrivateClient,
+          'getAdminApiClientUsingEnv',
+        )
+        .mockReturnValue({
+          get: mockGet,
+        });
 
       const result = await service.getTenants(environment);
 
       expect(mockGet).toHaveBeenCalledWith('v1/odsInstances');
       expect(result).toHaveLength(1);
-      
+
       // Verify default tenant structure
       expect(result[0]).toMatchObject({
         id: 'default',
         name: 'Test Environment',
       });
-      
+
       // Verify ODS instances are mapped correctly
       expect(result[0].odsInstances).toHaveLength(2);
       expect(result[0].odsInstances![0]).toMatchObject({
@@ -110,7 +115,7 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
         name: 'Test ODS',
         instanceType: 'Test',
       });
-      
+
       // Verify edOrgs are empty
       expect(result[0].odsInstances![0].edOrgs).toEqual([]);
       expect(result[0].odsInstances![1].edOrgs).toEqual([]);
@@ -118,7 +123,7 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
 
     it('should map only id, name, and instanceType from ODS instances', async () => {
       const environment = mockSbEnvironment as SbEnvironment;
-      
+
       const mockOdsInstancesResponse = [
         {
           id: 1,
@@ -133,9 +138,14 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
 
       const mockGet = jest.fn().mockResolvedValue(mockOdsInstancesResponse);
 
-      jest.spyOn(service as unknown as AdminApiServiceV1WithPrivateClient, 'getAdminApiClientUsingEnv').mockReturnValue({
-        get: mockGet,
-      });
+      jest
+        .spyOn(
+          service as unknown as AdminApiServiceV1WithPrivateClient,
+          'getAdminApiClientUsingEnv',
+        )
+        .mockReturnValue({
+          get: mockGet,
+        });
 
       const result = await service.getTenants(environment);
 
@@ -144,7 +154,7 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
       expect(odsInstance.name).toBe('ODS One');
       expect(odsInstance.instanceType).toBe('Production');
       expect(odsInstance.edOrgs).toEqual([]);
-      
+
       // Verify extra fields are not present
       expect(odsInstance).not.toHaveProperty('version');
       expect(odsInstance).not.toHaveProperty('isExtended');
@@ -154,7 +164,7 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
 
     it('should handle missing ODS instance ID by setting it to null', async () => {
       const environment = mockSbEnvironment as SbEnvironment;
-      
+
       const mockOdsInstancesResponse = [
         {
           name: 'ODS Without ID',
@@ -164,9 +174,14 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
 
       const mockGet = jest.fn().mockResolvedValue(mockOdsInstancesResponse);
 
-      jest.spyOn(service as unknown as AdminApiServiceV1WithPrivateClient, 'getAdminApiClientUsingEnv').mockReturnValue({
-        get: mockGet,
-      });
+      jest
+        .spyOn(
+          service as unknown as AdminApiServiceV1WithPrivateClient,
+          'getAdminApiClientUsingEnv',
+        )
+        .mockReturnValue({
+          get: mockGet,
+        });
 
       const result = await service.getTenants(environment);
 
@@ -176,7 +191,7 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
 
     it('should use "Unknown" for missing ODS instance names', async () => {
       const environment = mockSbEnvironment as SbEnvironment;
-      
+
       const mockOdsInstancesResponse = [
         {
           id: 1,
@@ -187,9 +202,14 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
 
       const mockGet = jest.fn().mockResolvedValue(mockOdsInstancesResponse);
 
-      jest.spyOn(service as unknown as AdminApiServiceV1WithPrivateClient, 'getAdminApiClientUsingEnv').mockReturnValue({
-        get: mockGet,
-      });
+      jest
+        .spyOn(
+          service as unknown as AdminApiServiceV1WithPrivateClient,
+          'getAdminApiClientUsingEnv',
+        )
+        .mockReturnValue({
+          get: mockGet,
+        });
 
       const result = await service.getTenants(environment);
 
@@ -198,12 +218,17 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
 
     it('should return empty odsInstances array when API returns empty array', async () => {
       const environment = mockSbEnvironment as SbEnvironment;
-      
+
       const mockGet = jest.fn().mockResolvedValue([]);
 
-      jest.spyOn(service as unknown as AdminApiServiceV1WithPrivateClient, 'getAdminApiClientUsingEnv').mockReturnValue({
-        get: mockGet,
-      });
+      jest
+        .spyOn(
+          service as unknown as AdminApiServiceV1WithPrivateClient,
+          'getAdminApiClientUsingEnv',
+        )
+        .mockReturnValue({
+          get: mockGet,
+        });
 
       const result = await service.getTenants(environment);
 
@@ -217,24 +242,34 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
 
     it('should throw error when odsInstances endpoint returns non-array', async () => {
       const environment = mockSbEnvironment as SbEnvironment;
-      
+
       const mockGet = jest.fn().mockResolvedValue({ unexpected: 'object' });
 
-      jest.spyOn(service as unknown as AdminApiServiceV1WithPrivateClient, 'getAdminApiClientUsingEnv').mockReturnValue({
-        get: mockGet,
-      });
+      jest
+        .spyOn(
+          service as unknown as AdminApiServiceV1WithPrivateClient,
+          'getAdminApiClientUsingEnv',
+        )
+        .mockReturnValue({
+          get: mockGet,
+        });
 
       await expect(service.getTenants(environment)).rejects.toThrow();
     });
 
     it('should use "Default Tenant" when environment name is missing', async () => {
       const envWithoutName = { ...mockSbEnvironment, name: '' } as SbEnvironment;
-      
+
       const mockGet = jest.fn().mockResolvedValue([]);
 
-      jest.spyOn(service as unknown as AdminApiServiceV1WithPrivateClient, 'getAdminApiClientUsingEnv').mockReturnValue({
-        get: mockGet,
-      });
+      jest
+        .spyOn(
+          service as unknown as AdminApiServiceV1WithPrivateClient,
+          'getAdminApiClientUsingEnv',
+        )
+        .mockReturnValue({
+          get: mockGet,
+        });
 
       const result = await service.getTenants(envWithoutName);
 
@@ -243,11 +278,16 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
 
     it('should throw error for authentication failures', async () => {
       const environment = mockSbEnvironment as SbEnvironment;
-      
+
       const axiosError = createAxiosError(401, 'Unauthorized');
-      jest.spyOn(service as unknown as AdminApiServiceV1WithPrivateClient, 'getAdminApiClientUsingEnv').mockReturnValue({
-        get: jest.fn().mockRejectedValue(axiosError),
-      });
+      jest
+        .spyOn(
+          service as unknown as AdminApiServiceV1WithPrivateClient,
+          'getAdminApiClientUsingEnv',
+        )
+        .mockReturnValue({
+          get: jest.fn().mockRejectedValue(axiosError),
+        });
 
       await expect(service.getTenants(environment)).rejects.toMatchObject({
         message: 'Unauthorized',
@@ -256,11 +296,16 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
 
     it('should throw error for server errors', async () => {
       const environment = mockSbEnvironment as SbEnvironment;
-      
+
       const axiosError = createAxiosError(500, 'Internal Server Error');
-      jest.spyOn(service as unknown as AdminApiServiceV1WithPrivateClient, 'getAdminApiClientUsingEnv').mockReturnValue({
-        get: jest.fn().mockRejectedValue(axiosError),
-      });
+      jest
+        .spyOn(
+          service as unknown as AdminApiServiceV1WithPrivateClient,
+          'getAdminApiClientUsingEnv',
+        )
+        .mockReturnValue({
+          get: jest.fn().mockRejectedValue(axiosError),
+        });
 
       await expect(service.getTenants(environment)).rejects.toMatchObject({
         message: 'Internal Server Error',
@@ -269,11 +314,16 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
 
     it('should throw error for network failures', async () => {
       const environment = mockSbEnvironment as SbEnvironment;
-      
+
       const networkError = new Error('Network Error');
-      jest.spyOn(service as unknown as AdminApiServiceV1WithPrivateClient, 'getAdminApiClientUsingEnv').mockReturnValue({
-        get: jest.fn().mockRejectedValue(networkError),
-      });
+      jest
+        .spyOn(
+          service as unknown as AdminApiServiceV1WithPrivateClient,
+          'getAdminApiClientUsingEnv',
+        )
+        .mockReturnValue({
+          get: jest.fn().mockRejectedValue(networkError),
+        });
 
       await expect(service.getTenants(environment)).rejects.toMatchObject({
         message: 'Network Error',
@@ -282,7 +332,7 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
 
     it('should return TenantDto array with correct structure', async () => {
       const environment = mockSbEnvironment as SbEnvironment;
-      
+
       const mockOdsInstancesResponse = [
         {
           id: 1,
@@ -293,9 +343,14 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
 
       const mockGet = jest.fn().mockResolvedValue(mockOdsInstancesResponse);
 
-      jest.spyOn(service as unknown as AdminApiServiceV1WithPrivateClient, 'getAdminApiClientUsingEnv').mockReturnValue({
-        get: mockGet,
-      });
+      jest
+        .spyOn(
+          service as unknown as AdminApiServiceV1WithPrivateClient,
+          'getAdminApiClientUsingEnv',
+        )
+        .mockReturnValue({
+          get: mockGet,
+        });
 
       const result = await service.getTenants(environment);
 
@@ -314,7 +369,7 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
 
     it('should always return edOrgs as empty array for each ODS instance', async () => {
       const environment = mockSbEnvironment as SbEnvironment;
-      
+
       const mockOdsInstancesResponse = [
         { id: 1, name: 'ODS 1', instanceType: 'Type1' },
         { id: 2, name: 'ODS 2', instanceType: 'Type2' },
@@ -323,9 +378,14 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
 
       const mockGet = jest.fn().mockResolvedValue(mockOdsInstancesResponse);
 
-      jest.spyOn(service as unknown as AdminApiServiceV1WithPrivateClient, 'getAdminApiClientUsingEnv').mockReturnValue({
-        get: mockGet,
-      });
+      jest
+        .spyOn(
+          service as unknown as AdminApiServiceV1WithPrivateClient,
+          'getAdminApiClientUsingEnv',
+        )
+        .mockReturnValue({
+          get: mockGet,
+        });
 
       const result = await service.getTenants(environment);
 
@@ -370,16 +430,19 @@ describe('AdminApiServiceV1 - Extension Methods', () => {
       ['negative', -5],
       ['non-integer', 1.5],
       ['Infinity', Infinity],
-    ])('should reject with a 400 CustomHttpException for a %s claimsetId', async (_desc, claimsetId) => {
-      const error: CustomHttpException = await service
-        .getClaimset(mockEdfiTenant as EdfiTenant, claimsetId)
-        .then(() => {
-          throw new Error('expected getClaimset to reject');
-        })
-        .catch((e) => e);
+    ])(
+      'should reject with a 400 CustomHttpException for a %s claimsetId',
+      async (_desc, claimsetId) => {
+        const error: CustomHttpException = await service
+          .getClaimset(mockEdfiTenant as EdfiTenant, claimsetId)
+          .then(() => {
+            throw new Error('expected getClaimset to reject');
+          })
+          .catch((e) => e);
 
-      expect(error).toBeInstanceOf(CustomHttpException);
-      expect(error.getStatus()).toBe(400);
-    });
+        expect(error).toBeInstanceOf(CustomHttpException);
+        expect(error.getStatus()).toBe(400);
+      },
+    );
   });
 });

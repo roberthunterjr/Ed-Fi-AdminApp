@@ -17,7 +17,6 @@ jest.mock('@edanalytics/common-ui', () => ({
 jest.mock('react-router', () => ({ useNavigate: jest.fn(), useParams: jest.fn() }));
 jest.mock('react-hook-form', () => ({ useForm: jest.fn() }));
 jest.mock('@tanstack/react-query', () => ({ useQueryClient: jest.fn() }));
-jest.mock('@tanstack/react-table', () => ({ noop: () => undefined }));
 jest.mock('@hookform/resolvers/class-validator', () => ({
   classValidatorResolver: jest.fn((Dto) => Dto),
 }));
@@ -27,7 +26,9 @@ jest.mock('../../helpers', () => ({
   useTeamEdfiTenantNavContextLoaded: jest.fn(),
   useOdsTerminology: jest.fn(),
 }));
-jest.mock('../../helpers/mutationErrCallback', () => ({ mutationErrCallback: jest.fn(() => ({})) }));
+jest.mock('../../helpers/mutationErrCallback', () => ({
+  mutationErrCallback: jest.fn(() => ({})),
+}));
 jest.mock('../../helpers/EntitySelectors', () => ({ SelectOds: () => null }));
 // Only referenced in a type position (`Parameters<typeof apiClientQueriesV2.post>`),
 // so babel elides the import — mocked anyway so a future value-level use can't
@@ -82,7 +83,7 @@ const getPageElement = () => {
 const setup = (
   version: 'v2' | 'v3',
   formData: Record<string, unknown>,
-  terminology = version === 'v3' ? v3Terminology : v2Terminology
+  terminology = version === 'v3' ? v3Terminology : v2Terminology,
 ) => {
   const postMutateAsync = jest.fn().mockResolvedValue({ id: 42 });
   const getAll = jest.fn(() => ({ queryKey: ['api-clients'] }));
@@ -112,7 +113,7 @@ const setup = (
     PostFormDto: class PostFormDtoStub {},
   };
   mockMatch.mockImplementation((handlers: Record<string, (cfg: typeof config) => unknown>) =>
-    handlers[version](config)
+    handlers[version](config),
   );
   return { postMutateAsync };
 };
@@ -133,7 +134,7 @@ describe('CreateApiClientPage', () => {
 
     expect(postMutateAsync).toHaveBeenCalledWith(
       { entity: expect.objectContaining({ odsInstanceIds: [9] }), pathParams: {} },
-      expect.anything()
+      expect.anything(),
     );
     // The V3-only field name must never appear on a V2 payload.
     const [[{ entity }]] = postMutateAsync.mock.calls;
@@ -153,7 +154,7 @@ describe('CreateApiClientPage', () => {
 
     expect(postMutateAsync).toHaveBeenCalledWith(
       { entity: expect.objectContaining({ dataStoreIds: [9] }), pathParams: {} },
-      expect.anything()
+      expect.anything(),
     );
     // The V2-only field name must never appear on a V3 payload.
     const [[{ entity }]] = postMutateAsync.mock.calls;

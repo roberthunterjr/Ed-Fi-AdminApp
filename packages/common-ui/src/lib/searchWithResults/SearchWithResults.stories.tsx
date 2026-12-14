@@ -13,8 +13,8 @@ const data = Object.values(
     Array.from({ length: 500 }, () => faker.science.chemicalElement()).map((element) => [
       element.symbol,
       element,
-    ])
-  )
+    ]),
+  ),
 );
 const ChemElement = (props: {
   element: { symbol: string; name: string; atomicNumber: number };

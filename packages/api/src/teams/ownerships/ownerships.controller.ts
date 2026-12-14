@@ -12,7 +12,7 @@ import { throwNotFound } from '../../utils';
 export class OwnershipsController {
   constructor(
     @InjectRepository(Ownership)
-    private ownershipsRepository: Repository<Ownership>
+    private ownershipsRepository: Repository<Ownership>,
   ) {}
 
   @Get()
@@ -37,12 +37,12 @@ export class OwnershipsController {
   })
   async findOne(
     @Param('ownershipId', new ParseIntPipe()) ownershipId: number,
-    @Param('teamId', new ParseIntPipe()) teamId: number
+    @Param('teamId', new ParseIntPipe()) teamId: number,
   ) {
     return toGetOwnershipDto(
       await this.ownershipsRepository
         .findOneByOrFail({ teamId, id: ownershipId })
-        .catch(throwNotFound)
+        .catch(throwNotFound),
     );
   }
 }

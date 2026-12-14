@@ -38,7 +38,11 @@ const useApplicationDetail = (applicationId: number) => {
   // TypeScript cannot resolve union-typed overloaded functions; cast to the
   // actual return type (same pattern as ApplicationsPage.tsx / ClaimsetsPage.tsx / ProfilesPage.tsx).
   const v3Query = useQuery({
-    ...(queries.getOne({ id: applicationId, edfiTenant, teamId: asId }) as unknown as UseQueryOptions<ApplicationEntity>),
+    ...(queries.getOne({
+      id: applicationId,
+      edfiTenant,
+      teamId: asId,
+    }) as unknown as UseQueryOptions<ApplicationEntity>),
     enabled: version === 'v3',
   });
 
@@ -91,15 +95,14 @@ export const ApplicationPageContent = () => {
     claimsetQueries.getAll({
       edfiTenant: edfiTenant,
       teamId: asId,
-    }) as UseQueryOptions<Record<string | number, ClaimsetEntity>>
+    }) as UseQueryOptions<Record<string | number, ClaimsetEntity>>,
   );
-  const claimsetsByName = Object.values(claimsets.data ?? {}).reduce<Record<string, ClaimsetEntity>>(
-    (map, claimset) => {
-      map[claimset.name] = claimset;
-      return map;
-    },
-    {}
-  );
+  const claimsetsByName = Object.values(claimsets.data ?? {}).reduce<
+    Record<string, ClaimsetEntity>
+  >((map, claimset) => {
+    map[claimset.name] = claimset;
+    return map;
+  }, {});
   const claimset =
     claimsetsByName && application ? claimsetsByName[application.claimSetName] : undefined;
 
@@ -116,13 +119,13 @@ export const ApplicationPageContent = () => {
             edfiTenant.sbEnvironment.startingBlocks,
             edfiTenant.sbEnvironment.domain,
             application.applicationName,
-            edfiTenant.name
+            edfiTenant.name,
           )
         : GetApplicationDtoV3.apiUrl(
             edfiTenant.sbEnvironment.startingBlocks,
             edfiTenant.sbEnvironment.domain,
             application.applicationName,
-            edfiTenant.name
+            edfiTenant.name,
           )
       : undefined;
 

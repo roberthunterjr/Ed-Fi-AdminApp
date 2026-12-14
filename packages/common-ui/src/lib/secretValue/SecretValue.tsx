@@ -1,8 +1,7 @@
 import { Attribute } from '..';
 
 type BooleanProps = { isMasked?: boolean; isUrlExternal?: boolean } & (
-  | { isUrl: true }
-  | { isUrl?: false }
+  { isUrl: true } | { isUrl?: false }
 );
 export type SecretFields = { key: string; label: string; booleans: BooleanProps }[];
 

@@ -19,12 +19,12 @@ export class IntegrationAppsTeamService {
     @InjectRepository(IntegrationApp)
     private integrationAppsRepository: Repository<IntegrationApp>,
     @InjectRepository(IntegrationAppDetailed)
-    private integrationAppsDetailedRepository: Repository<IntegrationAppDetailed>
+    private integrationAppsDetailedRepository: Repository<IntegrationAppDetailed>,
   ) {}
 
   async findOne({ applicationId, edfiTenantId }: { applicationId: number; edfiTenantId: number }) {
     return toGetIntegrationAppDto(
-      await this.integrationAppsDetailedRepository.findOneBy({ applicationId, edfiTenantId })
+      await this.integrationAppsDetailedRepository.findOneBy({ applicationId, edfiTenantId }),
     );
   }
 
@@ -38,7 +38,7 @@ export class IntegrationAppsTeamService {
     return toGetIntegrationAppDto(
       await this.integrationAppsDetailedRepository
         .findOneByOrFail({ id: integrationAppId, integrationProviderId })
-        .catch(throwNotFound)
+        .catch(throwNotFound),
     );
   }
 

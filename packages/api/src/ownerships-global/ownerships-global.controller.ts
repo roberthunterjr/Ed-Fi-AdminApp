@@ -11,6 +11,7 @@ import {
   addUserCreating,
   addUserModifying,
 } from '@edanalytics/models-server';
+import { AuditDelete } from '../audit/audit-delete.decorator';
 import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Put } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -28,7 +29,7 @@ export class OwnershipsGlobalController {
     @InjectRepository(Ownership)
     private ownershipsRepository: Repository<Ownership>,
     @InjectRepository(OwnershipView)
-    private ownershipsViewRepository: Repository<OwnershipView>
+    private ownershipsViewRepository: Repository<OwnershipView>,
   ) {}
 
   @Post()
@@ -40,7 +41,7 @@ export class OwnershipsGlobalController {
   })
   async create(@Body() createOwnershipDto: PostOwnershipDto, @ReqUser() user: GetSessionDataDto) {
     return toGetOwnershipDto(
-      await this.ownershipService.create(addUserCreating(createOwnershipDto, user))
+      await this.ownershipService.create(addUserCreating(createOwnershipDto, user)),
     );
   }
 
@@ -76,14 +77,15 @@ export class OwnershipsGlobalController {
   async update(
     @Param('ownershipId', new ParseIntPipe()) ownershipId: number,
     @Body() updateOwnershipDto: PutOwnershipDto,
-    @ReqUser() user: GetSessionDataDto
+    @ReqUser() user: GetSessionDataDto,
   ) {
     return toGetOwnershipDto(
-      await this.ownershipService.update(ownershipId, addUserModifying(updateOwnershipDto, user))
+      await this.ownershipService.update(ownershipId, addUserModifying(updateOwnershipDto, user)),
     );
   }
 
   @Delete(':ownershipId')
+  @AuditDelete(Ownership, 'ownershipId')
   @Authorize({
     privilege: 'ownership:delete',
     subject: {
@@ -92,7 +94,7 @@ export class OwnershipsGlobalController {
   })
   remove(
     @Param('ownershipId', new ParseIntPipe()) ownershipId: number,
-    @ReqUser() user: GetSessionDataDto
+    @ReqUser() user: GetSessionDataDto,
   ) {
     return this.ownershipService.remove(ownershipId, user);
   }

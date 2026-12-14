@@ -15,7 +15,7 @@ export const UserGlobalPage = () => {
   const user = useQuery(
     userQueries.getOne({
       id: params.userId,
-    })
+    }),
   ).data;
   const { edit } = useSearchParamsObject() as { edit?: boolean };
   const actions = useUserGlobalActions(user);

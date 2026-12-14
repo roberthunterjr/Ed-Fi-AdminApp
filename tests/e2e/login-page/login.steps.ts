@@ -3,53 +3,53 @@
 // The Ed-Fi Alliance licenses this file to you under the Apache License, Version 2.0.
 // See the LICENSE and NOTICES files in the project root for more information.
 
-import { expect } from '@playwright/test'
-import { createBdd } from 'playwright-bdd'
-import { routes } from '../core/routes'
-import LoginPage from '../pages/login-page'
+import { expect } from '@playwright/test';
+import { createBdd } from 'playwright-bdd';
+import { routes } from '../core/routes';
+import LoginPage from '../pages/login-page';
 
-const { Given, When, Then } = createBdd()
+const { Given, When, Then } = createBdd();
 
-let loginPage: LoginPage
+let loginPage: LoginPage;
 
 Given('the user is on login page', async ({ page }) => {
-  loginPage = new LoginPage(page)
-  await page.goto(routes.home)
-  await page.waitForLoadState('networkidle', { timeout: 35000 })
-})
+  loginPage = new LoginPage(page);
+  await page.goto(routes.home);
+  await page.waitForLoadState('networkidle', { timeout: 35000 });
+});
 
 When('the user clicks on Login button in the right corner', async () => {
-  await loginPage.clickLoginCornerButton()
-})
+  await loginPage.clickLoginCornerButton();
+});
 
 When('the user clicks on Login button', async () => {
-  await loginPage.clickLoginMainButton()
-})
+  await loginPage.clickLoginMainButton();
+});
 
 When('the user clicks on Learn more button', async () => {
-  await loginPage.clickOnLearningMoreButton()
-})
+  await loginPage.clickOnLearningMoreButton();
+});
 
 When('the user clicks on report an issue', async () => {
-  await loginPage.clickOnReportIssue()
-})
+  await loginPage.clickOnReportIssue();
+});
 
 When('the user review the footer page', async () => {
-  await loginPage.reviewFooter()
-})
+  await loginPage.reviewFooter();
+});
 
 Then('page should be redirect to keycloak login page', async ({ page }) => {
-  await expect(page).toHaveURL(/\/auth\/realms\/edfi\/protocol\/openid-connect\/auth/)
-})
+  await expect(page).toHaveURL(/\/auth\/realms\/edfi\/protocol\/openid-connect\/auth/);
+});
 
 Then('page should be redirect to education analytics page', async () => {
-  await loginPage.referencePageIsLoaded()
-})
+  await loginPage.referencePageIsLoaded();
+});
 
 Then('the community page should be opened', async () => {
-  await loginPage.communityPageIsLoaded()
-})
+  await loginPage.communityPageIsLoaded();
+});
 
 Then('the years shown must match the year of creation and the current year', async () => {
-  await loginPage.footerYearsMatch()
-})
+  await loginPage.footerYearsMatch();
+});
