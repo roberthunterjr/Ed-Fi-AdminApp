@@ -2,7 +2,6 @@ import { BeforeApplicationShutdown, Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
 import * as config from 'config';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import { ProcessResult, runProcess } from '../process/run-process';
 import AdmZip from 'adm-zip';
@@ -338,7 +337,9 @@ export class ArtifactService implements BeforeApplicationShutdown {
   }
 
   private async extractArtifact(zipBuffer: Buffer): Promise<void> {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cert-artifact-'));
+    // Stage on the runtime dir's own filesystem: renaming across a volume mount fails with EXDEV.
+    fs.mkdirSync(path.dirname(this.runtimeRoot), { recursive: true });
+    const tmpDir = fs.mkdtempSync(path.join(path.dirname(this.runtimeRoot), '.cert-artifact-'));
 
     try {
       const zip = new AdmZip(zipBuffer);
@@ -358,7 +359,6 @@ export class ArtifactService implements BeforeApplicationShutdown {
 
       // Remove stale runtime before moving in the fresh copy
       await fs.promises.rm(this.runtimeRoot, { recursive: true, force: true });
-      fs.mkdirSync(path.dirname(this.runtimeRoot), { recursive: true });
       fs.renameSync(extractedBrunoDir, this.runtimeRoot);
 
       this.logger.log(`Artifact extracted to: ${this.runtimeRoot}`);

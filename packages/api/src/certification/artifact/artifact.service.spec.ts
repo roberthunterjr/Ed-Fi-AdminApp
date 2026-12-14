@@ -11,6 +11,10 @@ jest.mock('./npm-command');
 const mockResolveNpmCommand = jest.mocked(resolveNpmCommand);
 jest.mock('../process/run-process');
 const mockRunProcess = jest.mocked(runProcess);
+jest.mock('os', () => {
+  const actual = jest.requireActual('os');
+  return { ...actual, tmpdir: jest.fn(actual.tmpdir) };
+});
 
 jest.mock('config', () => ({
   __esModule: true,
@@ -773,5 +777,40 @@ describe('ArtifactService: combined artifact and collections', () => {
       'SIS',
     ]);
     expect(warn).toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Extraction staging
+// ---------------------------------------------------------------------------
+
+describe('ArtifactService: extractArtifact', () => {
+  let volumeRoot: string;
+  let runtimeRoot: string;
+  let svc: ArtifactService;
+
+  beforeEach(() => {
+    Object.assign(process.env, VALID_ENV);
+    svc = new ArtifactService();
+    volumeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'artifact-volume-'));
+    runtimeRoot = path.join(volumeRoot, 'bruno');
+    asInternal(svc).runtimeRoot = runtimeRoot;
+  });
+
+  afterEach(() => {
+    fs.rmSync(volumeRoot, { recursive: true, force: true });
+  });
+
+  // A rename from the OS temp dir onto a mounted volume fails with EXDEV, so
+  // staging must happen on the runtime directory's own filesystem.
+  it('stages beside the runtime directory rather than in the OS temp dir', async () => {
+    jest.mocked(os.tmpdir).mockReturnValueOnce(path.join(volumeRoot, 'no-such-tmpdir'));
+    const zip = new AdmZip();
+    zip.addFile('bruno/package.json', Buffer.from('{}'));
+
+    await asInternal(svc).extractArtifact(zip.toBuffer());
+
+    expect(fs.existsSync(path.join(runtimeRoot, 'package.json'))).toBe(true);
+    expect(fs.readdirSync(volumeRoot)).toEqual(['bruno']);
   });
 });
