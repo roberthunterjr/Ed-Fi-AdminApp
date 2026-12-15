@@ -102,20 +102,14 @@ const googleConfig = new client.Configuration(
 describe('OidcIdpBootstrapper', () => {
   let registry: OidcProviderRegistry;
   let passportUseSpy: jest.SpyInstance;
-  let bootstrapper: OidcIdpBootstrapper | undefined;
 
   const bootstrap = async (rows: unknown[], authService: unknown = {}): Promise<void> => {
     registry = new OidcProviderRegistry();
     const oidcRepo = { find: jest.fn().mockResolvedValue(rows) };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    bootstrapper = new OidcIdpBootstrapper(oidcRepo as any, authService as any, registry);
+    const bootstrapper = new OidcIdpBootstrapper(oidcRepo as any, authService as any, registry);
     await bootstrapper.onModuleInit();
   };
-
-  afterEach(() => {
-    bootstrapper?.onModuleDestroy();
-    bootstrapper = undefined;
-  });
 
   beforeEach(() => {
     jest.restoreAllMocks();
@@ -267,82 +261,6 @@ describe('OidcIdpBootstrapper', () => {
 
       expect(passportUseSpy).toHaveBeenCalledWith('oidc-1', expect.any(Object));
       expect(passportUseSpy).not.toHaveBeenCalledWith('oidc-2', expect.any(Object));
-    });
-  });
-
-  describe('when discovery fails at boot because the provider is still starting', () => {
-    const mutableConfig = config as unknown as Record<string, unknown>;
-    const waitForRetries = () => new Promise((resolve) => setTimeout(resolve, 100));
-    let googleDiscoveryCalls: number;
-
-    const googleUpAfter = (failures: number) => {
-      googleDiscoveryCalls = 0;
-      jest.spyOn(client, 'discovery').mockImplementation((url: URL) => {
-        if (url.href.startsWith(keycloakOidcRow.issuer)) {
-          return Promise.resolve(keycloakConfig);
-        }
-        googleDiscoveryCalls += 1;
-        return googleDiscoveryCalls > failures
-          ? Promise.resolve(googleConfig)
-          : Promise.reject(new Error('502 Bad Gateway'));
-      });
-    };
-
-    beforeEach(() => {
-      mutableConfig.OIDC_DISCOVERY_RETRY_ATTEMPTS = 3;
-      mutableConfig.OIDC_DISCOVERY_RETRY_DELAY_MS = 5;
-    });
-
-    afterEach(() => {
-      delete mutableConfig.OIDC_DISCOVERY_RETRY_ATTEMPTS;
-      delete mutableConfig.OIDC_DISCOVERY_RETRY_DELAY_MS;
-    });
-
-    it('does not hold up startup waiting for the provider', async () => {
-      googleUpAfter(2);
-      await bootstrap([keycloakOidcRow, googleOidcRow]);
-
-      expect(passportUseSpy).not.toHaveBeenCalledWith('oidc-2', expect.any(Object));
-      expect(registry.getFailedProviderIds()).toEqual([googleOidcRow.id]);
-    });
-
-    it('registers the provider once it becomes reachable', async () => {
-      googleUpAfter(2);
-      await bootstrap([keycloakOidcRow, googleOidcRow]);
-      await waitForRetries();
-
-      expect(passportUseSpy).toHaveBeenCalledWith('oidc-2', expect.any(Object));
-      expect(registry.getFailedProviderIds()).toEqual([]);
-      expect(registry.getSoleOidcId()).toBeUndefined();
-    });
-
-    it('gives up after the configured number of retries', async () => {
-      googleUpAfter(Infinity);
-      await bootstrap([keycloakOidcRow, googleOidcRow]);
-      await waitForRetries();
-
-      expect(googleDiscoveryCalls).toBe(1 + 3);
-      expect(passportUseSpy).not.toHaveBeenCalledWith('oidc-2', expect.any(Object));
-      expect(registry.getFailedProviderIds()).toEqual([googleOidcRow.id]);
-    });
-
-    it('does not retry when retries are not configured', async () => {
-      delete mutableConfig.OIDC_DISCOVERY_RETRY_ATTEMPTS;
-      googleUpAfter(1);
-      await bootstrap([keycloakOidcRow, googleOidcRow]);
-      await waitForRetries();
-
-      expect(googleDiscoveryCalls).toBe(1);
-    });
-
-    it('stops retrying when the module is destroyed', async () => {
-      mutableConfig.OIDC_DISCOVERY_RETRY_DELAY_MS = 20;
-      googleUpAfter(Infinity);
-      await bootstrap([keycloakOidcRow, googleOidcRow]);
-      bootstrapper?.onModuleDestroy();
-      await waitForRetries();
-
-      expect(googleDiscoveryCalls).toBe(1);
     });
   });
 

@@ -202,9 +202,6 @@ module.exports = {
   // Keycloak cold starts have been observed taking ~60-90s; keep enough headroom
   // so OIDC discovery doesn't time out before the IdP is actually reachable.
   OIDC_DISCOVERY_TIMEOUT_MS: 90000, // 90 seconds
-  // A provider that fails discovery at boot is retried in the background, about 2 minutes in all.
-  OIDC_DISCOVERY_RETRY_ATTEMPTS: 15,
-  OIDC_DISCOVERY_RETRY_DELAY_MS: 8000,
 
   // The time to live in milliseconds
   RATE_LIMIT_TTL: 60000,

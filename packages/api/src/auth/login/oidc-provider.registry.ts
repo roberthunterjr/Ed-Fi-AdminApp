@@ -48,10 +48,6 @@ export class OidcProviderRegistry {
     this.failedProviderIds.add(oidcId);
   }
 
-  clearFailure(oidcId: number): void {
-    this.failedProviderIds.delete(oidcId);
-  }
-
   clearFailures(): void {
     this.failedProviderIds.clear();
   }
