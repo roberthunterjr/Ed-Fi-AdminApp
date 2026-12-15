@@ -1,5 +1,5 @@
 import { Oidc, User } from '@edanalytics/models-server';
-import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import config from 'config';
 import * as client from 'openid-client';
@@ -14,6 +14,7 @@ export interface OidcLoginInfo {
 }
 
 const DEFAULT_OIDC_DISCOVERY_TIMEOUT_MS = 10000;
+const DEFAULT_OIDC_DISCOVERY_RETRY_DELAY_MS = 8000;
 
 /**
  * USE_PKCE arrives as the string "false" when set through an env var, which
@@ -66,7 +67,10 @@ const withClientAuthentication = (
  * Passport, and populates the OidcProviderRegistry the rest of the app queries.
  */
 @Injectable()
-export class OidcIdpBootstrapper implements OnModuleInit {
+export class OidcIdpBootstrapper implements OnModuleInit, OnModuleDestroy {
+  private readonly pendingRetries = new Set<NodeJS.Timeout>();
+  private destroyed = false;
+
   constructor(
     @InjectRepository(Oidc)
     private readonly oidcRepo: Repository<Oidc>,
@@ -102,6 +106,25 @@ export class OidcIdpBootstrapper implements OnModuleInit {
     }
   }
 
+  onModuleDestroy(): void {
+    this.destroyed = true;
+    this.pendingRetries.forEach(clearTimeout);
+    this.pendingRetries.clear();
+  }
+
+  private retryLater(oidcConfig: Oidc, retry: () => Promise<void>): void {
+    const delayMs = Number(
+      config.OIDC_DISCOVERY_RETRY_DELAY_MS ?? DEFAULT_OIDC_DISCOVERY_RETRY_DELAY_MS,
+    );
+    const timer = setTimeout(() => {
+      this.pendingRetries.delete(timer);
+      retry().catch((err) =>
+        Logger.error(`Unexpected error registering OIDC provider ${oidcConfig.issuer}: ${err}`),
+      );
+    }, delayMs);
+    this.pendingRetries.add(timer);
+  }
+
   /**
    * Runs OIDC discovery with a bounded timeout so a slow or unresponsive
    * provider cannot stall application bootstrap. Rejects when the provider does
@@ -133,16 +156,28 @@ export class OidcIdpBootstrapper implements OnModuleInit {
     }
   }
 
-  private async registerIdp(oidcConfig: Oidc): Promise<void> {
+  // Retries run in the background so an IdP that is still starting cannot stall bootstrap.
+  private async registerIdp(
+    oidcConfig: Oidc,
+    retriesLeft = Number(config.OIDC_DISCOVERY_RETRY_ATTEMPTS ?? 0),
+  ): Promise<void> {
     let oidcClient: client.Configuration;
     try {
       const timeoutMs = config.OIDC_DISCOVERY_TIMEOUT_MS ?? DEFAULT_OIDC_DISCOVERY_TIMEOUT_MS;
       oidcClient = await this.discoverWithTimeout(oidcConfig, timeoutMs);
     } catch (err) {
       this.registry.markFailed(oidcConfig.id);
-      Logger.error(`Error registering OIDC provider ${oidcConfig.issuer}: ${err}`);
+      if (retriesLeft > 0 && !this.destroyed) {
+        Logger.warn(
+          `OIDC provider ${oidcConfig.issuer} not reachable yet, retrying (${retriesLeft} left): ${err}`,
+        );
+        this.retryLater(oidcConfig, () => this.registerIdp(oidcConfig, retriesLeft - 1));
+      } else {
+        Logger.error(`Error registering OIDC provider ${oidcConfig.issuer}: ${err}`);
+      }
       return;
     }
+    this.registry.clearFailure(oidcConfig.id);
 
     const strategy = new AdminAppOidcStrategy(
       {

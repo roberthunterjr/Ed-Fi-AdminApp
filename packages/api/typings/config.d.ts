@@ -101,6 +101,8 @@ declare module 'config' {
 
     /** Per-provider OIDC discovery timeout in milliseconds (default: 10000) */
     OIDC_DISCOVERY_TIMEOUT_MS: number;
+    OIDC_DISCOVERY_RETRY_ATTEMPTS?: number;
+    OIDC_DISCOVERY_RETRY_DELAY_MS?: number;
 
     RATE_LIMIT_TTL: number; // The time to live in milliseconds
     RATE_LIMIT_LIMIT: number; // The maximum number of requests within the ttl
