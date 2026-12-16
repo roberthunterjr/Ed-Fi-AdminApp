@@ -450,16 +450,20 @@ __Risk: HIGH__ | OWASP A08 – Software and Data Integrity Failures
 
 __Recommendations:__
 
-- After extraction validate every resolved entry path starts with the canonical `tmpDir`:
+- Before extraction, reject the whole artifact if any entry name escapes `tmpDir`. Validate the names lexically, treating backslashes as separators: reject absolute names (`/x`, drive-letter `C:…`, UNC and `\\?\` paths) and names that normalize to `..` or start with `../`. Run the check before `extractAllTo`, because `adm-zip` 0.6.1 silently rewrites hostile names during extraction, so a check run afterwards cannot see them. Do not compare a `path.resolve` result with a `fs.realpathSync(tmpDir)` prefix: on hosts whose temp folder sits behind a symlink (macOS `/var` → `/private/var`) or a Windows 8.3 short path, that comparison rejects valid artifacts.
 
 ```ts
-const canonicalTmp = fs.realpathSync(tmpDir);
-zip.getEntries().forEach(entry => {
-  const entryPath = path.resolve(tmpDir, entry.entryName);
-  if (!entryPath.startsWith(canonicalTmp + path.sep)) {
-    throw new Error(`Zip Slip detected: ${entry.entryName}`);
-  }
-});
+function escapesExtractionDir(entryName: string): boolean {
+  const name = entryName.replace(/\\/g, '/');
+  if (name.startsWith('/') || /^[a-zA-Z]:/.test(name)) return true;
+  const normalized = path.posix.normalize(name);
+  return normalized === '..' || normalized.startsWith('../');
+}
+
+const escaping = zip.getEntries().map((e) => e.entryName).find(escapesExtractionDir);
+if (escaping !== undefined) {
+  throw new Error(`Zip Slip detected in certification artifact: ${escaping}`);
+}
 zip.extractAllTo(tmpDir, true);
 ```
 
@@ -503,6 +507,8 @@ __Recommendations:__
 - Treat the `warning` mode as a __development-only__ opt-in.
 - Block all certification execution requests (return `503 Service Unavailable`) when `isRuntimeReady` is `false`, regardless of warning mode.
 - Document and enforce this constraint via an environment-level guard in the controller before queuing any run.
+
+__Status: mitigated (AC-495).__ Step runs and run starts return `503 Service Unavailable` until the certification runtime state is `ready`, regardless of `CERT_BRUNO_ON_DOWNLOAD_ERROR`. The message says whether the scenarios are still loading, failed to download or verify, or failed to load into the catalog, and `Retry-After` is only sent while they are loading. A cached runtime is reused only when both its ref and the checksum it was verified against match the configuration, so changing `CERT_BRUNO_SRC_CHECKSUM` forces a re-download, and a missing checksum leaves the runtime failed. `warning` is documented as development-only, and the production config template uses `error`.
 
 ---
 

@@ -273,6 +273,7 @@ describe('CatalogService', () => {
           pathChoice: 2,
           needs,
           provides: ['y'],
+          isOptional: false,
         }),
       ]);
       expect(createdOf(StepCatalog)).toEqual([
@@ -291,6 +292,50 @@ describe('CatalogService', () => {
       ]);
     });
 
+    it('marks a scenario whose steps are all optional', async () => {
+      writeScenario(mtssRoot, 'v5', 'M1', {
+        '01 - a.bru': stepBru('a'),
+        '02 - b.bru': stepBru('b'),
+        'scenario.config.json': JSON.stringify({
+          version: 1,
+          steps: {
+            '01 - a.bru': { optional: true },
+            '02 - b.bru': { optional: true },
+          },
+        }),
+      });
+
+      await service.sync('v2.1.0', [{ certificationType: 'MTSS', root: mtssRoot }]);
+
+      expect(createdOf(ScenarioCatalog)[0]).toMatchObject({ isOptional: true });
+    });
+
+    it('leaves a scenario with a required step unmarked', async () => {
+      writeScenario(mtssRoot, 'v5', 'M1', {
+        '01 - a.bru': stepBru('a'),
+        '02 - b.bru': stepBru('b'),
+        'scenario.config.json': JSON.stringify({
+          version: 1,
+          steps: { '01 - a.bru': { optional: true } },
+        }),
+      });
+
+      await service.sync('v2.1.0', [{ certificationType: 'MTSS', root: mtssRoot }]);
+
+      expect(createdOf(ScenarioCatalog)[0]).toMatchObject({ isOptional: false });
+    });
+
+    it('leaves a scenario with no steps unmarked', async () => {
+      writeScenario(mtssRoot, 'v5', 'M1', {
+        'scenario.config.json': JSON.stringify({ version: 1 }),
+      });
+
+      await service.sync('v2.1.0', [{ certificationType: 'MTSS', root: mtssRoot }]);
+
+      expect(createdOf(ScenarioCatalog)[0]).toMatchObject({ isOptional: false });
+      expect(createdOf(StepCatalog)).toEqual([]);
+    });
+
     it('SIS scenarios get defaults', async () => {
       writeScenario(sisRoot, 'v5', 'S1', { '01 - a.bru': stepBru('a') });
 
@@ -301,6 +346,7 @@ describe('CatalogService', () => {
         pathChoice: null,
         needs: null,
         provides: null,
+        isOptional: false,
       });
       expect(createdOf(StepCatalog)[0]).toMatchObject({
         isOptional: false,
@@ -379,6 +425,34 @@ describe('CatalogService', () => {
         'MTSS v5: scenario "Consumer" needs unknown scenario "Renamed Producer"',
         'MTSS v5: step "01 - a.bru" of scenario "Consumer" is on path group "renamed-group", which no scenario declares',
       ]);
+    });
+  });
+
+  describe('syncState', () => {
+    it('is syncing until a sync finishes', () => {
+      expect(service.syncState).toBe('syncing');
+    });
+
+    it('is synced after a sync, even one that skipped collections', async () => {
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+      mockedFs.existsSync.mockReturnValue(false);
+
+      await service.sync('v2.1.0', [{ certificationType: 'SIS', root: '/missing-root' }]);
+
+      expect(service.syncState).toBe('synced');
+    });
+
+    it('is failed, and rethrows, when a sync throws', async () => {
+      mockedFs.existsSync.mockReturnValue(true);
+      mockedFs.readdirSync.mockReturnValue([dirent('v5')] as unknown as ReturnType<
+        typeof fs.readdirSync
+      >);
+      jest.spyOn(asInternal(service), 'syncVersion').mockRejectedValue(new Error('db down'));
+
+      await expect(
+        service.sync('v2.1.0', [{ certificationType: 'SIS', root: '/root' }]),
+      ).rejects.toThrow('db down');
+      expect(service.syncState).toBe('failed');
     });
   });
 

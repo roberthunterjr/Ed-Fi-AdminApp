@@ -42,6 +42,31 @@ describe('CertificationScenarioProgressService.progressByRun', () => {
     expect(progress.get(11)).toEqual({ successful: 1, total: 3 });
   });
 
+  it('leaves an optional scenario out of the total and of the completed count', async () => {
+    const { service } = setup(
+      [
+        { catalogVersionId: '5', scenarioId: '1', pathGroup: null, isOptional: false },
+        { catalogVersionId: '5', scenarioId: '2', pathGroup: null, isOptional: true },
+      ],
+      [{ runId: '10', scenarioId: '1' }],
+    );
+    const progress = await service.progressByRun([run(10, 5)]);
+    expect(progress.get(10)).toEqual({ successful: 1, total: 1 });
+  });
+
+  it('counts a scenario whose isOptional comes back as 0 or false as required', async () => {
+    const { service } = setup(
+      [
+        { catalogVersionId: '5', scenarioId: '1', pathGroup: null, isOptional: 0 },
+        { catalogVersionId: '5', scenarioId: '2', pathGroup: null, isOptional: false },
+        { catalogVersionId: '5', scenarioId: '3', pathGroup: null, isOptional: 1 },
+      ],
+      [{ runId: '10', scenarioId: '1' }],
+    );
+    const progress = await service.progressByRun([run(10, 5)]);
+    expect(progress.get(10)).toEqual({ successful: 1, total: 2 });
+  });
+
   it('gives 0 of 0 to a run with no catalog version', async () => {
     const { service } = setup([], []);
     const progress = await service.progressByRun([run(10, null)]);

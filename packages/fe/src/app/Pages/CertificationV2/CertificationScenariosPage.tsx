@@ -351,6 +351,11 @@ export const CertificationScenariosPage = () => {
                           {pathLabel}
                         </Badge>
                       )}
+                      {scenario.isOptional && (
+                        <Badge ml={2} colorScheme="gray">
+                          Optional
+                        </Badge>
+                      )}
                     </Td>
                     <Td>
                       {scenarioStatuses.isUnknown ? (

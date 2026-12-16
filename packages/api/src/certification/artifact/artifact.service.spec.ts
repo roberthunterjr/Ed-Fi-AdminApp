@@ -3,7 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import AdmZip from 'adm-zip';
 import { createHash } from 'crypto';
-import { ArtifactService } from './artifact.service';
+import { ArtifactRuntimeState, ArtifactService } from './artifact.service';
 import { resolveNpmCommand } from './npm-command';
 import { ProcessResult, runProcess } from '../process/run-process';
 
@@ -51,13 +51,14 @@ type ArtifactServiceInternal = {
   expectedChecksum: string | undefined;
   onDownloadError: string;
   runtimeRoot: string;
-  isRuntimeReady: boolean;
+  runtimeState: ArtifactRuntimeState;
   handleDownloadError(message: string): void;
   extractArtifact(zip: Buffer): Promise<void>;
   logger: { warn(message: string): void };
   downloadArtifact(): Promise<Buffer | null>;
   ensureRuntime(): Promise<void>;
   installRuntimeDependencies(): Promise<void>;
+  ensureEnvironmentFiles(): void;
 };
 
 const asInternal = (svc: ArtifactService): ArtifactServiceInternal =>
@@ -301,18 +302,55 @@ describe('ArtifactService: ensureRuntimeReady ref-check', () => {
     }
   });
 
-  it('skips download when persisted ref matches target download ref and node_modules exists', async () => {
-    // Set up the runtime folder with matching .ref and node_modules
+  const writeCache = (ref: string, checksum?: string) => {
     fs.mkdirSync(path.join(runtimeRoot, 'node_modules'), { recursive: true });
-    fs.writeFileSync(path.join(runtimeRoot, '.ref'), 'v2.1.0', 'utf8');
-    // targetDownloadRef is 'v2.1.0' (tag, no commit set)
+    fs.writeFileSync(path.join(runtimeRoot, '.ref'), ref, 'utf8');
+    if (checksum !== undefined) {
+      fs.writeFileSync(path.join(runtimeRoot, '.checksum'), checksum, 'utf8');
+    }
+  };
+
+  it('skips download when the persisted ref and checksum match and node_modules exists', async () => {
+    writeCache('v2.1.0', 'aabbcc');
 
     const ensureRuntime = jest.spyOn(asInternal(svc), 'ensureRuntime');
 
     await svc.ensureRuntimeReady();
 
     expect(ensureRuntime).not.toHaveBeenCalled();
-    expect(asInternal(svc).isRuntimeReady).toBe(true);
+    expect(svc.runtimeState).toBe('ready');
+  });
+
+  it('re-downloads when the configured checksum changed but the ref did not', async () => {
+    writeCache('v2.1.0', 'ddeeff');
+    const ensureRuntime = jest.spyOn(asInternal(svc), 'ensureRuntime').mockResolvedValue(undefined);
+
+    await svc.ensureRuntimeReady();
+
+    expect(ensureRuntime).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-downloads a cache written before the checksum was persisted', async () => {
+    writeCache('v2.1.0');
+    const ensureRuntime = jest.spyOn(asInternal(svc), 'ensureRuntime').mockResolvedValue(undefined);
+
+    await svc.ensureRuntimeReady();
+
+    expect(ensureRuntime).toHaveBeenCalledTimes(1);
+  });
+
+  it('is failed, without fetching, for a cached runtime when no checksum is configured in warning mode', async () => {
+    Object.assign(process.env, { CERT_BRUNO_ON_DOWNLOAD_ERROR: 'warning' });
+    delete process.env.CERT_BRUNO_SRC_CHECKSUM;
+    const warnSvc = new ArtifactService();
+    asInternal(warnSvc).runtimeRoot = runtimeRoot;
+    writeCache('v2.1.0', '');
+    global.fetch = jest.fn();
+
+    await warnSvc.ensureRuntimeReady();
+
+    expect(warnSvc.runtimeState).toBe('failed');
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   it('triggers download when persisted ref differs from target download ref', async () => {
@@ -347,6 +385,92 @@ describe('ArtifactService: ensureRuntimeReady ref-check', () => {
     await svc.ensureRuntimeReady();
 
     expect(ensureRuntime).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// runtimeState
+// ---------------------------------------------------------------------------
+
+describe('ArtifactService: runtimeState', () => {
+  let svc: ArtifactService;
+  const runtimeRoot = path.join(os.tmpdir(), `cert-state-test-${Date.now()}`);
+
+  beforeEach(() => {
+    Object.assign(process.env, VALID_ENV);
+    svc = new ArtifactService();
+    asInternal(svc).runtimeRoot = runtimeRoot;
+  });
+
+  afterEach(() => {
+    fs.rmSync(runtimeRoot, { recursive: true, force: true });
+  });
+
+  it('starts loading', () => {
+    expect(new ArtifactService().runtimeState).toBe('loading');
+  });
+
+  it('is failed when the download gives up quietly in warning mode', async () => {
+    Object.assign(process.env, { ...VALID_ENV, CERT_BRUNO_ON_DOWNLOAD_ERROR: 'warning' });
+    const warnSvc = new ArtifactService();
+    asInternal(warnSvc).runtimeRoot = runtimeRoot;
+    jest.spyOn(asInternal(warnSvc), 'downloadArtifact').mockResolvedValue(null);
+
+    await warnSvc.ensureRuntimeReady();
+
+    expect(warnSvc.runtimeState).toBe('failed');
+    expect(warnSvc.isRunTimeReady).toBe(false);
+  });
+
+  it('is failed when the checksum does not match in warning mode', async () => {
+    const zip = makeZipBuffer();
+    Object.assign(process.env, {
+      ...VALID_ENV,
+      CERT_BRUNO_SRC_CHECKSUM: sha256(zip),
+      CERT_BRUNO_ON_DOWNLOAD_ERROR: 'warning',
+    });
+    const warnSvc = new ArtifactService();
+    asInternal(warnSvc).runtimeRoot = runtimeRoot;
+    const extract = jest.spyOn(asInternal(warnSvc), 'extractArtifact');
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ zipFileName: 'sis-v2.1.0.zip', sha256: sha256(zip) }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        arrayBuffer: async () => new Uint8Array(Buffer.from('tampered')).buffer,
+      });
+
+    await warnSvc.ensureRuntimeReady();
+
+    expect(warnSvc.runtimeState).toBe('failed');
+    expect(extract).not.toHaveBeenCalled();
+  });
+
+  it('is failed, and rethrows, when installing dependencies throws', async () => {
+    jest.spyOn(asInternal(svc), 'downloadArtifact').mockResolvedValue(Buffer.from('zip'));
+    jest.spyOn(asInternal(svc), 'extractArtifact').mockResolvedValue(undefined);
+    jest
+      .spyOn(asInternal(svc), 'installRuntimeDependencies')
+      .mockRejectedValue(new Error('Bruno runtime dependencies could not be installed'));
+
+    await expect(svc.ensureRuntimeReady()).rejects.toThrow('could not be installed');
+    expect(svc.runtimeState).toBe('failed');
+  });
+
+  it('is ready after a verified download', async () => {
+    fs.mkdirSync(runtimeRoot, { recursive: true });
+    jest.spyOn(asInternal(svc), 'downloadArtifact').mockResolvedValue(Buffer.from('zip'));
+    jest.spyOn(asInternal(svc), 'extractArtifact').mockResolvedValue(undefined);
+    jest.spyOn(asInternal(svc), 'installRuntimeDependencies').mockResolvedValue(undefined);
+    jest.spyOn(asInternal(svc), 'ensureEnvironmentFiles').mockReturnValue(undefined);
+
+    await svc.ensureRuntimeReady();
+
+    expect(svc.runtimeState).toBe('ready');
+    expect(fs.readFileSync(path.join(runtimeRoot, '.checksum'), 'utf8')).toBe('aabbcc');
   });
 });
 
@@ -549,6 +673,104 @@ describe('ArtifactService: interrupted install recovery', () => {
 });
 
 // ---------------------------------------------------------------------------
+// Zip Slip protection
+// ---------------------------------------------------------------------------
+
+describe('ArtifactService: Zip Slip protection', () => {
+  let runtimeRoot: string;
+  let svc: ArtifactService;
+
+  // addFile() normalizes names, so hostile names are assigned after adding a placeholder.
+  const zipWith = (names: string[]): Buffer => {
+    const zip = new AdmZip();
+    zip.addFile('bruno/package.json', Buffer.from('{}'));
+    zip.addFile('bruno/package-lock.json', Buffer.from('{}'));
+    names.forEach((name, i) => {
+      const placeholder = `placeholder-${i}`;
+      zip.addFile(placeholder, Buffer.from('pwned'));
+      const entry = zip.getEntry(placeholder);
+      if (!entry) throw new Error(`missing ${placeholder}`);
+      entry.entryName = name;
+    });
+    return zip.toBuffer();
+  };
+
+  const createService = (checksum: string): ArtifactService => {
+    Object.assign(process.env, {
+      ...VALID_ENV,
+      CERT_BRUNO_SRC_REF: 'v2.2.0',
+      CERT_BRUNO_SRC_CHECKSUM: checksum,
+    });
+    const created = new ArtifactService();
+    asInternal(created).runtimeRoot = runtimeRoot;
+    return created;
+  };
+
+  beforeEach(() => {
+    runtimeRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'artifact-zip-slip-'));
+    fs.writeFileSync(path.join(runtimeRoot, '.ref'), 'old');
+    svc = createService(VALID_ENV.CERT_BRUNO_SRC_CHECKSUM as string);
+    mockResolveNpmCommand.mockReturnValue({ command: process.execPath, prefixArgs: [] });
+    mockRunProcess.mockReset();
+    mockRunProcess.mockResolvedValue({ kind: 'exited', code: 0, stderrTail: '' });
+  });
+
+  afterEach(() => {
+    fs.rmSync(runtimeRoot, { recursive: true, force: true });
+  });
+
+  it.each([
+    'bruno/../../evil.txt',
+    '../evil.txt',
+    'bruno\\..\\..\\evil.txt',
+    '/evil.txt',
+    'C:/evil.txt',
+    'C:evil.txt',
+    '\\\\server\\share\\evil.txt',
+    'bruno/../../',
+    'bruno/a/../../../evil.txt',
+    '\\\\?\\C:\\evil.txt',
+  ])('rejects %s and leaves the existing runtime untouched', async (name) => {
+    await expect(asInternal(svc).extractArtifact(zipWith([name]))).rejects.toThrow(
+      `Zip Slip detected in certification artifact: ${name}`,
+    );
+    expect(fs.readFileSync(path.join(runtimeRoot, '.ref'), 'utf8')).toBe('old');
+  });
+
+  it('allows an internal .. that stays inside the archive', async () => {
+    await asInternal(svc).extractArtifact(zipWith(['bruno/a/../inner.txt']));
+    expect(fs.existsSync(path.join(runtimeRoot, 'inner.txt'))).toBe(true);
+  });
+
+  it('allows names that merely start with dots', async () => {
+    await asInternal(svc).extractArtifact(zipWith(['bruno/..hidden', 'bruno/..foo/x.txt']));
+    expect(fs.existsSync(path.join(runtimeRoot, '..hidden'))).toBe(true);
+    expect(fs.existsSync(path.join(runtimeRoot, '..foo', 'x.txt'))).toBe(true);
+  });
+
+  it('leaves the runtime not ready and skips npm ci', async () => {
+    const zipBuffer = zipWith(['bruno/../../evil.txt']);
+    const hash = sha256(zipBuffer);
+    svc = createService(hash);
+    global.fetch = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ zipFileName: 'certification-v2.2.0.zip', sha256: hash }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        arrayBuffer: async () => new Uint8Array(zipBuffer).buffer,
+      });
+
+    await expect(svc.ensureRuntimeReady()).rejects.toThrow(/Zip Slip detected/);
+    expect(svc.isRunTimeReady).toBe(false);
+    expect(mockRunProcess).not.toHaveBeenCalled();
+    expect(fs.readFileSync(path.join(runtimeRoot, '.ref'), 'utf8')).toBe('old');
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Combined artifact and collections
 // ---------------------------------------------------------------------------
 
@@ -665,6 +887,7 @@ describe('ArtifactService: combined artifact and collections', () => {
   const cacheRuntime = () => {
     fs.mkdirSync(path.join(tmpRoot, 'node_modules'));
     fs.writeFileSync(path.join(tmpRoot, '.ref'), 'v2.2.0', 'utf8');
+    fs.writeFileSync(path.join(tmpRoot, '.checksum'), correctHash, 'utf8');
   };
 
   it('restores the persisted collections when the cached runtime is reused', async () => {

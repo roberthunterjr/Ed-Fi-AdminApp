@@ -276,6 +276,7 @@ export class CertificationReviewService {
               name: nameOf(scenario.displayName, scenario.name),
               pathGroup: scenario.pathGroup,
               pathChoice: scenario.pathChoice,
+              isOptional: scenario.isOptional,
               status: isScenarioStatus(savedStatus) ? savedStatus : null,
               steps: scenarioSteps,
             },

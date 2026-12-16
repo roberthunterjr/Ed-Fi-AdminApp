@@ -25,6 +25,8 @@ import {
   transitionRun,
 } from './certification.service';
 import { In } from 'typeorm';
+import { ArtifactRuntimeState } from './artifact/artifact.service';
+import { CertificationRuntimeFailedException } from './runtime-unavailable';
 import { runBrunoCli } from './runner/bruno-cli';
 import { readBrunoReport, INCOMPLETE_RUN_MESSAGE } from './runner/bruno-report';
 import { createRunWorkspace, readStepInputNames } from './runner/run-workspace';
@@ -105,7 +107,7 @@ describe('CertificationService.runStep', () => {
   let em: Record<string, Record<string, jest.Mock>>;
   let dataSource: { transaction: jest.Mock };
   let artifactService: {
-    isRunTimeReady: boolean;
+    runtimeState: ArtifactRuntimeState;
     currentRef: string;
     collectionRoot: jest.Mock;
     brunoCliPath: string;
@@ -170,7 +172,13 @@ describe('CertificationService.runStep', () => {
         save: jest.fn(),
         find: jest.fn().mockResolvedValue([]),
       },
-      [ScenarioCatalog.name]: { find: jest.fn().mockResolvedValue([]) },
+      [ScenarioCatalog.name]: {
+        find: jest.fn().mockResolvedValue([]),
+        findOneOrFail: jest.fn(async ({ where }) => ({
+          scenarioId: where.scenarioId,
+          isOptional: false,
+        })),
+      },
       [CertificationRun.name]: { update: jest.fn().mockResolvedValue({ affected: 1 }) },
       [StepCatalog.name]: {
         find: jest
@@ -186,7 +194,7 @@ describe('CertificationService.runStep', () => {
       ),
     };
     artifactService = {
-      isRunTimeReady: true,
+      runtimeState: 'ready',
       currentRef: 'v2.1.0',
       collectionRoot: jest.fn((model: string) => (model === 'MTSS' ? '/mtss' : '/sis')),
       brunoCliPath: '/sis/bru.js',
@@ -324,7 +332,9 @@ describe('CertificationService.runStep', () => {
     await run();
 
     expect(em.ScenarioCatalog.find).toHaveBeenCalledWith(
-      expect.objectContaining({ select: { scenarioId: true, pathGroup: true, pathChoice: true } }),
+      expect.objectContaining({
+        select: { scenarioId: true, pathGroup: true, pathChoice: true, isOptional: true },
+      }),
     );
     expect(em.CertificationRunScenario.find).not.toHaveBeenCalled();
   });
@@ -362,6 +372,25 @@ describe('CertificationService.runStep', () => {
     expect(em.CertificationRunScenario.save).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'completed' }),
     );
+  });
+
+  it("decides the scenario status by the scenario's stored isOptional flag", async () => {
+    em.ScenarioCatalog.findOneOrFail.mockResolvedValue({ scenarioId: 20, isOptional: true });
+    em.StepCatalog.find.mockResolvedValue([
+      { stepId: 101, isOptional: true, pathGroup: null, pathChoice: null },
+      { stepId: 102, isOptional: true, pathGroup: null, pathChoice: null },
+    ]);
+    em.ScenarioStep.find.mockResolvedValue([
+      { stepId: 101, status: 'success' },
+      { stepId: 102, status: 'failed' },
+    ]);
+
+    await expect(run()).resolves.toMatchObject({ scenarioStatus: 'failed' });
+
+    expect(em.ScenarioCatalog.findOneOrFail).toHaveBeenCalledWith({
+      where: { scenarioId: 20 },
+      select: { scenarioId: true, isOptional: true },
+    });
   });
 
   it('saves a failing result with its errors, replacing the previous row', async () => {
@@ -537,14 +566,26 @@ describe('CertificationService.runStep', () => {
     ).resolves.toMatchObject({ status: 'success' });
   });
 
-  it('returns 503 while the runtime is not ready', async () => {
-    artifactService.isRunTimeReady = false;
-    await expect(run()).rejects.toBeInstanceOf(ServiceUnavailableException);
+  it('refuses with the loading 503 while the runtime is loading, without running anything', async () => {
+    artifactService.runtimeState = 'loading';
+    const result = run();
+    await expect(result).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(result).rejects.not.toBeInstanceOf(CertificationRuntimeFailedException);
+    await expect(result).rejects.toThrow(CERT_RUN_MESSAGES.runtimeLoading);
+    expect(runBrunoCli).not.toHaveBeenCalled();
   });
 
-  it('returns 503 when the Bruno CLI file is missing, without running anything', async () => {
+  it('refuses with the failed 503 once the runtime has failed, without running anything', async () => {
+    artifactService.runtimeState = 'failed';
+    const result = run();
+    await expect(result).rejects.toBeInstanceOf(CertificationRuntimeFailedException);
+    await expect(result).rejects.toThrow(CERT_RUN_MESSAGES.runtimeFailed);
+    expect(runBrunoCli).not.toHaveBeenCalled();
+  });
+
+  it('refuses with the failed 503 when the Bruno CLI file is missing, without running anything', async () => {
     cliExists = false;
-    await expect(run()).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(run()).rejects.toBeInstanceOf(CertificationRuntimeFailedException);
     expect(runBrunoCli).not.toHaveBeenCalled();
     expect(createRunWorkspace).not.toHaveBeenCalled();
   });
@@ -560,7 +601,7 @@ describe('CertificationService.runStep', () => {
   });
 
   it('refuses a run of a model that cannot run yet with 409, not 503, while the runtime is not ready', async () => {
-    artifactService.isRunTimeReady = false;
+    artifactService.runtimeState = 'failed';
     await expect(
       run({ certificationRun: makeRun({ certificationModel: 'ASSESSMENTS' }) }),
     ).rejects.toBeInstanceOf(ConflictException);
@@ -868,6 +909,7 @@ describe('CertificationService.runStep', () => {
           pathGroup: true,
           pathChoice: true,
           needs: true,
+          isOptional: true,
         },
       });
       expect(runScenarioRepository.find).toHaveBeenCalledWith({
@@ -1413,7 +1455,7 @@ describe('CertificationService.sendToReview', () => {
     const enabledScenario = { isEnabled: true, domain: { isEnabled: true, catalogVersionId: 11 } };
     expect(scenarioFind).toHaveBeenCalledWith({
       where: enabledScenario,
-      select: { scenarioId: true, pathGroup: true },
+      select: { scenarioId: true, pathGroup: true, isOptional: true },
     });
     expect(runScenarioFind).toHaveBeenCalledWith({
       where: { certificationRunId: 7, scenario: enabledScenario },
@@ -1427,6 +1469,15 @@ describe('CertificationService.sendToReview', () => {
       { scenarioId: 1, status: 'completed' },
       { scenarioId: 2, status: 'completed' },
     ]);
+    await expect(service.sendToReview(run('DRAFT'), 4)).resolves.toBe('READY_FOR_REVIEW');
+  });
+
+  it('passes without an optional scenario that has no run row', async () => {
+    scenarioFind.mockResolvedValue([
+      { scenarioId: 1, pathGroup: null, isOptional: false },
+      { scenarioId: 2, pathGroup: null, isOptional: true },
+    ]);
+    runScenarioFind.mockResolvedValue([{ scenarioId: 1, status: 'completed' }]);
     await expect(service.sendToReview(run('DRAFT'), 4)).resolves.toBe('READY_FOR_REVIEW');
   });
 

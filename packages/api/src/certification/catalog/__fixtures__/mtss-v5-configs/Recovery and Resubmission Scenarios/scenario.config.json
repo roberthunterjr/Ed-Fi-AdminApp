@@ -84,14 +84,28 @@
   ],
   "provides": [],
   "steps": {
+    "01 - 3rd StudentInterventionAttendanceEvent is deleted.bru": { "optional": true },
+    "02 - 1st StudentInterventionAssociation is deleted.bru": { "optional": true },
+    "03 - 1st StudentInterventionAttendanceEvent is deleted.bru": { "optional": true },
+    "04 - 2nd StudentInterventionAttendanceEvent is deleted.bru": { "optional": true },
+    "05 - [optional] - 5th StudentInterventionAttendanceEvent is deleted.bru": { "optional": true },
     "06 - [optional] - 6th StudentInterventionAttendanceEvent is deleted.bru": { "optional": true },
-    "08 - [PATH 2] 1st StaffCohortAssociation is deleted.bru": {
+    "07 - [optional] - 7th StudentInterventionAttendanceEvent is deleted.bru": { "optional": true },
+    "08 - 1st Intervention is deleted.bru": { "optional": true },
+    "09 - [PATH 2] 1st StaffCohortAssociation is deleted.bru": {
+      "optional": true,
       "path": { "group": "staff-delivery", "choice": 2 }
     },
-    "13 - [PATH 1] 1st Intervention staffs is valid.bru": {
+    "10 - 1st Intervention is valid.bru": { "optional": true },
+    "11 - 2nd Intervention was Deleted.bru": { "optional": true },
+    "12 - 1st StudentInterventionAssociation is valid.bru": { "optional": true },
+    "13 - ALL StudentInterventionAttendanceEvents are valid.bru": { "optional": true },
+    "14 - [PATH 1] 1st Intervention staffs is valid.bru": {
+      "optional": true,
       "path": { "group": "staff-delivery", "choice": 1 }
     },
-    "14 - [PATH 2] 1st StaffCohortAssociation is valid.bru": {
+    "15 - [PATH 2] 1st StaffCohortAssociation is valid.bru": {
+      "optional": true,
       "path": { "group": "staff-delivery", "choice": 2 }
     }
   }

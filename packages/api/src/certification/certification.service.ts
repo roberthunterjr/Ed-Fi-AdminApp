@@ -69,10 +69,11 @@ import { CapturedVars, sanitizeCapturedVars } from './runner/captured-vars';
 import { pickNeededVars, restoredStepVars, withoutUnchangedInjected } from './runner/needed-vars';
 import { createRunWorkspace, readStepInputNames } from './runner/run-workspace';
 import { validateStepInputs } from './runner/step-inputs';
+import { CERT_RUNTIME_MESSAGES, runtimeUnavailableError } from './runtime-unavailable';
 
 export const CERT_RUN_MESSAGES = {
-  runtimeNotReady:
-    "Certification isn't available yet because its test scenarios are still loading. Try again in a minute.",
+  runtimeLoading: CERT_RUNTIME_MESSAGES.loading,
+  runtimeFailed: CERT_RUNTIME_MESSAGES.failed,
   unsupportedVersion: "This Ed-Fi Data Standard version isn't supported yet. Supported: v5.",
   busyScenario: 'Another step of this scenario is running. Wait for it to finish, then try again.',
   atCapacity: 'Too many certification steps are running right now. Try again in a minute.',
@@ -147,7 +148,14 @@ const stepSegments = (step: StepCatalog): string[] => [
 const toReadinessScenario = (
   scenario: Pick<
     ScenarioCatalog,
-    'scenarioId' | 'name' | 'displayName' | 'displayOrder' | 'pathGroup' | 'pathChoice' | 'needs'
+    | 'scenarioId'
+    | 'name'
+    | 'displayName'
+    | 'displayOrder'
+    | 'pathGroup'
+    | 'pathChoice'
+    | 'needs'
+    | 'isOptional'
   >,
 ): ReadinessScenario => ({
   scenarioId: scenario.scenarioId,
@@ -157,6 +165,7 @@ const toReadinessScenario = (
   pathGroup: scenario.pathGroup,
   pathChoice: scenario.pathChoice,
   needs: scenario.needs ?? [],
+  isOptional: scenario.isOptional,
 });
 
 /** Columns every run status change must write; statusChangedAt drives the dashboard's waiting time. */
@@ -230,7 +239,7 @@ const takenPathChoices = async (
       pathGroup: Not(IsNull()),
       domain: { isEnabled: true, catalogVersionId },
     },
-    select: { scenarioId: true, pathGroup: true, pathChoice: true },
+    select: { scenarioId: true, pathGroup: true, pathChoice: true, isOptional: true },
   });
   if (pathScenarios.length === 0) return new Map();
   const runScenarios = await em.getRepository(CertificationRunScenario).find({
@@ -252,14 +261,18 @@ const deriveStoredStatus = async (
   scenarioId: number,
   taken: TakenPathChoices,
 ): Promise<CertScenarioStatus> => {
-  const enabledSteps = await em.getRepository(StepCatalog).find({
-    where: { scenarioId, isEnabled: true },
-    select: { stepId: true, isOptional: true, pathGroup: true, pathChoice: true },
-  });
-  const runs = await em
-    .getRepository(ScenarioStep)
-    .find({ where: { certificationRunId, scenarioId } });
-  return deriveScenarioStatus(enabledSteps, runs, taken);
+  const [scenario, enabledSteps, runs] = await Promise.all([
+    em.getRepository(ScenarioCatalog).findOneOrFail({
+      where: { scenarioId },
+      select: { scenarioId: true, isOptional: true },
+    }),
+    em.getRepository(StepCatalog).find({
+      where: { scenarioId, isEnabled: true },
+      select: { stepId: true, isOptional: true, pathGroup: true, pathChoice: true },
+    }),
+    em.getRepository(ScenarioStep).find({ where: { certificationRunId, scenarioId } }),
+  ]);
+  return deriveScenarioStatus(scenario, enabledSteps, runs, taken);
 };
 
 // A path scenario's result decides which choice the shared scenarios' path steps must pass.
@@ -325,9 +338,9 @@ export class CertificationService {
         CERT_RUN_MESSAGES.modelNotRunnable(certificationRun.certificationModel),
       );
     }
-    if (!this.artifactService.isRunTimeReady || !fs.existsSync(this.artifactService.brunoCliPath)) {
-      throw new ServiceUnavailableException(CERT_RUN_MESSAGES.runtimeNotReady);
-    }
+    const runtimeState = this.artifactService.runtimeState;
+    if (runtimeState !== 'ready') throw runtimeUnavailableError(runtimeState);
+    if (!fs.existsSync(this.artifactService.brunoCliPath)) throw runtimeUnavailableError('failed');
     const sisVersion = certificationRun.catalogVersion?.dataStandardVersion;
     if (!sisVersion || !isSupportedSisVersion(sisVersion)) {
       throw new ValidationHttpException(CERT_RUN_MESSAGES.unsupportedVersion);
@@ -429,6 +442,7 @@ export class CertificationService {
           pathGroup: true,
           pathChoice: true,
           needs: true,
+          isOptional: true,
         },
       })
     ).map(toReadinessScenario);
@@ -534,7 +548,7 @@ export class CertificationService {
       const enabledScenario = { isEnabled: true, domain: { isEnabled: true, catalogVersionId } };
       const scenarios = await em.getRepository(ScenarioCatalog).find({
         where: enabledScenario,
-        select: { scenarioId: true, pathGroup: true },
+        select: { scenarioId: true, pathGroup: true, isOptional: true },
       });
       const runScenarios = await em.getRepository(CertificationRunScenario).find({
         where: { certificationRunId, scenario: enabledScenario },

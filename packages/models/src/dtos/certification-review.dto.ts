@@ -124,6 +124,9 @@ export class CertificationReviewScenarioDto {
   status: CertScenarioStatus | null;
 
   @Expose()
+  isOptional: boolean;
+
+  @Expose()
   @Type(() => CertificationReviewStepDto)
   steps: CertificationReviewStepDto[];
 }

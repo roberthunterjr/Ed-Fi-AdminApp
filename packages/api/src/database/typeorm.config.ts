@@ -87,6 +87,7 @@ import { AddCertificationReviewToGlobalAdmin1794000000006 as PgsqlAddCertificati
 import { CertificationRunEvent1794000000007 as PgsqlCertificationRunEvent1794000000007 } from './migrations/pgsql/1794000000007-CertificationRunEvent';
 import { CatalogCertificationType1794000000008 as PgsqlCatalogCertificationType1794000000008 } from './migrations/pgsql/1794000000008-CatalogCertificationType';
 import { AddWithdrawnCertificationRunStatus1794000000009 as PgsqlAddWithdrawnCertificationRunStatus1794000000009 } from './migrations/pgsql/1794000000009-AddWithdrawnCertificationRunStatus';
+import { AddScenarioCatalogIsOptional1794000000010 as PgsqlAddScenarioCatalogIsOptional1794000000010 } from './migrations/pgsql/1794000000010-AddScenarioCatalogIsOptional';
 
 // MSSQL migrations
 import { Initial1688158300508 as MssqlInitial1688158300508 } from './migrations/mssql/1687190483471-initial';
@@ -142,6 +143,7 @@ import { AddCertificationReviewToGlobalAdmin1794000000006 as MssqlAddCertificati
 import { CertificationRunEvent1794000000007 as MssqlCertificationRunEvent1794000000007 } from './migrations/mssql/1794000000007-CertificationRunEvent';
 import { CatalogCertificationType1794000000008 as MssqlCatalogCertificationType1794000000008 } from './migrations/mssql/1794000000008-CatalogCertificationType';
 import { AddWithdrawnCertificationRunStatus1794000000009 as MssqlAddWithdrawnCertificationRunStatus1794000000009 } from './migrations/mssql/1794000000009-AddWithdrawnCertificationRunStatus';
+import { AddScenarioCatalogIsOptional1794000000010 as MssqlAddScenarioCatalogIsOptional1794000000010 } from './migrations/mssql/1794000000010-AddScenarioCatalogIsOptional';
 
 // Get migrations based on database engine
 const getPostgreSQLMigrations = () => [
@@ -197,6 +199,7 @@ const getPostgreSQLMigrations = () => [
   PgsqlCertificationRunEvent1794000000007,
   PgsqlCatalogCertificationType1794000000008,
   PgsqlAddWithdrawnCertificationRunStatus1794000000009,
+  PgsqlAddScenarioCatalogIsOptional1794000000010,
 ];
 
 const getMSSQLMigrations = () => [
@@ -253,6 +256,7 @@ const getMSSQLMigrations = () => [
   MssqlCertificationRunEvent1794000000007,
   MssqlCatalogCertificationType1794000000008,
   MssqlAddWithdrawnCertificationRunStatus1794000000009,
+  MssqlAddScenarioCatalogIsOptional1794000000010,
 ];
 
 const getDatabaseConfig = (): PostgresDataSourceOptions | SqlServerDataSourceOptions => {

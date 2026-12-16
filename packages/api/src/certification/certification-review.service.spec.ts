@@ -345,13 +345,21 @@ describe('CertificationReviewService.getReview', () => {
     };
     scenarioRepository = {
       find: jest.fn().mockResolvedValue([
-        { scenarioId: 10, domainId: 1, name: 'Students', displayName: null, isEnabled: true },
+        {
+          scenarioId: 10,
+          domainId: 1,
+          name: 'Students',
+          displayName: null,
+          isEnabled: true,
+          isOptional: false,
+        },
         {
           scenarioId: 20,
           domainId: 2,
           name: 'Schools',
           displayName: 'Schools!',
           isEnabled: true,
+          isOptional: true,
           pathGroup: 'staff-delivery',
           pathChoice: 1,
         },
@@ -547,6 +555,7 @@ describe('CertificationReviewService.getReview', () => {
       name: 'Schools!',
       pathGroup: 'staff-delivery',
       pathChoice: 1,
+      isOptional: true,
       status: null,
       steps: [
         {
@@ -560,6 +569,7 @@ describe('CertificationReviewService.getReview', () => {
       ],
     });
     expect(scenarios[1].domainName).toBe('Student');
+    expect(scenarios[1].isOptional).toBe(false);
     expect(scenarios[1].name).toBe('Students');
     expect(scenarios[1].status).toBe('completed');
     // 102 is disabled but has a saved result; 103 is disabled without one.

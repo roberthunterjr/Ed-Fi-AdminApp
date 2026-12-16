@@ -6,6 +6,7 @@ export const CertificationStepName = (step: {
   name: string;
   isOptional: boolean;
   pathChoice: number | null;
+  showOptionalBadge: boolean;
 }) => {
   const pathLabel = pathLabelOf(step);
   return (
@@ -16,7 +17,7 @@ export const CertificationStepName = (step: {
           {pathLabel}
         </Badge>
       )}
-      {step.isOptional && (
+      {step.showOptionalBadge && (
         <Badge ml={2} colorScheme="gray">
           Optional
         </Badge>

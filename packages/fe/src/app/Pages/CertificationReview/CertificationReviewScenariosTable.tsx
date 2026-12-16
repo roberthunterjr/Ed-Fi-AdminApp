@@ -1,4 +1,5 @@
 import {
+  Badge,
   Box,
   Button,
   FormControl,
@@ -104,7 +105,14 @@ export const CertificationReviewScenariosTable = ({
               return (
                 <Tr key={scenario.scenarioId}>
                   <Td>{scenario.domainName}</Td>
-                  <Td>{scenario.name}</Td>
+                  <Td>
+                    {scenario.name}
+                    {scenario.isOptional && (
+                      <Badge ml={2} colorScheme="gray">
+                        Optional
+                      </Badge>
+                    )}
+                  </Td>
                   <Td>{isNotRequired ? '—' : `${passed} of ${total}`}</Td>
                   <Td>
                     <CertificationStatusIndicator display={display} fontSize="sm" />

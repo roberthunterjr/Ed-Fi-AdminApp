@@ -13,6 +13,7 @@ const scenario = (
   pathGroup: null,
   pathChoice: null,
   needs: [],
+  isOptional: false,
   ...overrides,
 });
 

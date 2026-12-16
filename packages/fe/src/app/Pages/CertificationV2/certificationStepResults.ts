@@ -47,6 +47,12 @@ export const OPTIONAL_STEP_FAILED_DISPLAY: StatusDisplay = {
 
 export const OPTIONAL_STEP_FAILED_NOTE = "Optional: this step doesn't affect the scenario result.";
 
+// Every step of an optional scenario decides its result, as in the readiness rules.
+export const isOptionalInScenario = (
+  step: { isOptional: boolean },
+  scenario: { isOptional: boolean },
+): boolean => step.isOptional && !scenario.isOptional;
+
 export const stepRowDisplay = (
   status: StepDisplayStatus,
   { isOptional, isNotRequired }: { isOptional: boolean; isNotRequired: boolean },

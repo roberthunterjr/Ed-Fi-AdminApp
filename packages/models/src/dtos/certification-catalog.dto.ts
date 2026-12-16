@@ -51,6 +51,9 @@ export class CertificationScenarioDto {
   @Expose()
   @Transform(({ value }) => value ?? [])
   provides: string[];
+
+  @Expose()
+  isOptional: boolean;
 }
 
 /** Row of GET .../certification/scenarios: a domain with its enabled scenarios. */

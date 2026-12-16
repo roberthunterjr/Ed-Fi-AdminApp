@@ -11,6 +11,7 @@ import { Repository } from 'typeorm';
 /** What a raw `COUNT(*)` or ID column holds: pgsql returns strings, mssql numbers. */
 type DbCount = number | string;
 const toCount = (value: DbCount) => Number(value);
+const toFlag = (value: boolean | number) => value === true || value === 1;
 
 type GroupedScenario = Parameters<typeof countReadyScenarios>[0][number];
 
@@ -68,17 +69,27 @@ export class CertificationScenarioProgressService {
       .select('domain.catalogVersionId', 'catalogVersionId')
       .addSelect('scenario.scenarioId', 'scenarioId')
       .addSelect('scenario.pathGroup', 'pathGroup')
+      .addSelect('scenario.isOptional', 'isOptional')
       .where(
         'scenario.isEnabled = :enabled AND domain.isEnabled = :enabled AND domain.catalogVersionId IN (:...catalogVersionIds)',
         { enabled: true, catalogVersionIds },
       )
-      .getRawMany<{ catalogVersionId: DbCount; scenarioId: DbCount; pathGroup: string | null }>();
+      .getRawMany<{
+        catalogVersionId: DbCount;
+        scenarioId: DbCount;
+        pathGroup: string | null;
+        isOptional: boolean | number;
+      }>();
     const byCatalog = new Map<number, GroupedScenario[]>();
     for (const row of rows) {
       const catalogVersionId = toCount(row.catalogVersionId);
       byCatalog.set(catalogVersionId, [
         ...(byCatalog.get(catalogVersionId) ?? []),
-        { scenarioId: toCount(row.scenarioId), pathGroup: row.pathGroup },
+        {
+          scenarioId: toCount(row.scenarioId),
+          pathGroup: row.pathGroup,
+          isOptional: toFlag(row.isOptional),
+        },
       ]);
     }
     return byCatalog;

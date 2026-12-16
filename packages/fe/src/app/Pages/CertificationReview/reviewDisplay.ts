@@ -54,6 +54,7 @@ export const reviewNotRequiredStepIds = (
   scenarios: CertificationReviewScenarioDto[],
 ): Set<number> =>
   notRequiredStepIds(
+    scenario,
     scenario.steps,
     stepRunsOf(scenario.steps),
     takenScenarioPathChoices(scenarios, statusByScenarioIdOf(scenarios)),
@@ -66,7 +67,7 @@ export const countPassedSteps = (
 ): { passed: number; total: number } => {
   const notRequired = reviewNotRequiredStepIds(scenario, scenarios);
   const required = scenario.steps.filter(
-    (step) => !step.isOptional && !notRequired.has(step.stepId),
+    (step) => (scenario.isOptional || !step.isOptional) && !notRequired.has(step.stepId),
   );
   return {
     passed: required.filter((step) => step.result?.status === 'success').length,

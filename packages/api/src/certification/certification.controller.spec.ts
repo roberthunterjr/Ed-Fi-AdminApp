@@ -9,6 +9,7 @@ import { SbEnvironmentEdfiTenantInterceptor } from '../app/sb-environment-edfi-t
 import { AUTHORIZE_KEY } from '../auth/authorization/authorize.decorator';
 import { CertificationSupportInterceptor } from './certification-support.interceptor';
 import { CertificationController } from './certification.controller';
+import { CertificationRuntimeFailedException } from './runtime-unavailable';
 
 const READ = 'team.sb-environment.edfi-tenant.ods.certification:read';
 const RUN = 'team.sb-environment.edfi-tenant.ods.certification:run';
@@ -123,6 +124,27 @@ describe('CertificationController', () => {
         ),
       ).rejects.toBeInstanceOf(ServiceUnavailableException);
       expect(res.setHeader).toHaveBeenCalledWith('Retry-After', '30');
+    });
+
+    it('adds no Retry-After when the certification runtime has failed', async () => {
+      const service = {
+        runStep: jest.fn().mockRejectedValue(new CertificationRuntimeFailedException()),
+      };
+      const res = { setHeader: jest.fn() };
+
+      await expect(
+        make(service).runStep(
+          2,
+          sbEnvironment,
+          edfiTenant,
+          7,
+          101,
+          body,
+          validOdsIds,
+          res as never,
+        ),
+      ).rejects.toBeInstanceOf(CertificationRuntimeFailedException);
+      expect(res.setHeader).not.toHaveBeenCalled();
     });
 
     it('is guarded by certification:run', () => {

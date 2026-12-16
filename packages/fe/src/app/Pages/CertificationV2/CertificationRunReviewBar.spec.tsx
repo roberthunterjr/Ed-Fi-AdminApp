@@ -37,7 +37,7 @@ const baseProps: BarProps = {
   odsId: 4,
   runId: 7,
   status: 'DRAFT',
-  scenarios: [1, 2, 3].map((scenarioId) => ({ scenarioId, pathGroup: null })),
+  scenarios: [1, 2, 3].map((scenarioId) => ({ scenarioId, pathGroup: null, isOptional: false })),
   statusByScenarioId: allCompleted,
   isStatusUnknown: false,
 };
@@ -117,6 +117,20 @@ describe('CertificationRunReviewBar', () => {
     expect(screen.queryByText(/scenarios successful/)).toBeNull();
   });
 
+  it('leaves an optional scenario out of the count and of Send to Review', () => {
+    render(
+      bar({
+        scenarios: [
+          { scenarioId: 1, pathGroup: null, isOptional: false },
+          { scenarioId: 2, pathGroup: null, isOptional: true },
+        ],
+        statusByScenarioId: { 1: 'completed' },
+      }),
+    );
+    expect(screen.getByText('1 of 1 scenarios successful')).toBeTruthy();
+    expect(sendButton().disabled).toBe(false);
+  });
+
   it('disables it when the run has no scenarios', () => {
     render(bar({ scenarios: [], statusByScenarioId: {} }));
     expect(sendButton().disabled).toBe(true);
@@ -124,9 +138,9 @@ describe('CertificationRunReviewBar', () => {
 
   describe('with MTSS path groups', () => {
     const mtssScenarios = [
-      ...[1, 2, 3, 4, 5].map((scenarioId) => ({ scenarioId, pathGroup: null })),
-      { scenarioId: 6, pathGroup: 'PATH' },
-      { scenarioId: 7, pathGroup: 'PATH' },
+      ...[1, 2, 3, 4, 5].map((scenarioId) => ({ scenarioId, pathGroup: null, isOptional: false })),
+      { scenarioId: 6, pathGroup: 'PATH', isOptional: false },
+      { scenarioId: 7, pathGroup: 'PATH', isOptional: false },
     ];
     const nonPathCompleted = {
       1: 'completed',

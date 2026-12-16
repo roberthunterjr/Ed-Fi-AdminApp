@@ -10,7 +10,7 @@ import {
   StepCatalog,
   StepParameterCatalog,
 } from '@edanalytics/models-server';
-import { CertModel } from '@edanalytics/models';
+import { CertModel, isOptionalScenario } from '@edanalytics/models';
 import { CertificationCollection } from '../artifact/artifact.service';
 import { parseInputParams, parseQueryParams } from '../runner/bru-params';
 import { ScenarioConfig, ScenarioConfigError, readScenarioConfig } from './scenario-config';
@@ -39,6 +39,7 @@ interface ParsedScenario {
   displayOrder: number;
   pathGroup: string | null;
   pathChoice: number | null;
+  isOptional: boolean;
   needs: ScenarioConfig['needs'] | null;
   provides: string[] | null;
   steps: ParsedStep[];
@@ -56,9 +57,16 @@ interface BruMeta {
   seq: number | null;
 }
 
+export type CatalogSyncState = 'syncing' | 'synced' | 'failed';
+
 @Injectable()
 export class CatalogService {
   private readonly logger = new Logger(CatalogService.name);
+  private state: CatalogSyncState = 'syncing';
+
+  get syncState(): CatalogSyncState {
+    return this.state;
+  }
 
   constructor(
     @InjectRepository(CatalogVersion)
@@ -72,6 +80,20 @@ export class CatalogService {
    * Returns the collections and versions it had to skip, e.g. ['MTSS v5'].
    */
   async sync(
+    artifactVersion: string | undefined,
+    collections: CertificationCollection[],
+  ): Promise<string[]> {
+    try {
+      const skipped = await this.syncCollections(artifactVersion, collections);
+      this.state = 'synced';
+      return skipped;
+    } catch (error) {
+      this.state = 'failed';
+      throw error;
+    }
+  }
+
+  private async syncCollections(
     artifactVersion: string | undefined,
     collections: CertificationCollection[],
   ): Promise<string[]> {
@@ -183,6 +205,7 @@ export class CatalogService {
             displayOrder: scenario.displayOrder,
             pathGroup: scenario.pathGroup,
             pathChoice: scenario.pathChoice,
+            isOptional: scenario.isOptional,
             needs: scenario.needs,
             provides: scenario.provides,
             isEnabled: true,
@@ -264,6 +287,7 @@ export class CatalogService {
           displayOrder: meta.seq ?? scenarioIdx + 1,
           pathGroup: config.path?.group ?? null,
           pathChoice: config.path?.choice ?? null,
+          isOptional: isOptionalScenario(steps),
           needs: config.needs.length ? config.needs : null,
           provides: config.provides.length ? config.provides : null,
           steps,

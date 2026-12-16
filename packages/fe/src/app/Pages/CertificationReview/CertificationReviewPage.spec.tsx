@@ -116,6 +116,7 @@ const review = (
       name: 'Enroll a student',
       pathGroup: null,
       pathChoice: null,
+      isOptional: false,
       status: 'completed',
       steps: [
         {
@@ -151,6 +152,7 @@ const review = (
       name: 'Hire a teacher',
       pathGroup: null,
       pathChoice: null,
+      isOptional: false,
       status: null,
       steps: [],
     },
@@ -305,6 +307,7 @@ describe('CertificationReviewPage', () => {
       name,
       pathGroup: null,
       pathChoice: null,
+      isOptional: false,
       status: null,
       steps: [],
       ...fields,
@@ -336,6 +339,17 @@ describe('CertificationReviewPage', () => {
     expect(within(row('Staff PATH 2')).getByText('—')).toBeTruthy();
     expect(within(row('Staff PATH 1')).getByText('1 of 1')).toBeTruthy();
     expect(within(row('Recovery')).getByText('2 of 2')).toBeTruthy();
+  });
+
+  it('marks an optional scenario with an Optional badge', () => {
+    const [enroll, hire] = review().scenarios;
+    setup(review({}, [enroll, { ...hire, isOptional: true }]));
+    render(<CertificationReviewPage />);
+
+    const table = screen.getByRole('table', { name: 'Scenarios' });
+    const row = (name: string) => within(table).getByText(name).closest('tr') as HTMLElement;
+    expect(within(row('Hire a teacher')).getByText('Optional')).toBeTruthy();
+    expect(within(row('Enroll a student')).queryByText('Optional')).toBeNull();
   });
 
   it('filters the scenarios by domain, and All domains shows them all again', () => {

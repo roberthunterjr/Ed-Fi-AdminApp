@@ -82,5 +82,5 @@ module.exports = {
   // Certification artifact configuration
   CERT_BRUNO_SRC_REF: 'commit-f41d657ff1dcb6522264b4bcfe1628f04eb09cc3',
   CERT_BRUNO_SRC_CHECKSUM: '3a1daf650227086600f2e2dba94e421bb3b8fc1d91131ca571f416ee58c25f4f',
-  CERT_BRUNO_ON_DOWNLOAD_ERROR: 'warning',
+  CERT_BRUNO_ON_DOWNLOAD_ERROR: 'error',
 };

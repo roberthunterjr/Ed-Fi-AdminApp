@@ -325,6 +325,31 @@ describe('CertificationScenariosPage', () => {
       expect(screen.getByRole('cell', { name: 'Staffs' })).toBeTruthy();
     });
 
+    it('marks an optional scenario with an Optional badge and no badge on a required one', () => {
+      (useCertificationCatalog as jest.Mock).mockReturnValue({
+        ...loadedCatalog,
+        domains: [
+          {
+            ...catalogDomains[1],
+            scenarios: [
+              { ...catalogDomains[1].scenarios[0], isOptional: true },
+              {
+                ...catalogDomains[1].scenarios[0],
+                scenarioId: 61,
+                name: 'Teachers',
+                displayName: 'Teachers',
+                isOptional: false,
+              },
+            ],
+          },
+        ],
+      });
+      render(<CertificationScenariosPage />);
+
+      expect(within(rowFor('Staffs')).getByText('Optional')).toBeTruthy();
+      expect(within(rowFor('Teachers')).queryByText('Optional')).toBeNull();
+    });
+
     it('warns when no catalog matches the data standard', () => {
       (useCertificationCatalog as jest.Mock).mockReturnValue({
         ...loadedCatalog,

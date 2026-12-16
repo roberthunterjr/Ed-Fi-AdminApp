@@ -40,11 +40,14 @@ export const useStepReadiness = ({
   useMemo(() => {
     const catalogScenarios = domains.flatMap((domain) => domain.scenarios);
     const stepRuns = Object.values(runsByStepId);
-    const notRequiredIds = notRequiredStepIds(
-      scenarioSteps,
-      stepRuns,
-      takenScenarioPathChoices(catalogScenarios, statusByScenarioId),
-    );
+    const notRequiredIds = scenario
+      ? notRequiredStepIds(
+          scenario,
+          scenarioSteps,
+          stepRuns,
+          takenScenarioPathChoices(catalogScenarios, statusByScenarioId),
+        )
+      : new Set<number>();
     if (!scenario || !selectedStep || isUnknown) {
       return { notRequiredIds, missingNeeds: [], takenPathChoice: undefined };
     }

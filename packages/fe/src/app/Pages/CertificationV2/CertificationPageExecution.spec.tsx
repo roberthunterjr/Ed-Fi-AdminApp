@@ -104,6 +104,7 @@ const catalog = {
           pathGroup: null,
           pathChoice: null,
           needs: [],
+          isOptional: false,
         },
       ],
     },
@@ -1152,6 +1153,7 @@ describe('CertificationPageExecution', () => {
       pathGroup: null,
       pathChoice: null,
       needs,
+      isOptional: false,
     });
     const mtssCatalog = {
       ...catalog,
@@ -1419,5 +1421,23 @@ describe('CertificationPageExecution', () => {
         'Optional',
       ),
     ).toBeTruthy();
+  });
+
+  it('marks no step Optional in an optional scenario, where every step decides the result', () => {
+    const [domain] = catalog.domains;
+    (useCertificationCatalog as jest.Mock).mockReturnValue({
+      ...catalog,
+      domains: [
+        { ...domain, scenarios: domain.scenarios.map((item) => ({ ...item, isOptional: true })) },
+      ],
+    });
+    (useCertificationSteps as jest.Mock).mockReturnValue({
+      steps: steps.map((step) => ({ ...step, isOptional: true })),
+      isPending: false,
+    });
+    renderAuthenticated();
+
+    expect(screen.getByText('01 - 1st Calendar is valid')).toBeTruthy();
+    expect(screen.queryByText('Optional')).toBeNull();
   });
 });

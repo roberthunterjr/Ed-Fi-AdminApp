@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import {
   INTERCEPTORS_METADATA,
   PATH_METADATA,
@@ -11,6 +15,7 @@ import {
   CertificationTeamRunsController,
 } from './certification-runs.controller';
 import { CertificationSupportInterceptor } from './certification-support.interceptor';
+import { CertificationRuntimeFailedException } from './runtime-unavailable';
 
 const READ = 'team.sb-environment.edfi-tenant.ods.certification:read';
 const RUN = 'team.sb-environment.edfi-tenant.ods.certification:run';
@@ -47,9 +52,16 @@ describe('CertificationRunsController', () => {
 
   describe('createRun', () => {
     it('starts the run for the team, the route tenant and the signed-in user', async () => {
-      const result = await controller.createRun(2, sbEnvironment, edfiTenant, body, new Set([5]), {
-        id: 42,
-      } as never);
+      const res = { setHeader: jest.fn() };
+      const result = await controller.createRun(
+        2,
+        sbEnvironment,
+        edfiTenant,
+        body,
+        new Set([5]),
+        { id: 42 } as never,
+        res as never,
+      );
 
       expect(runsService.createRun).toHaveBeenCalledWith({
         teamId: 2,
@@ -60,11 +72,56 @@ describe('CertificationRunsController', () => {
         userId: 42,
       });
       expect(result).toBe(runDto);
+      expect(res.setHeader).not.toHaveBeenCalled();
+    });
+
+    it('adds Retry-After when the certification runtime is still loading', async () => {
+      runsService.createRun.mockRejectedValue(new ServiceUnavailableException('loading'));
+      const res = { setHeader: jest.fn() };
+
+      await expect(
+        controller.createRun(
+          2,
+          sbEnvironment,
+          edfiTenant,
+          body,
+          new Set([5]),
+          { id: 42 } as never,
+          res as never,
+        ),
+      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+      expect(res.setHeader).toHaveBeenCalledWith('Retry-After', '30');
+    });
+
+    it('adds no Retry-After when the certification runtime has failed', async () => {
+      runsService.createRun.mockRejectedValue(new CertificationRuntimeFailedException());
+      const res = { setHeader: jest.fn() };
+
+      await expect(
+        controller.createRun(
+          2,
+          sbEnvironment,
+          edfiTenant,
+          body,
+          new Set([5]),
+          { id: 42 } as never,
+          res as never,
+        ),
+      ).rejects.toBeInstanceOf(CertificationRuntimeFailedException);
+      expect(res.setHeader).not.toHaveBeenCalled();
     });
 
     it("answers 404 and creates nothing for a data store outside the user's privilege", async () => {
       await expect(
-        controller.createRun(2, sbEnvironment, edfiTenant, body, new Set([6]), { id: 42 } as never),
+        controller.createRun(
+          2,
+          sbEnvironment,
+          edfiTenant,
+          body,
+          new Set([6]),
+          { id: 42 } as never,
+          { setHeader: jest.fn() } as never,
+        ),
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(runsService.createRun).not.toHaveBeenCalled();
     });

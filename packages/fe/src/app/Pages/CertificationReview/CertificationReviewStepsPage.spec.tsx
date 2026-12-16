@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { CertificationReviewDto } from '@edanalytics/models';
 import { useCertificationStepSnapshot } from '../CertificationV2/useCertificationStepSnapshot';
+import { OPTIONAL_STEP_FAILED_NOTE } from '../CertificationV2/certificationStepResults';
 import { CertificationReviewStepsPage } from './CertificationReviewStepsPage';
 import { ReviewRun, useReviewRun } from './useReviewRun';
 
@@ -54,6 +55,7 @@ const data: CertificationReviewDto = {
       name: 'Enroll a student',
       pathGroup: null,
       pathChoice: null,
+      isOptional: false,
       status: 'failed',
       steps: [
         {
@@ -104,6 +106,7 @@ const data: CertificationReviewDto = {
       name: 'Hire a teacher',
       pathGroup: null,
       pathChoice: null,
+      isOptional: false,
       status: null,
       steps: [],
     },
@@ -192,6 +195,58 @@ describe('CertificationReviewStepsPage', () => {
     expect(mockSnapshot).toHaveBeenLastCalledWith(
       expect.objectContaining({ source: mockSource, stepId: 5, enabled: true }),
     );
+  });
+
+  describe('a failed optional step', () => {
+    const withOptionalSteps = (stepIds: number[]) => {
+      const [enroll, hire] = data.scenarios;
+      const steps = enroll.steps.map((step) => ({
+        ...step,
+        isOptional: stepIds.includes(step.stepId),
+      }));
+      const isOptional = steps.every((step) => step.isOptional);
+      mockReviewRun.mockReturnValue(
+        ready({ data: { ...data, scenarios: [{ ...enroll, isOptional, steps }, hire] } }),
+      );
+    };
+
+    it("says it doesn't affect the result when the scenario has required steps", () => {
+      withOptionalSteps([5]);
+      render(<CertificationReviewStepsPage />);
+      openStep('Create the student');
+      expect(screen.getByText(OPTIONAL_STEP_FAILED_NOTE)).toBeTruthy();
+    });
+
+    it('shows as a plain failure when every step of the scenario is optional', () => {
+      withOptionalSteps([5, 6, 8]);
+      render(<CertificationReviewStepsPage />);
+      openStep('Create the student');
+      expect(screen.getByText('Boom')).toBeTruthy();
+      expect(screen.queryByText(OPTIONAL_STEP_FAILED_NOTE)).toBeNull();
+    });
+
+    it('shows the per-step Optional badge only when the scenario has required steps', () => {
+      withOptionalSteps([5]);
+      const { unmount } = render(<CertificationReviewStepsPage />);
+      const steps = () => screen.getByRole('table', { name: 'Steps' });
+      expect(within(steps()).getAllByText('Optional')).toHaveLength(1);
+      unmount();
+
+      withOptionalSteps([5, 6, 8]);
+      render(<CertificationReviewStepsPage />);
+      expect(within(steps()).queryByText('Optional')).toBeNull();
+    });
+
+    it("follows the scenario's stored isOptional flag, not its steps", () => {
+      const [enroll, hire] = data.scenarios;
+      const steps = enroll.steps.map((step) => ({ ...step, isOptional: step.stepId === 5 }));
+      mockReviewRun.mockReturnValue(
+        ready({ data: { ...data, scenarios: [{ ...enroll, isOptional: true, steps }, hire] } }),
+      );
+      render(<CertificationReviewStepsPage />);
+      openStep('Create the student');
+      expect(screen.queryByText(OPTIONAL_STEP_FAILED_NOTE)).toBeNull();
+    });
   });
 
   it('says a never-run step was not run', () => {
@@ -283,6 +338,7 @@ describe('CertificationReviewStepsPage', () => {
       name: 'Recovery',
       pathGroup: null,
       pathChoice: null,
+      isOptional: false,
       status: 'inprogress' as const,
       steps: [
         step(1, 'Delete the event', { isOptional: true }),

@@ -1,11 +1,16 @@
 # Ignored vulnerabilities for OpenSSF Scorecard's "Vulnerabilities" check (osv-scanner).
-# Every entry below has no upstream fix available as of the date noted. Re-check before
-# the ignoreUntil date and remove entries once a fix ships.
+# Re-check entries before the ignoreUntil date and remove them when a fix can be applied.
 # eng/helpers/check-ignored-vuln-fixes.ps1 automates that check (also runs as an
 # informational step in .github/workflows/scorecard.yml).
 #
 # Entries are either devDependency-only (build/CI tooling) or, where stated, reachable in
 # production. A prod entry must say so in its reason and needs a fresh look at each review.
+
+# --- tedious: via mssql / connect-mssql-v2 (PRODUCTION dependency) ---
+[[IgnoredVulns]]
+id = "GHSA-2mw9-3rwf-qwcg"
+reason = "tedious, via mssql / connect-mssql-v2 (production, MSSQL driver), and development dependencies. Fixed in tedious 20.4.1, but the lockfile still contains vulnerable versions; connect-mssql-v2 uses mssql 11, which requires tedious ^18.2.1. A cross-major override requires compatibility testing. Revisit and remove this exception once all affected dependency paths are patched."
+ignoreUntil = 2027-03-11
 
 # --- sprintf-js: via tedious -> mssql / connect-mssql-v2 (PRODUCTION dependency) ---
 [[IgnoredVulns]]

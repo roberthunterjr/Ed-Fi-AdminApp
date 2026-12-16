@@ -22,7 +22,11 @@ import { CertificationStatusIndicator } from '../CertificationV2/CertificationSt
 import { CertificationStepName } from '../CertificationV2/CertificationStepName';
 import { CertificationStepResponseDetails } from '../CertificationV2/CertificationStepResponseDetails';
 import { CertificationStepResult } from '../CertificationV2/CertificationStepResult';
-import { stepRowDisplay, toDisplayStatus } from '../CertificationV2/certificationStepResults';
+import {
+  isOptionalInScenario,
+  stepRowDisplay,
+  toDisplayStatus,
+} from '../CertificationV2/certificationStepResults';
 import { CertificationReviewHeader } from './CertificationReviewHeader';
 import {
   REVIEW_PAGE_TITLE,
@@ -152,13 +156,19 @@ export const CertificationReviewStepsPage = () => {
             const status = toDisplayStatus(step.result?.status, false);
             const display = stepRowDisplay(
               status,
-              { isOptional: step.isOptional, isNotRequired: notRequiredIds.has(step.stepId) },
+              {
+                isOptional: isOptionalInScenario(step, scenario),
+                isNotRequired: notRequiredIds.has(step.stepId),
+              },
               REVIEW_STEP_STATUS_DISPLAY,
             );
             return (
               <Tr key={step.stepId}>
                 <Td>
-                  <CertificationStepName {...step} />
+                  <CertificationStepName
+                    {...step}
+                    showOptionalBadge={isOptionalInScenario(step, scenario)}
+                  />
                 </Td>
                 <Td>
                   <CertificationStatusIndicator
@@ -196,7 +206,7 @@ export const CertificationReviewStepsPage = () => {
             <CertificationStepResult
               run={openResult}
               isRunning={false}
-              isOptional={openStep.isOptional}
+              isOptional={isOptionalInScenario(openStep, scenario)}
               notRunMessage="This step wasn't run."
             />
           </Box>

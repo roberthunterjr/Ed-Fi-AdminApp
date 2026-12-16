@@ -9,6 +9,7 @@ describe('CertificationStepName', () => {
         name="13 - [PATH 1] [optional] 1st Intervention staffs is valid"
         isOptional
         pathChoice={1}
+        showOptionalBadge
       />,
     );
 
@@ -23,9 +24,23 @@ describe('CertificationStepName', () => {
         name="01 - 1st Student is valid"
         isOptional={false}
         pathChoice={null}
+        showOptionalBadge={false}
       />,
     );
 
     expect(container.textContent).toBe('01 - 1st Student is valid');
+  });
+
+  it('leaves out the Optional badge when told to, still without the token', () => {
+    const { container } = render(
+      <CertificationStepName
+        name="05 - [optional] Delete the event"
+        isOptional
+        pathChoice={null}
+        showOptionalBadge={false}
+      />,
+    );
+
+    expect(container.textContent).toBe('05 - Delete the event');
   });
 });

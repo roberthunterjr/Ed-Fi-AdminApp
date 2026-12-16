@@ -42,7 +42,7 @@ type CertificationRunReviewBarProps = {
   runId: number;
   status: CertRunStatus;
   /** Every scenario of the run's catalog, whatever the page's domain filter shows. */
-  scenarios: Pick<CertificationScenarioDto, 'scenarioId' | 'pathGroup'>[];
+  scenarios: Pick<CertificationScenarioDto, 'scenarioId' | 'pathGroup' | 'isOptional'>[];
   statusByScenarioId: Partial<Record<number, CertScenarioStatus>>;
   /** True until the scenario statuses have loaded; sending waits for them. */
   isStatusUnknown: boolean;

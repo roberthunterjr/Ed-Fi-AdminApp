@@ -18,9 +18,11 @@ import {
   ParseIntPipe,
   Post,
   Query,
+  Res,
   UseInterceptors,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { Response } from 'express';
 import {
   ReqEdfiTenant,
   ReqSbEnvironment,
@@ -39,6 +41,7 @@ import {
 } from './certification-authorization';
 import { CertificationRunsService } from './certification-runs.service';
 import { CertificationSupportInterceptor } from './certification-support.interceptor';
+import { setRetryAfterIfRecoverable } from './runtime-unavailable';
 
 const TEAM_RUN_READ = {
   privilege: 'team.sb-environment:read',
@@ -62,16 +65,22 @@ export class CertificationRunsController {
     @Body() body: PostCertificationRunDto,
     @InjectFilter(CERT_RUN) validOdsIds: Ids,
     @ReqUser() session: GetSessionDataDto,
+    @Res({ passthrough: true }) res: Response,
   ) {
     if (!checkId(body.odsId, validOdsIds)) throw new NotFoundException();
-    return this.runsService.createRun({
-      teamId,
-      sbEnvironment,
-      edfiTenant,
-      odsId: body.odsId,
-      certificationModel: body.certificationModel,
-      userId: session.id,
-    });
+    try {
+      return await this.runsService.createRun({
+        teamId,
+        sbEnvironment,
+        edfiTenant,
+        odsId: body.odsId,
+        certificationModel: body.certificationModel,
+        userId: session.id,
+      });
+    } catch (error) {
+      setRetryAfterIfRecoverable(error, res);
+      throw error;
+    }
   }
 
   /** The newest run of each Certification Model on a data store, so the popup can disable a model with an open run. */
